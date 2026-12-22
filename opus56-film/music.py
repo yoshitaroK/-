@@ -121,7 +121,7 @@ mus=P(pad,-22.5,4,11)*auto([(0,-2),(2.6,-1),(3.3,1.5),(3.7,2),(3.85,0),(9.4,.5),
 bs=P(bass,-20.0,4,11)*auto([(0,-1.5),(3.7,0),(15,0)])
 dr=drm*.60+F(drm,'band',[320,3400],1)*.62+low*.52; dr=.95*np.tanh(dr/.95); ht=P(hat,-33,4,11); fxx=fx*.23
 wet=verb(F(mus,'high',160)*.30+F(dr,'high',110)*.22+fxx*.40+ht*.3,hall)*.95+verb(dr*.25+mus*.10,room)*.6
-mix=mus+bs+dr+ht+fxx+wet
+mix=(mus+bs+dr+ht+fxx+wet)*auto([(0,.8),(3.2,.4),(3.75,0),(11.1,0),(11.35,1.6),(15,1.6)])
 mix=F(mix,'high',27)
 def E20(x): h=int(.02*SR); n=N//h; return 10*np.log10((x[:n*h].reshape(n,h,2)**2).mean((1,2))+1e-12)
 for nm,hp in (('full',28),('phone',300)): # how far the drums stand out of the bed, and how even the bed itself is
