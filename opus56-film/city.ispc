@@ -117,7 +117,7 @@ static noinline vec3 strip(const uniform Frame * uniform F,float s,float off,int
   return c;
 }
 static noinline vec3 nightSky(const uniform Frame * uniform F,const uniform Scene * uniform S,vec3 o,vec3 d,float w){
-  float e=max(d.y,0.f); vec3 hor=mix3(L3(F->fogHi)*1.3f,V3(.050f,.026f,.020f),w); vec3 c=mix3(hor,V3(.005f,.010f,.026f),sat(sqrt(e)*1.35f));
+  float e=max(d.y,0.f); vec3 hor=mix3(L3(F->fogHi)*1.3f,V3(.034f,.021f,.028f),w); vec3 c=mix3(hor,V3(.005f,.010f,.026f),sat(sqrt(e)*1.35f));
   cif(d.y>0.015f){ float t=(max(130.f,o.y+45.f)-o.y)/d.y; float wx=o.x+d.x*t,wz=o.z+d.z*t; float x=wx*0.0011f,z=wz*0.0011f+F->time*0.002f;
     float n=tex2(S->n2,x,z)*0.6f+tex2(S->n2,x*2.7f+.3f,z*2.7f)*0.28f+tex2(S->n2,x*7.1f,z*7.1f+.7f)*0.12f; float n2=tex2(S->n2,x+0.012f,z-0.02f)*0.6f+tex2(S->n2,x*2.7f+.33f,z*2.7f-0.05f)*0.28f;
     float cv=sstep(0.36f,0.68f,n),f=xp(-t*0.0011f); vec3 lit=mix3(V3(.030f,.042f,.070f),mix3(V3(.17f,.075f,.034f),V3(.030f,.036f,.066f),sat(d.y*2.6f))*F->cityGlow,w); 
@@ -161,8 +161,8 @@ static noinline vec3 shade(const uniform Frame * uniform F,const uniform Scene *
       if(h.n.y>0.5f){ c=bc*(B->gain*1.6f); }
       else { float fl=aabox(frc(y/0.42f),0.30f,pv/0.42f),fi=aabox(frc(u/0.75f+100),0.36f,pu/0.75f); float hc=h3((int)floor(u/0.75f+100),(int)floor(y/0.42f),i*77+5);
         float ed=sat((0.16f-(hw-abs(u)))/max(pu,0.03f)+0.5f);
-        if(B->kind==1){ float run=xp(-6.f*frc(F->time*1.1f-y*0.045f)); float hgt=sat(y/(B->y1-B->y0)); bool sign=!fx&&top>0.9f&&top<3.3f; vec3 hot=mix3(bc,V3(1.f,.62f,.30f),hgt*hgt*0.8f); c=hot*(B->gain*((sign?0.03f:fl*fi*(0.22f+0.55f*hc+1.1f*run)*(0.35f+0.95f*hgt))+ed*1.9f+0.05f)); c=c+V3(1.f,.80f,.55f)*(B->gain*2.6f*xp(-top*2.6f)); }
-        else { bool sign=!fx&&top>0.9f&&top<3.3f; c=bc*(B->gain*((sign?0.02f:fl*fi*(hc<0.55f?0.25f+0.6f*hc:0.05f))+ed*0.8f+0.04f)); c=c+bc*(B->gain*1.5f*xp(-top*3.0f)); }
+        if(B->kind==1){ float run=xp(-6.f*frc(F->time*1.1f-y*0.045f)); float hgt=sat(y/(B->y1-B->y0)); bool sign=!fx&&top>0.84f&&top<3.7f; vec3 hot=mix3(bc,V3(1.f,.62f,.30f),hgt*hgt*0.8f); c=hot*(B->gain*((sign?0.03f:fl*fi*(0.22f+0.55f*hc+1.1f*run)*(0.35f+0.95f*hgt))+ed*1.9f+0.05f)); c=c+V3(1.f,.80f,.55f)*(B->gain*2.6f*xp(-top*2.6f)); }
+        else { bool sign=!fx&&top>0.84f&&top<3.7f; c=bc*(B->gain*((sign?0.02f:fl*fi*(hc<0.55f?0.25f+0.6f*hc:0.05f))+ed*0.8f+0.04f)); c=c+bc*(B->gain*1.5f*xp(-top*3.0f)); }
         c=c+lightsAt(F,p,h.n,d,0)*0.02f; } } }
   else { foreach_unique(i in h.id){ const uniform TextObj * uniform T=&F->text[i];
       if(T->kind==1){ // unlit monolith: dark steel panels, tiny service lights, lit only by the back light + fog
