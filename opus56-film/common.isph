@@ -1,0 +1,133 @@
+#pragma once
+// Ray tracer for the film. City (DDA over a lot grid), extruded text (SDF), water reflection, fog, clouds.
+typedef float<3> vec3;
+#define CP 3.5f
+#define INVCP 0.2857142857f
+#define CNX 256
+#define CNZ 512
+#define CST 12
+#define CANAL 28.f
+#define QH 0.6f
+#define HMAX 47.f
+struct TexD { int off,w,h; float cap,pad,adv; };
+struct GlyphI { int tex; float x,y,s; };
+struct TextObj { float x0,y0,x1,y1,z,dep; int first,count; float er,eg,eb,sr,sg,sb; float dis,rev; int kind; };
+struct BoxObj { float cx,cz,hx,hz,y0,y1,r,g,b,gain; int kind; };
+struct LightObj { float x,y,z,r,g,b,rad2,fog; };
+struct PulseO { float x,z,R,w,amp; };
+struct GlowP { float x,y,z,r,g,b,rad; };
+struct Frame {
+  int W,H,spp,seed; float time,tanH;
+  float c0[12], c1[12];
+  int nText,nGlyph,nBox,nLight,nPulse,nGlow;
+  TextObj text[24]; GlyphI glyph[96]; BoxObj box[8]; LightObj light[12]; PulseO pulse[4]; GlowP glow[4];
+  float waveX,waveZ,waveR;
+  float occ,occ2,gain,gain2;
+  float fogD,fogH; float fogLo[3],fogHi[3],fogLo2[3],fogHi2[3];
+  float cityGlow; float backI; int backText; float backP[3],backC[3];
+  float wisp; float wispC[3];
+  float sunD[3],sunC[3]; float ign; float cloudT; float rise;
+};
+struct Scene { const uniform float * uniform tex; const uniform TexD * uniform texd; const uniform float * uniform cell; const uniform float * uniform n2; const uniform float * uniform wvx; const uniform float * uniform wvz; const uniform float * uniform vol; };
+struct Hit { float t; int kind; vec3 n; int id; float cx,cz; int tier; };
+#define K_SKY 0
+#define K_WATER 1
+#define K_GROUND 2
+#define K_QUAY 3
+#define K_BLD 4
+#define K_BOX 5
+#define K_FRONT 6
+#define K_SIDE 7
+#define K_FLAT 8
+
+static inline float dot(vec3 a, vec3 b){ return a.x*b.x+a.y*b.y+a.z*b.z; }
+static inline vec3 norm(vec3 a){ return a*rsqrt(dot(a,a)); }
+static inline float sat(float x){ return clamp(x,0.f,1.f); }
+static inline float sstep(float a,float b,float x){ x=sat((x-a)/(b-a)); return x*x*(3-2*x); }
+static inline float mix(float a,float b,float t){ return a+(b-a)*t; }
+static inline vec3 mix3(vec3 a,vec3 b,float t){ return a+(b-a)*t; }
+static inline vec3 V3(float x,float y,float z){ vec3 r={x,y,z}; return r; }
+static inline vec3 L3(const uniform float * uniform a){ vec3 r={a[0],a[1],a[2]}; return r; }
+static inline unsigned int hashu(unsigned int x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16; return x; }
+static inline float h1(unsigned int x){ return (float)((int)(hashu(x)>>8))*(1.f/16777216.f); }
+static inline float h3(int x,int y,int z){ return h1(((unsigned int)x*0x9E3779B1u)^((unsigned int)y*0x85EBCA77u)^((unsigned int)z*0xC2B2AE3Du)); }
+static inline float frc(float x){ return x-floor(x); }
+
+static noinline float tex2(const uniform float * uniform T,float u,float v){
+  u=frc(u)*512.f; v=frc(v)*512.f; int iu=(int)u, iv=(int)v; float fu=u-iu, fv=v-iv; iu&=511; iv&=511;
+  int iu1=(iu+1)&511, iv1=((iv+1)&511)*512; iv*=512;
+  #pragma ignore warning(perf)
+  float a=T[iv+iu],b=T[iv+iu1],c=T[iv1+iu],d=T[iv1+iu1];
+  return mix(mix(a,b,fu),mix(c,d,fu),fv);
+}
+// 128^3 tiling volume, two channels interleaved (0 = billow shape, 1 = fine erosion)
+static noinline float vol1(const uniform float * uniform T,vec3 q,uniform int ch){
+  float x=frc(q.x)*128.f,y=frc(q.y)*128.f,z=frc(q.z)*128.f; int ix=(int)x,iy=(int)y,iz=(int)z;
+  float fx=x-ix,fy=y-iy,fz=z-iz; ix&=127;iy&=127;iz&=127; int jx=(ix+1)&127,jy=((iy+1)&127)*128,jz=((iz+1)&127)*16384; iy*=128; iz*=16384;
+  #pragma ignore warning(perf)
+  float a=T[2*(iz+iy+ix)+ch],b=T[2*(iz+iy+jx)+ch],c=T[2*(iz+jy+ix)+ch],d=T[2*(iz+jy+jx)+ch];
+  #pragma ignore warning(perf)
+  float e=T[2*(jz+iy+ix)+ch],f=T[2*(jz+iy+jx)+ch],g=T[2*(jz+jy+ix)+ch],h=T[2*(jz+jy+jx)+ch];
+  return mix(mix(mix(a,b,fx),mix(c,d,fx),fy),mix(mix(e,f,fx),mix(g,h,fx),fy),fz);
+}
+
+static inline float gline(float x,float w,float a){ // anti-aliased line at integer x, half width w (in cell units)
+  float q=abs(frc(x+0.5f)-0.5f); float s=sat((w-q)/max(a,0.02f)+0.5f); return mix(s,2*w,sstep(0.5f,1.4f,a)); }
+// ---------------------------------------------------------------- text
+static inline float sdfG(const uniform Scene * uniform S,const uniform GlyphI * uniform G,float x,float y){
+  const uniform TexD * uniform D=&S->texd[G->tex];
+  uniform float k=D->cap/G->s;
+  float u=(x-G->x)*k+D->pad-0.5f, v=(y-G->y)*k+D->pad-0.5f;
+  float cu=clamp(u,0.f,(uniform float)D->w-1.01f), cv=clamp(v,0.f,(uniform float)D->h-1.01f);
+  float ex=u-cu,ey=v-cv; int iu=(int)cu,iv=(int)cv; float fu=cu-iu,fv=cv-iv; int i=D->off+iv*D->w+iu;
+  #pragma ignore warning(perf)
+  float a=S->tex[i],b=S->tex[i+1],c=S->tex[i+D->w],d=S->tex[i+D->w+1];
+  return (mix(mix(a,b,fu),mix(c,d,fu),fv)+sqrt(ex*ex+ey*ey))/k;
+}
+static noinline float sdfT(const uniform Frame * uniform F,const uniform Scene * uniform S,const uniform TextObj * uniform T,float x,float y,float z){
+  float s=1e9f;
+  for(uniform int g=T->first;g<T->first+T->count;g++) s=min(s,sdfG(S,&F->glyph[g],x,y));
+  if(T->dis>0){ // burning dissolve: noise eats the solid away
+    float n=tex2(S->n2,x*0.021f+z*0.013f,y*0.021f)*0.65f+tex2(S->n2,x*0.09f,y*0.09f+z*0.05f)*0.35f;
+    s=max(s,(T->dis*1.25f-n)*7.f);
+  }
+  return s;
+}
+static noinline void traceText(const uniform Frame * uniform F,const uniform Scene * uniform S,vec3 o,vec3 d,Hit &h){
+  float ix=1.f/(abs(d.x)<1e-6f?1e-6f:d.x), iy=1.f/(abs(d.y)<1e-6f?1e-6f:d.y), iz=1.f/(abs(d.z)<1e-6f?1e-6f:d.z);
+  for(uniform int i=0;i<F->nText;i++){
+    const uniform TextObj * uniform T=&F->text[i];
+    float za=(T->z-o.z)*iz, zb=(T->z+T->dep-o.z)*iz;
+    if(T->dep<=0){
+      float x=o.x+d.x*za,y=o.y+d.y*za;
+      cif(za>0 && za<h.t && x>T->x0 && x<T->x1 && y>T->y0 && y<T->y1){
+        float s=sdfT(F,S,T,x,y,0);
+        if(s<0 && (x-T->x0)<T->rev*(T->x1-T->x0)){ h.t=za;h.kind=K_FLAT;h.n=V3(0,0,-1);h.id=i; }
+      }
+    } else {
+      float xa=(T->x0-o.x)*ix,xb=(T->x1-o.x)*ix,ya=(T->y0-o.y)*iy,yb=(T->y1-o.y)*iy;
+      float z0=min(za,zb); float tn=max(max(min(xa,xb),min(ya,yb)),max(z0,0.f)), tf=min(min(max(xa,xb),max(ya,yb)),min(max(za,zb),h.t));
+      cif(tn<tf){
+        float iL=rsqrt(max(d.x*d.x+d.y*d.y,1e-7f)); float t=tn+1e-4f; bool viaZ=z0>=tn-1e-5f && z0>0; bool go=true;
+        uniform float k=T->dis>0?0.55f:1.f;
+        #pragma nounroll
+        for(uniform int n=0;n<48;n++){
+          float s=sdfT(F,S,T,o.x+d.x*t,o.y+d.y*t,o.z+d.z*t);
+          if(go && s<0.012f){ h.t=t;h.id=i;h.kind=(n==0&&viaZ)?K_FRONT:K_SIDE;h.n=V3(0,0,d.z>0?-1:1);go=false; }
+          if(go){ t+=max(s*k,0.012f)*iL; if(t>tf) go=false; }
+          if(!any(go)) break;
+        }
+      }
+    }
+  }
+}
+static noinline vec3 textGrad(const uniform Frame * uniform F,const uniform Scene * uniform S,const uniform TextObj * uniform T,vec3 p){
+  uniform float e=0.05f;
+  float a=sdfT(F,S,T,p.x+e,p.y,p.z)-sdfT(F,S,T,p.x-e,p.y,p.z), b=sdfT(F,S,T,p.x,p.y+e,p.z)-sdfT(F,S,T,p.x,p.y-e,p.z);
+  return norm(V3(a,b,1e-4f));
+}
+static inline float hg(float c,uniform float g){ float q=1+g*g-2*g*c; return (1-g*g)/(q*sqrt(q)); }
+static inline void camera(const uniform Frame * uniform F,float px,float py,float tj,vec3 &o,vec3 &d){
+  float c[12]; for(uniform int i=0;i<12;i++) c[i]=mix(F->c0[i],F->c1[i],tj);
+  float sx=(2*px/F->W-1)*F->tanH*F->W/F->H, sy=(1-2*py/F->H)*F->tanH; o=V3(c[0],c[1],c[2]); d=norm(V3(c[9]+c[3]*sx+c[6]*sy,c[10]+c[4]*sx+c[7]*sy,c[11]+c[5]*sx+c[8]*sy));
+}
