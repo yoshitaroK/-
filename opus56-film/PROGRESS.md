@@ -49,4 +49,4 @@ cd opus56-film && npm i && python3 assets.py && make -j3 film && python3 music.p
 - [x] v2 構成・データ確定、`assets.py`
 - [x] レンダラー、静止画で全場面の見た目を確認・調整
 - [x] 曲(music.py): 途切れなし(計測済み)
-- [ ] 本番レンダリング(1080p60・12spp、12/22 09時頃に開始)→ 検品(`framecheck.py`, `audiocheck.py`)→ 納品
+- [x] 本番レンダリング(1080p60・12spp、900コマ)→ 検品 → 納品(2026-12-22、`build/opus-5-6-v2.mp4`、30MB。gitには入れていない。上の手順で再生成できる)
