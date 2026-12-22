@@ -134,7 +134,7 @@ def peq(x,f,g,q=.8):
 for f,g,q in ((70,0,.8),(260,-1.5,.8),(3200,1.5,.7),(12000,-4.5,.5),(38,-2.5,.7)): mix=peq(mix,f,g,q)
 mix=F(mix,'low',16500,2)
 mix=mix[:N]; mono=(F(mix,'high',120)**2).mean(1); k=int(.25*SR); e=np.sqrt(fftconvolve(mono,np.hanning(k)/np.hanning(k).sum(),'same').clip(1e-9)); ld=20*np.log10(e); thr=np.percentile(ld,55); gr=-np.clip((ld-thr)*.35,0,2.0); mix*=db(gr)[:,None]
-G=float(sys.argv[1]) if len(sys.argv)>1 else 0.
+G=float(sys.argv[1]) if len(sys.argv)>1 else -5.4
 mix*=db(G); up=np.abs(resample_poly(mix,4,1,axis=0)).max(1).reshape(-1,4).max(1); need=np.minimum(1,db(-1.3)/np.maximum(up,1e-9)); k=int(.006*SR); g=minimum_filter1d(need,2*k+1); w=np.hanning(2*k+1); g=np.minimum(fftconvolve(g,w/w.sum(),'same'),1); mix*=g[:,None]
 t=np.arange(N)/SR; mix*=(np.clip(t/.03,0,1)*np.where(t>14.0,.5+.5*np.cos(np.pi*np.clip((t-14.0)/1.0,0,1)),1))[:,None]
 print('limiter: max %.1f dB at %.2fs, active %.1f%% of the time; next worst '%(-20*np.log10(g.min()),g.argmin()/SR,100*(g<.89).mean()),['%.2fs %.1fdB'%(b*B,-20*np.log10(g[int(b*B*SR):int((b+1)*B*SR)].min())) for b in range(32) if g[int(b*B*SR):int((b+1)*B*SR)].min()<.9])

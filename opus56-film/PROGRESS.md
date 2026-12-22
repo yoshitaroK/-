@@ -40,7 +40,7 @@ https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6 / https://www.anthropic
 ## 再開手順
 ```
 apt-get install -y ispc ffmpeg; pip install numpy scipy pillow fonttools brotli
-cd opus56-film && npm i && python3 assets.py && make -j3 film && python3 music.py -4.2 && ./render.sh 12
+cd opus56-film && npm i && python3 assets.py && make -j3 film && python3 music.py -5.4 && ./render.sh 12
 ```
 (書き出しは4コアで約15分。完成品は `build/opus-5-6-v2.mp4`)
 
@@ -49,4 +49,4 @@ cd opus56-film && npm i && python3 assets.py && make -j3 film && python3 music.p
 - [x] v2 構成・データ確定、`assets.py`
 - [x] レンダラー、静止画で全場面の見た目を確認・調整
 - [x] 曲(music.py): 途切れなし(計測済み)
-- [ ] 本番レンダリング(1080p60・12spp)→ 検品 → 納品
+- [ ] 本番レンダリング(1080p60・12spp、12/22 09時頃に開始)→ 検品(`framecheck.py`, `audiocheck.py`)→ 納品
