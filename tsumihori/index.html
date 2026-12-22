@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>つみほり島</title>
+<meta name="claude:search" content="つみほり島は、小さな島でブロックを掘ったり積んだりして遊ぶ一人称視点の3Dサンドボックスゲームです。珊瑚色の木、青緑の海、昼と夜のある64×64の島を歩き、6種類のブロックで自由に建物を作れます。スマホのスティックとボタン、パソコンのキーボードとマウスの両方で遊べます。ブロックゲーム、箱庭、voxel sandbox。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#10333b;--paper:#fff6e6;--coral:#f2553d;--sea:#0f7f86;
+ --t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#8fd3d6}
+body{color:var(--ink);font:500 16px/1.6 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+[hidden]{display:none!important}
+button{font:inherit;font-weight:800;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#wet{position:fixed;inset:0;background:#0b6f7d;opacity:.42;pointer-events:none}
+
+/* ゲーム中の画面 */
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud>*{position:absolute}
+#hud button,#zone{pointer-events:auto;touch-action:none}
+#aim{left:50%;top:50%;width:22px;height:22px;margin:-11px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px #10333b99,inset 0 0 0 1.5px #10333b99}
+.mouse #aim{display:none}
+#dial{left:calc(14px + var(--l));top:calc(14px + var(--t));width:48px;height:48px;border-radius:50%;background:var(--paper);box-shadow:0 3px 0 #10333b55;overflow:hidden}
+#dial i{position:absolute;inset:0}
+#dial i::before,#dial i::after{content:"";position:absolute;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%}
+#dial i::before{top:3px;background:var(--coral)}
+#dial i::after{bottom:3px;box-shadow:inset -5px 2px 0 #35508f}
+#dial b{position:absolute;inset:50% 0 0;background:var(--sea)}
+#menuBtn{right:calc(14px + var(--r));top:calc(14px + var(--t));height:48px;padding:0 18px;border-radius:24px;background:var(--paper);box-shadow:0 3px 0 #10333b55}
+#zone{left:0;bottom:calc(84px + var(--b));width:46%;height:46%}
+#base{position:absolute;left:calc(18px + var(--l));bottom:14px;width:124px;height:124px;border-radius:50%;background:#fff6e64d;border:3px solid #fff6e6cc;pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--paper);box-shadow:0 3px 0 #10333b66}
+#pads{right:calc(16px + var(--r));bottom:calc(96px + var(--b));display:grid;grid-template-columns:72px 72px;gap:10px}
+#pads button{height:72px;border-radius:50%;background:var(--paper);box-shadow:0 4px 0 #10333b66;padding:0;font-size:15px}
+#pads #bBreak{background:var(--coral);color:#fff}
+#pads #bPlace{background:var(--sea);color:#fff}
+#pads #bJump{grid-column:2}
+#pads button.on,#pads button:active{transform:translateY(3px);box-shadow:0 1px 0 #10333b66}
+#bar{left:50%;transform:translateX(-50%);bottom:calc(12px + var(--b));display:flex;gap:4px;padding:5px;border-radius:18px;background:#10333bcc}
+#bar button{width:52px;height:58px;padding:2px 0 0;border-radius:13px;background:none;color:#fff6e6;font-size:13px;line-height:1;display:grid;place-items:center;align-content:center;gap:2px;white-space:nowrap}
+#bar canvas{width:36px;height:36px;display:block}
+#bar button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+#mode{left:50%;transform:translateX(-50%);bottom:calc(92px + var(--b));display:flex;padding:4px;border-radius:26px;background:#10333bcc}
+#mode button{height:44px;padding:0 22px;border-radius:22px;background:none;color:#fff6e6}
+#mode button[aria-pressed=true]{background:var(--coral);color:#fff}
+#mode button+button[aria-pressed=true]{background:var(--sea)}
+.mouse #zone,.mouse #pads,.touch #mode{display:none}
+#toast{left:50%;top:calc(76px + var(--t));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:8px 18px;border-radius:20px;background:#10333be6;color:#fff6e6;text-align:center;opacity:0;transition:opacity .2s}
+#toast.on{opacity:1}
+@media(max-width:359px){#bar button{width:46px}#pads{grid-template-columns:64px 64px}#pads button{height:64px}}
+@media(max-height:430px){#zone{bottom:0;width:26%;height:62%}#pads{bottom:calc(14px + var(--b))}#toast{top:calc(14px + var(--t))}}
+
+/* タイトル */
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;gap:16px;
+ padding:calc(clamp(24px,7vh,72px) + var(--t)) max(22px,6vw,var(--r)) calc(clamp(20px,5vh,48px) + var(--b)) max(22px,6vw,var(--l));pointer-events:none}
+#title>*{pointer-events:auto}
+h1{margin:0;font:400 clamp(52px,14vmin,116px)/1.05 "Dela Gothic One","Hiragino Sans","Yu Gothic",sans-serif;color:var(--paper);text-shadow:0 5px 0 var(--ink)}
+#title p{margin:10px 0 0;font-weight:800;font-size:17px;max-width:22em;color:var(--ink)}
+#how{align-self:flex-start;width:min(100%,430px);padding:18px 20px 20px;border-radius:24px;background:var(--paper)}
+#how dl,#help{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0 0 16px;font-size:15px}
+dt{font-weight:800;color:var(--sea)}dd{margin:0;word-break:auto-phrase}
+.touch .pc,.mouse .sp{display:none!important}
+.go{width:100%;min-height:56px;border-radius:28px;background:var(--coral);color:#fff;font-size:19px;box-shadow:0 4px 0 #a32f1e}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 #a32f1e}
+.go:disabled{background:#6f8f92;box-shadow:none}
+@media(max-height:430px){#title{flex-direction:row;align-items:flex-end}h1{font-size:54px}#title header{align-self:flex-start}}
+
+/* メニュー・確認 */
+.sheet{position:fixed;inset:0;display:grid;place-items:center;padding:calc(12px + var(--t)) 16px calc(12px + var(--b));background:#10333b99;overflow:auto;touch-action:pan-y}
+.sheet>div{width:min(100%,420px);padding:22px;border-radius:26px;background:var(--paper)}
+h2{margin:0 0 12px;font:400 26px/1.2 "Dela Gothic One","Hiragino Sans","Yu Gothic",sans-serif}
+.sheet p{margin:0 0 16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.sub{min-height:48px;border-radius:16px;background:#d5ebe2;padding:6px 4px;width:100%;font-size:15px}
+.warn{background:none;color:#b3301c;text-decoration:underline;text-underline-offset:4px}
+label{display:flex;align-items:center;gap:14px;min-height:44px;font-weight:800;white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--coral);height:32px}
+#help{border-top:2px solid #10333b22;padding-top:14px;margin:8px 0 4px}
+</style>
+</head>
+<body class="touch">
+<canvas id="view" aria-label="ゲーム画面"></canvas>
+<div id="wet" hidden></div>
+
+<div id="hud" hidden>
+  <div id="aim"></div>
+  <div id="dial" role="img" aria-label="時刻"><i></i><b></b></div>
+  <button id="menuBtn">メニュー</button>
+  <div id="zone"><div id="base"><div id="knob"></div></div></div>
+  <div id="pads"><button id="bPlace">置く</button><button id="bBreak">壊す</button><button id="bJump">ジャンプ</button></div>
+  <div id="mode"><button id="mBreak" aria-pressed="true">壊す</button><button id="mPlace" aria-pressed="false">置く</button></div>
+  <div id="bar" aria-label="ブロックを選ぶ"></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<main id="title">
+  <header><h1>つみほり島</h1><p>掘って、積んで、自分だけの島に。</p></header>
+  <section id="how">
+    <dl class="sp"><dt>歩く</dt><dd>左下のスティック</dd><dt>見まわす</dt><dd>画面をスワイプ</dd><dt>壊す・置く</dt><dd>まん中の丸をブロックに合わせてボタン</dd></dl>
+    <dl class="pc"><dt>歩く</dt><dd>W A S D キー、Space でジャンプ</dd><dt>見まわす</dt><dd>マウスでドラッグ</dd><dt>壊す・置く</dt><dd>下のボタンで選んで、ブロックをクリック</dd></dl>
+    <button class="go" id="start" disabled>島をつくっています…</button>
+  </section>
+</main>
+
+<div class="sheet" id="menu" hidden><div role="dialog" aria-labelledby="mh">
+  <h2 id="mh">ひとやすみ</h2>
+  <button class="go" id="resume">つづける</button>
+  <div class="row">
+    <button class="sub" id="saveBtn">保存する</button><button class="sub" id="timeBtn">夜にする</button>
+    <button class="sub" id="sndBtn"></button><button class="sub" id="autoBtn"></button>
+  </div>
+  <label for="sens">視点の速さ<input type="range" id="sens" min="0.4" max="2" step="0.1" value="1"></label>
+  <dl id="help" class="pc"><dt>1〜6</dt><dd>ブロックを選ぶ（ホイールでも可）</dd><dt>Q</dt><dd>壊す・置くを切り替え</dd><dt>右クリック</dt><dd>いつでも置く</dd><dt>Esc</dt><dd>メニュー</dd></dl>
+  <p id="saved" style="font-size:14px;margin:8px 0 0"></p>
+  <button class="sub warn" id="resetBtn">世界をリセットする</button>
+  <claude-share></claude-share>
+</div></div>
+
+<div class="sheet" id="ask" hidden><div role="alertdialog" aria-labelledby="askH">
+  <h2 id="askH"></h2><p id="askP"></p>
+  <div id="askB" style="display:grid;gap:10px"></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+
+/* ===== 1. ブロックの種類 ===== */
+const AIR = 0, GRASS = 1, STONE = 2, SAND = 3, WOOD = 4, LEAF = 5, LAMP = 6, WATER = 7, BASE = 8;
+const NAMES = ['', '草つち', '石', '砂', '木', '花の葉', '灯り石'];
+const BITS = [0, 0x5fae5b, 0x8f8db3, 0xf0c98f, 0xb96b43, 0xf58a78, 0xffdf7a];
+// タイル番号 [横, 上, 下]
+const TILES = [0, [1, 0, 2], [3, 3, 3], [4, 4, 4], [5, 6, 6], [7, 7, 7], [8, 8, 8], 0, [9, 9, 9]];
+
+/* ===== 2. 世界のデータ ===== */
+const N = 64, H = 32, SEA = 9, FLOOR = 3, C = 16, CN = N / C;   // 広さ・高さ・水面・海底・区画
+const world = new Uint8Array(N * N * H), orig = new Uint8Array(N * N * H);
+const topY = new Uint8Array(N * N);
+const lamps = new Set(), dirty = new Uint8Array(CN * CN);
+const at = (x, y, z) => (z * N + x) * H + y;
+function get(x, y, z) {
+  if (y < 0) return BASE;
+  if (y >= H) return AIR;
+  if (x < 0 || z < 0 || x >= N || z >= N) return y < FLOOR ? BASE : y < SEA ? WATER : AIR;
+  return world[(z * N + x) * H + y];
+}
+const solidId = b => b !== AIR && b !== WATER;
+const solid = (x, y, z) => solidId(get(x, y, z));
+function calcTop(x, z) {
+  let y = H - 1; const o = (z * N + x) * H;
+  while (y > 0 && !solidId(world[o + y])) y--;
+  topY[z * N + x] = y + 1;
+}
+
+/* 地形づくり：同じ番号(seed)からは必ず同じ島ができる */
+let seed = 1;
+function hash(x, y, k) {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed + k * 7919, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1103515245); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function noise(x, y, k) {
+  const xi = Math.floor(x), yi = Math.floor(y); let u = x - xi, v = y - yi;
+  u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+  return mix(mix(hash(xi, yi, k), hash(xi + 1, yi, k), u), mix(hash(xi, yi + 1, k), hash(xi + 1, yi + 1, k), u), v);
+}
+const fbm = (x, y, k) => noise(x, y, k) * .6 + noise(x * 2.1, y * 2.1, k + 1) * .28 + noise(x * 4.3, y * 4.3, k + 2) * .12;
+function generate(s) {
+  seed = s; world.fill(AIR);
+  const hs = new Uint8Array(N * N);
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    const dx = (x - 31.5) / 32, dz = (z - 31.5) / 32;
+    const d = Math.sqrt(dx * dx + dz * dz) + (fbm(x / 13, z / 13, 1) - .5) * .5;
+    const edge = Math.min(x, z, N - 1 - x, N - 1 - z);
+    const f = smooth(1, .62, d) * smooth(0, 6, edge);
+    const hill = Math.pow(smooth(.42, .82, fbm(x / 17, z / 17, 9)), 1.2) * 14;
+    let h = FLOOR + f * (6.6 + fbm(x / 20, z / 20, 5) * 3.4 + hill);
+    const pond = noise(x / 9, z / 9, 20);
+    if (pond > .74 && h < 13) h = mix(h, 6, smooth(.74, .84, pond));
+    h = hs[z * N + x] = clamp(Math.round(h), FLOOR, H - 9);
+    for (let y = 0; y < Math.max(h, SEA); y++) {
+      let b = WATER;
+      if (y === 0) b = BASE;
+      else if (y < h) {
+        const deep = h - 1 - y;
+        if (h <= SEA + 1) b = deep < 3 ? SAND : STONE;
+        else if (h > 20) b = STONE;
+        else b = deep < 3 ? GRASS : STONE;
+        if (b === STONE && deep > 1 && hash(x * 71 + y, z * 37 - y, 33) < .004) b = LAMP;
+      }
+      world[at(x, y, z)] = b;
+    }
+  }
+  // 木を植える
+  const trees = [];
+  for (let i = 0; i < 700 && trees.length < 46; i++) {
+    const x = 4 + Math.floor(hash(i, 1, 40) * (N - 8)), z = 4 + Math.floor(hash(i, 2, 41) * (N - 8)), h = hs[z * N + x];
+    if (world[at(x, h - 1, z)] !== GRASS || trees.some(t => Math.abs(t[0] - x) + Math.abs(t[1] - z) < 5)) continue;
+    if (Math.hypot(x - 32, z - 32) < 7) continue;
+    trees.push([x, z]);
+    const tall = 3 + Math.floor(hash(i, 3, 42) * 3), cone = hash(i, 4, 43) < .35, c = h + tall;
+    const put = (a, y, b) => { if (y < H && a >= 0 && b >= 0 && a < N && b < N && world[at(a, y, b)] === AIR) world[at(a, y, b)] = LEAF; };
+    for (let y = -1; y <= 3; y++) {
+      const r = cone ? [2.3, 1.9, 1.5, 1, .5][y + 1] : [1.6, 2.4, 2.4, 1.6, -1][y + 1];
+      for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++)
+        if (a * a + b * b <= r * r) put(x + a, c + y, z + b);
+    }
+    for (let y = h; y < c + 1; y++) world[at(x, y, z)] = WOOD;
+  }
+  orig.set(world); refreshAll();
+}
+function refreshAll() {
+  lamps.clear();
+  for (let i = 0; i < world.length; i++) if (world[i] === LAMP) lamps.add(i);
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) calcTop(x, z);
+  dirty.fill(1);
+}
+function mark(x, z, r) {
+  for (let a = clamp((x - r) >> 4, 0, CN - 1), a2 = clamp((x + r) >> 4, 0, CN - 1); a <= a2; a++)
+    for (let b = clamp((z - r) >> 4, 0, CN - 1), b2 = clamp((z + r) >> 4, 0, CN - 1); b <= b2; b++) dirty[b * CN + a] = 1;
+}
+const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const GLOW_R = 7;
+function setBlock(x, y, z, b) {
+  const i = at(x, y, z), old = world[i];
+  world[i] = b; calcTop(x, z);
+  if (old === LAMP) lamps.delete(i);
+  if (b === LAMP) lamps.add(i);
+  const lit = old === LAMP || b === LAMP || SIX.some(d => get(x + d[0], y + d[1], z + d[2]) === LAMP);
+  mark(x, z, lit ? GLOW_R + 1 : 1);
+}
+/* 水ぎわを掘ると水が流れこむ */
+function flood(x, y, z) {
+  if (y >= SEA || get(x, y, z) !== AIR || !SIX.some(d => d[1] >= 0 && get(x + d[0], y + d[1], z + d[2]) === WATER)) return false;
+  const q = [[x, y, z]]; setBlock(x, y, z, WATER);
+  while (q.length) {
+    const [a, b, c] = q.pop();
+    for (const d of SIX) {
+      const p = a + d[0], r = b + d[1], s = c + d[2];
+      if (r < SEA && p >= 0 && s >= 0 && p < N && s < N && get(p, r, s) === AIR) { setBlock(p, r, s, WATER); q.push([p, r, s]); }
+    }
+  }
+  return true;
+}
+
+/* ===== 3. 絵（すべてここで描いているオリジナル） ===== */
+const T = 64, tileCv = [];
+function rng(s) { return () => (s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x6d2b79f5 | 0, ((s ^ (s >>> 13)) >>> 0) / 4294967296); }
+function tile(bg, draw, rim = .1) {
+  const c = document.createElement('canvas'); c.width = c.height = T;
+  const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, T, T);
+  const r = rng(tileCv.length * 977 + 5);
+  const rep = (x, y, fn) => { for (const a of [-T, 0, T]) for (const b of [-T, 0, T]) { g.save(); g.translate(x + a, y + b); fn(g); g.restore(); } };
+  draw(g, r, rep);
+  g.fillStyle = `rgba(255,255,255,${rim})`; g.fillRect(0, 0, T, 2); g.fillRect(0, 0, 2, T);
+  g.fillStyle = `rgba(20,20,50,${rim})`; g.fillRect(0, T - 2, T, 2); g.fillRect(T - 2, 0, 2, T);
+  tileCv.push(c);
+}
+const oval = (g, x, y, a, b, rot, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, a, b, rot, 0, 7); g.fill(); };
+function soil(g, r, rep) {
+  for (let i = 0; i < 9; i++) { const a = 4 + r() * 6, k = r() * 3, q = i % 3; rep(r() * T, r() * T, g => oval(g, 0, 0, a, a * .55, k, ['#7a4450', '#a3646a', '#8f525b'][q])); }
+}
+function buildTiles() {
+  tile('#62b35c', (g, r, rep) => { for (let i = 0; i < 26; i++) { const k = r() * 6, q = i % 3; rep(r() * T, r() * T, g => { g.rotate(k); oval(g, 0, 0, 7, 2.4, 0, ['#7cc76a', '#4d9f55', '#8fd47a'][q]); }); } }, .05);
+  tile('#935660', (g, r, rep) => { soil(g, r, rep); g.fillStyle = '#4d9f55'; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(i * 16 + 8, 13, 9, 9 + (i % 2) * 6, 0, 0, 7); g.fill(); } g.fillStyle = '#62b35c'; g.fillRect(0, 0, T, 14); for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(i * 16 + 8, 12, 8, 6 + (i % 2) * 6, 0, 0, 7); g.fill(); } });
+  tile('#935660', soil);
+  tile('#9390b6', (g, r, rep) => { for (let i = 0; i < 9; i++) { const a = 8 + r() * 9, q = i % 3, k = r() * 6; rep(r() * T, r() * T, g => { g.rotate(k); g.fillStyle = ['#a5a2c6', '#8380a8', '#9c99bf'][q]; g.beginPath(); g.moveTo(-a, a * .3); g.lineTo(-a * .3, -a * .7); g.lineTo(a, -a * .3); g.lineTo(a * .4, a * .7); g.fill(); }); } });
+  tile('#f2cd94', (g, r) => { g.lineWidth = 3; g.lineCap = 'round'; for (let i = 0; i < 5; i++) { g.strokeStyle = i % 2 ? '#e3b57a' : '#fbe0b2'; g.beginPath(); for (let x = -4; x <= T + 4; x += 4) g.lineTo(x, i * 12.8 + 6 + Math.sin(x / T * Math.PI * 2 + i * 1.7) * 3); g.stroke(); } }, .06);
+  tile('#b96b43', (g, r) => { for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#a55a38' : '#cb7e52'; g.fillRect(i * 13 + 1, 0, 6, T); } oval(g, 34, 26, 9, 13, 0, '#8c4830'); oval(g, 34, 26, 5, 8, 0, '#cb7e52'); });
+  tile('#b96b43', g => { for (let i = 0; i < 5; i++) oval(g, 32, 32, 29 - i * 6, 28 - i * 6, .3, i % 2 ? '#c98357' : '#eab685'); });
+  tile('#ec7a6c', (g, r, rep) => { for (let i = 0; i < 24; i++) { const k = r() * 6, q = i % 4; rep(r() * T, r() * T, g => { g.rotate(k); oval(g, 0, 0, 9, 5.5, 0, ['#f79384', '#dc6460', '#ffab95', '#f28374'][q]); g.fillStyle = '#ffffff40'; g.fillRect(-6, -.7, 12, 1.4); }); } }, .06);
+  tile('#ffd96b', g => { g.translate(32, 32); g.fillStyle = '#ffeeb0'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? 13 : 28; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); oval(g, 0, 0, 9, 9, 0, '#fffdf0'); g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = '#e9a93f'; g.lineWidth = 5; g.strokeRect(2.5, 2.5, 59, 59); });
+  tile('#4b4a6b', (g, r, rep) => { for (let i = 0; i < 9; i++) { const a = 6 + r() * 8; rep(r() * T, r() * T, g => { g.fillStyle = i % 2 ? '#5a597d' : '#3e3d5c'; g.fillRect(-a, -a / 2, a * 2, a); }); } });
+}
+function atlas() {   // にじみ防止の余白つきで1枚にまとめる
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  tileCv.forEach((t, i) => {
+    const x = (i % 4) * 128, y = (i >> 2) * 128;
+    g.save(); g.beginPath(); g.rect(x, y, 128, 128); g.clip();
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) g.drawImage(t, x + 32 + a * T, y + 32 + b * T);
+    g.restore();
+  });
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 2; return t;
+}
+function icon(cv, id) {
+  cv.width = cv.height = 108; const g = cv.getContext('2d'), [s, t] = TILES[id], k = 46 / T;
+  const f = (n, m, dark) => { g.setTransform(...m); g.drawImage(tileCv[n], 0, 0); g.fillStyle = `rgba(16,20,60,${dark})`; g.fillRect(0, 0, T, T); };
+  f(t, [k, k * .5, -k, k * .5, 54, 6], 0); f(s, [k, k * .5, 0, k * 1.08, 8, 29], .08); f(s, [k, -k * .5, 0, k * 1.08, 54, 52], .28);
+}
+
+/* ===== 4. 3D表示 ===== */
+let renderer, scene, camera, uni, sky, stars, clouds, box, bits, chunkMat, waterMat;
+const chunks = [];
+const FOG_GLSL = 'float fg=smoothstep(uNear,uFar,dist);';
+function initGL() {
+  renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: (devicePixelRatio || 1) < 2, powerPreference: 'high-performance' });
+  scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xffffff, 40, 110);
+  camera = new THREE.PerspectiveCamera(72, 1, .08, 240); camera.rotation.order = 'YXZ';
+  uni = { map: { value: atlas() }, uSun: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uZen: { value: new THREE.Color() },
+    uNear: { value: 40 }, uFar: { value: 110 }, uGlow: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uDir: { value: new THREE.Vector3() }, uDeep: { value: new THREE.Color() } };
+  chunkMat = new THREE.ShaderMaterial({ uniforms: uni,
+    vertexShader: 'attribute vec4 lit;varying vec2 vU;varying vec4 vL;varying float dist;void main(){vU=uv;vL=lit;vec4 p=modelViewMatrix*vec4(position,1.);dist=length(p.xyz);gl_Position=projectionMatrix*p;}',
+    fragmentShader: 'uniform sampler2D map;uniform vec3 uSun,uFog,uDeep;uniform float uNear,uFar,uGlow;varying vec2 vU;varying vec4 vL;varying float dist;void main(){vec3 c=texture2D(map,vU).rgb;vec3 l=uSun*(.2+.8*vL.y)+vec3(1.,.72,.38)*vL.z*uGlow;c=mix(c*vL.x*min(l,vec3(1.25)),c*1.05,step(.6,vL.w));c=mix(c,uDeep,vL.w<.6?vL.w*2.:0.);' + FOG_GLSL + 'gl_FragColor=vec4(mix(c,uFog,fg),1.);}' });
+  waterMat = new THREE.ShaderMaterial({ uniforms: uni, transparent: true, side: THREE.DoubleSide, depthWrite: false,
+    vertexShader: 'varying vec3 vW,vP;void main(){vW=position;vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}',
+    fragmentShader: 'uniform vec3 uFog,uDeep;uniform float uNear,uFar,uTime;varying vec3 vW,vP;void main(){float dist=length(vP);float w=sin(vW.x*1.1+uTime*.7+sin(vW.z*.6+uTime*.4)*1.6)*sin(vW.z*1.7-uTime*.5+sin(vW.x*.5)*1.3);float s=smoothstep(.80,.86,w)*(1.-smoothstep(12.,60.,dist));vec3 c=mix(uDeep,uFog,.12+.1*w)+s*.22*uFog;' + FOG_GLSL + 'gl_FragColor=vec4(mix(c,uFog,fg),mix(.76,1.,max(fg,s*.4)));}' });
+  // 島のまわりの海と海底
+  const ring = (y, mat) => {
+    const g = new THREE.BufferGeometry(), p = [], R = 220, q = (a, b, c, d) => p.push(a, y, d, c, y, d, c, y, b, a, y, d, c, y, b, a, y, b);
+    q(-R, -R, N + R, 0); q(-R, N, N + R, N + R); q(-R, 0, 0, N); q(N, 0, N + R, N);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m;
+  };
+  ring(SEA - .14, waterMat).renderOrder = 2;
+  scene.userData.floor = ring(FLOOR, new THREE.MeshBasicMaterial({ color: 0x0a5a66 }));
+  for (let i = 0; i < CN * CN; i++) {
+    const m = new THREE.Mesh(new THREE.BufferGeometry(), chunkMat), w = new THREE.Mesh(new THREE.BufferGeometry(), waterMat);
+    w.renderOrder = 2; m.matrixAutoUpdate = w.matrixAutoUpdate = false; scene.add(m, w); chunks.push([m, w]);
+  }
+  sky = new THREE.Mesh(new THREE.SphereGeometry(200, 24, 16), new THREE.ShaderMaterial({ uniforms: uni, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform vec3 uFog,uZen,uDir;uniform float uNight;varying vec3 vD;void main(){vec3 d=normalize(vD);vec3 c=mix(uFog,uZen,smoothstep(.02,.62,d.y));float s=dot(d,uDir);c+=vec3(1.,.62,.35)*pow(max(s,0.),24.)*.32*(1.-uNight);c=mix(c,vec3(1.,.95,.8),smoothstep(.9945,.9955,s));float m=smoothstep(.9962,.997,-s)*(1.-smoothstep(.9962,.997,dot(d,normalize(-uDir+vec3(.05,.045,.02)))));c=mix(c,vec3(1.,.95,.82),m);gl_FragColor=vec4(c,1.);}' }));
+  sky.renderOrder = -3; sky.frustumCulled = false; scene.add(sky);
+  const r = rng(77), sp = [];
+  for (let i = 0; i < 320; i++) { const a = r() * 6.283, y = .08 + r() * .92, k = Math.sqrt(1 - y * y); sp.push(Math.cos(a) * k * 190, y * 190, Math.sin(a) * k * 190); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xfff1d0, size: 2.2, sizeAttenuation: false, transparent: true, depthWrite: false, fog: false }));
+  stars.renderOrder = -2; stars.frustumCulled = false; scene.add(stars);
+  // 雲
+  clouds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.ShaderMaterial({ uniforms: uni,
+    vertexShader: 'varying float n;void main(){n=normal.y;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform vec3 uFog,uSun;varying float n;void main(){vec3 c=mix(uFog,uSun*1.02,.45+.5*smoothstep(-.5,.3,n));gl_FragColor=vec4(c,1.);}' }), 45);
+  const M = new THREE.Matrix4();
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * 6.283 + r() * .5, R = 60 + r() * 50, x = 32 + Math.cos(a) * R, z = 32 + Math.sin(a) * R, y = 40 + r() * 16;
+    for (let j = 0; j < 5; j++) { const s = 4.5 - Math.abs(j - 2) * 1.2 + r(); M.makeScale(s * 1.5, s * .7, s); M.setPosition(x + (j - 2) * 4.6, y + r(), z + r() * 3); clouds.setMatrixAt(i * 5 + j, M); }
+  }
+  clouds.frustumCulled = false; scene.add(clouds);
+  box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.006, 1.006, 1.006)), new THREE.LineBasicMaterial({ color: 0xffffff, fog: false }));
+  box.visible = false; scene.add(box);
+  bits = new THREE.InstancedMesh(new THREE.BoxGeometry(.13, .13, .13), new THREE.MeshBasicMaterial(), 48);
+  bits.frustumCulled = false; bits.setColorAt(0, new THREE.Color()); scene.add(bits);
+}
+let scale = 1;
+function resize() {
+  const w = innerWidth || 1, h = innerHeight || 1;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * scale); renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.fov = w < h ? 84 : 70; camera.updateProjectionMatrix();
+}
+
+/* 見えない面は作らない：空気か水に触れている面だけを1つの形にまとめる */
+const FACES = [
+  [[1, 0, 0], [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], .82, 0], [[-1, 0, 0], [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], .72, 0],
+  [[0, 1, 0], [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], 1, 1], [[0, -1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], .55, 2],
+  [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], .9, 0], [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], .65, 0]
+].map(([n, cs, s, k]) => ({ n, s, k, cs: cs.map(c => {
+  const o = [0, 0, 0], p = [0, 0, 0]; let first = true;
+  for (let a = 0; a < 3; a++) if (!n[a]) { (first ? o : p)[a] = c[a] * 2 - 1; first = false; }
+  return { c, o, p };
+}) }));
+const AO = [1, .83, .69, .56], U = [0, 1, 1, 0], V = [0, 0, 1, 1];
+function skyAt(x, y, z) {
+  if (x < 0 || z < 0 || x >= N || z >= N) return 1;
+  const t = topY[z * N + x]; return y >= t ? 1 : Math.max(.06, .62 - (t - y) * .05);
+}
+let quads = 0;
+function mesh(ci) {
+  const cx = (ci % CN) * C, cz = (ci / CN | 0) * C, P = [], UV = [], L = [], I = [], W = [], near = [];
+  for (const i of lamps) {
+    const y = i % H, c = (i / H) | 0, x = c % N, z = (c / N) | 0;
+    if (x < cx - GLOW_R || z < cz - GLOW_R || x > cx + C + GLOW_R || z > cz + C + GLOW_R) continue;
+    if (SIX.some(d => !solid(x + d[0], y + d[1], z + d[2]))) near.push(x + .5, y + .5, z + .5);
+  }
+  let nv = 0; const ao = [0, 0, 0, 0];
+  for (let z = cz; z < cz + C; z++) for (let x = cx; x < cx + C; x++) {
+    const o = (z * N + x) * H, top = Math.max(topY[z * N + x], SEA);
+    for (let y = 0; y < top; y++) {
+      const b = world[o + y];
+      if (b === AIR) continue;
+      if (b === WATER) { if (get(x, y + 1, z) === AIR) { const h = y + .86; W.push(x, h, z + 1, x + 1, h, z + 1, x + 1, h, z, x, h, z + 1, x + 1, h, z, x, h, z); } continue; }
+      const buried = b === GRASS && solid(x, y + 1, z);
+      for (const f of FACES) {
+        const px = x + f.n[0], py = y + f.n[1], pz = z + f.n[2];
+        if (solid(px, py, pz)) continue;
+        const sea = get(px, py, pz) === WATER, t = buried ? 2 : TILES[b][f.k], tu = (t % 4) * .25 + .0625, tv = 1 - ((t >> 2) * .25 + .1875);
+        for (let i = 0; i < 4; i++) {
+          const { c, o: q, p } = f.cs[i];
+          const s1 = solid(px + q[0], py + q[1], pz + q[2]), s2 = solid(px + p[0], py + p[1], pz + p[2]);
+          const s3 = solid(px + q[0] + p[0], py + q[1] + p[1], pz + q[2] + p[2]);
+          let sk = skyAt(px, py, pz), n = 1;
+          if (!s1) { sk += skyAt(px + q[0], py + q[1], pz + q[2]); n++; }
+          if (!s2) { sk += skyAt(px + p[0], py + p[1], pz + p[2]); n++; }
+          if (!s3 && !(s1 && s2)) { sk += skyAt(px + q[0] + p[0], py + q[1] + p[1], pz + q[2] + p[2]); n++; }
+          const a = ao[i] = s1 && s2 ? 3 : s1 + s2 + s3, vx = x + c[0], vy = y + c[1], vz = z + c[2];
+          let gl = 0;
+          for (let k = 0; k < near.length; k += 3) {
+            const d = Math.hypot(near[k] - vx, near[k + 1] - vy, near[k + 2] - vz);
+            if (d < GLOW_R) gl = Math.max(gl, 1 - d / GLOW_R);
+          }
+          P.push(vx, vy, vz); UV.push(tu + U[i] * .125, tv + V[i] * .125);
+          L.push(f.s * AO[a] * 255, sk / n * 255, gl * 255, b === LAMP ? 255 : sea ? clamp((SEA - vy) / 6, 0, 1) * 120 : 0);
+        }
+        if (ao[0] + ao[2] > ao[1] + ao[3]) I.push(nv + 1, nv + 2, nv + 3, nv + 1, nv + 3, nv); else I.push(nv, nv + 1, nv + 2, nv, nv + 2, nv + 3);
+        nv += 4;
+      }
+    }
+  }
+  const [m, w] = chunks[ci], g = new THREE.BufferGeometry(), wg = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+  g.setAttribute('lit', new THREE.BufferAttribute(new Uint8Array(L), 4, true)); g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(I) : new Uint16Array(I), 1));
+  wg.setAttribute('position', new THREE.Float32BufferAttribute(W, 3));
+  m.geometry.dispose(); w.geometry.dispose(); m.geometry = g; w.geometry = wg; m.visible = nv > 0; w.visible = W.length > 0;
+  quads += nv / 4;
+}
+function remesh() { for (let i = 0; i < dirty.length; i++) if (dirty[i]) { dirty[i] = 0; mesh(i); } }
+
+/* ===== 5. 音（その場で合成） ===== */
+const opt = { snd: true, auto: true, sens: 1 };
+let ac, noiseBuf;
+function audio() {
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      noiseBuf = ac.createBuffer(1, ac.sampleRate * .4, ac.sampleRate); const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+  } catch (e) { ac = null; }
+}
+function tone(f1, f2, len, vol, type = 'sine', wait = 0) {
+  if (!ac || !opt.snd) return; const t = ac.currentTime + wait, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+}
+function hiss(freq, len, vol, q = 1) {
+  if (!ac || !opt.snd) return; const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq * (.9 + Math.random() * .2); f.Q.value = q;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + len); s.connect(f).connect(g).connect(ac.destination); s.start(t, Math.random() * .1, len);
+}
+const PITCH = [0, 300, 620, 1500, 420, 2200, 900, 0, 500];
+const sfx = {
+  dig(b) { hiss(PITCH[b], .2, .5); tone(PITCH[b] * .5, PITCH[b] * .22, .13, .16, 'triangle'); if (b === LAMP) { tone(1320, 1310, .5, .07); tone(1760, 1750, .6, .05, 'sine', .07); } },
+  put(b) { tone(PITCH[b] * .35 + 90, PITCH[b] * .5 + 140, .09, .22, 'triangle'); hiss(PITCH[b], .06, .22); },
+  jump() { tone(210, 380, .12, .07); }, step() { hiss(480, .06, .1, .8); },
+  splash() { hiss(900, .35, .35, .6); tone(500, 160, .25, .08); }, pick() { tone(660, 700, .05, .05, 'triangle'); }, ok() { tone(523, 523, .16, .08, 'triangle'); tone(784, 784, .22, .08, 'triangle', .1); }
+};
+
+/* ===== 6. プレイヤー ===== */
+const me = { x: 32.5, y: 20, z: 32.5, vx: 0, vy: 0, vz: 0, yaw: .6, pitch: -.12, ground: false, wet: false, walk: 0 };
+const HW = .3, TALL = 1.7, EYE = 1.52;
+function hit(x, y, z) {
+  for (let a = Math.floor(x - HW); a <= Math.floor(x + HW); a++) for (let c = Math.floor(z - HW); c <= Math.floor(z + HW); c++)
+    for (let b = Math.floor(y + 1e-5); b <= Math.floor(y + TALL); b++) if (solid(a, b, c)) return true;
+  return false;
+}
+function spawn() {
+  for (let r = 0; r < 30; r++) for (let a = 0; a < 16; a++) {
+    const x = Math.floor(32 + Math.cos(a / 16 * 6.283) * r), z = Math.floor(32 + Math.sin(a / 16 * 6.283) * r), t = topY[z * N + x];
+    let open = true;
+    for (let c = -3; c <= 3; c++) for (let b = -3; b <= 3; b++) if (Math.abs((topY[(z + c) * N + x + b] || 0) - t) > (r < 14 ? 2 : 9)) open = false;
+    if (open && t > SEA && t < 16 && world[at(x, t - 1, z)] === GRASS) {
+      me.x = x + .5; me.z = z + .5; me.y = t; me.vx = me.vy = me.vz = 0; me.pitch = -.1;
+      // いちばん見晴らしのよい向きを向く
+      let best = -1; for (let k = 0; k < 16; k++) { const w = k / 16 * 6.283; let d = 0; while (d < 26 && !solid(Math.floor(me.x - Math.sin(w) * d), t + 1, Math.floor(me.z - Math.cos(w) * d))) d++; if (d > best) { best = d; me.yaw = w; } }
+      return;
+    }
+  }
+  me.x = me.z = 32.5; me.y = Math.max(SEA, topY[32 * N + 32]);
+}
+const keys = {}, stick = { x: 0, y: 0 }; let jumpHeld = false;
+function physics(dt) {
+  let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y, s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
+  const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
+  const sn = Math.sin(me.yaw), cs = Math.cos(me.yaw), dx = -sn * f + cs * s, dz = -cs * f - sn * s, moving = len > .15;
+  const wasWet = me.wet; me.wet = get(Math.floor(me.x), Math.floor(me.y + .55), Math.floor(me.z)) === WATER;
+  if (me.wet && !wasWet && me.vy < -3) sfx.splash();
+  const sp = me.wet ? 3 : 4.7, k = 1 - Math.exp(-dt * (me.ground || me.wet ? 14 : 6));
+  me.vx += (dx * sp - me.vx) * k; me.vz += (dz * sp - me.vz) * k;
+  const jump = jumpHeld || keys.Space;
+  if (me.wet) { me.vy = Math.max(me.vy - 7 * dt, -2.6); if (jump && me.vy < 3.4) me.vy = Math.min(me.vy + 26 * dt, 3.4); }
+  else { me.vy = Math.max(me.vy - 23 * dt, -32); if (jump && me.ground) { me.vy = 8.1; sfx.jump(); } }
+  let blocked = false;
+  const nx = clamp(me.x + me.vx * dt, HW + .01, N - HW - .01); if (hit(nx, me.y, me.z)) { me.vx = 0; blocked = true; } else me.x = nx;
+  const nz = clamp(me.z + me.vz * dt, HW + .01, N - HW - .01); if (hit(me.x, me.y, nz)) { me.vz = 0; blocked = true; } else me.z = nz;
+  const ground = me.ground; me.ground = false; let ny = me.y + me.vy * dt;
+  if (hit(me.x, ny, me.z)) {
+    if (me.vy <= 0) { ny = Math.floor(ny + 1e-5) + 1; me.ground = true; if (hit(me.x, ny, me.z)) ny = me.y; } else ny = me.y;
+    me.vy = 0;
+  }
+  me.y = ny;
+  // 段差を自動でのぼる（水から岸にも上がれる）
+  if (blocked && moving && (me.wet ? opt.auto || jump : opt.auto && ground)) {
+    const q = Math.hypot(dx, dz) || 1, y1 = me.wet ? Math.ceil(me.y + .3) + .02 : me.y + 1.02;
+    for (let y = y1; y < y1 + (me.wet ? 1.5 : .5); y++)
+      if (!hit(me.x, y, me.z) && !hit(me.x + dx / q * .35, y, me.z + dz / q * .35)) { me.vy = Math.sqrt(46 * (y - me.y + .22)); break; }
+  }
+  if (me.ground && moving) { me.walk += Math.hypot(me.vx, me.vz) * dt; if (me.walk > 2.1) { me.walk = 0; sfx.step(); } }
+}
+
+/* ===== 7. 壊す・置く ===== */
+function eye() { camera.position.set(me.x, me.y + EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0); }
+let sel = 1, mode = 'break', target = null; const REACH = 6;
+const ray = { o: null, d: null }, mouse = { x: 0, y: 0 };
+function pick() {   // 視線を1マスずつたどる
+  const o = ray.o.copy(camera.position), d = ray.d;
+  if (document.body.classList.contains('mouse')) d.set(mouse.x, mouse.y, .5).unproject(camera).sub(o).normalize(); else camera.getWorldDirection(d);
+  let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z); const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
+  const ax = Math.abs(1 / d.x), ay = Math.abs(1 / d.y), az = Math.abs(1 / d.z);
+  let tx = ax * (sx > 0 ? x + 1 - o.x : o.x - x), ty = ay * (sy > 0 ? y + 1 - o.y : o.y - y), tz = az * (sz > 0 ? z + 1 - o.z : o.z - z), t = 0, n = [0, 0, 0];
+  if (!sx) tx = Infinity; if (!sy) ty = Infinity; if (!sz) tz = Infinity;
+  while (t <= REACH) {
+    if (x >= 0 && z >= 0 && x < N && z < N && y >= 0 && y < H && solidId(world[at(x, y, z)])) return { x, y, z, n };
+    if (tx < ty && tx < tz) { x += sx; t = tx; tx += ax; n = [-sx, 0, 0]; } else if (ty < tz) { y += sy; t = ty; ty += ay; n = [0, -sy, 0]; } else { z += sz; t = tz; tz += az; n = [0, 0, -sz]; }
+  }
+  return null;
+}
+function act(kind) {
+  eye(); camera.updateMatrixWorld(); const p = pick(); if (!p) { toast('もう少し近づいてください'); return; }
+  if (kind === 'break') {
+    const b = get(p.x, p.y, p.z);
+    if (b === BASE) { toast('ここから下は掘れません'); return; }
+    setBlock(p.x, p.y, p.z, AIR); sfx.dig(b); burst(p.x, p.y, p.z, b);
+    for (const d of [[0, 0, 0], ...SIX]) { const x = p.x + d[0], y = p.y + d[1], z = p.z + d[2]; if (x >= 0 && z >= 0 && x < N && z < N && flood(x, y, z)) { sfx.splash(); break; } }
+  } else {
+    const x = p.x + p.n[0], y = p.y + p.n[1], z = p.z + p.n[2];
+    if (x < 0 || z < 0 || x >= N || z >= N) { toast('島の外には置けません'); return; }
+    if (y >= H) { toast('これより高くは積めません'); return; }
+    if (y < 0 || solid(x, y, z)) return;
+    if (x + 1 > me.x - HW && x < me.x + HW && z + 1 > me.z - HW && z < me.z + HW && y + 1 > me.y + 1e-3 && y < me.y + TALL) { toast('自分のいる場所には置けません'); return; }
+    setBlock(x, y, z, sel); sfx.put(sel);
+  }
+  remesh(); edited = true; saveSoon();
+}
+const parts = []; let M4, CL;
+function burst(x, y, z, b) {
+  for (let i = 0; i < 12; i++) { if (parts.length >= 48) parts.shift(); parts.push({ x: x + .2 + Math.random() * .6, y: y + .2 + Math.random() * .6, z: z + .2 + Math.random() * .6, vx: (Math.random() - .5) * 4, vy: 1 + Math.random() * 3.5, vz: (Math.random() - .5) * 4, life: .55 + Math.random() * .25, c: BITS[b] }); }
+}
+function particles(dt) {
+  let n = 0;
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; } p.vy -= 14 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
+  for (const p of parts) { const s = Math.min(1, p.life * 3); M4.makeScale(s, s, s); M4.setPosition(p.x, p.y, p.z); bits.setMatrixAt(n, M4); bits.setColorAt(n++, CL.setHex(p.c).multiply(uni.uSun.value)); }
+  bits.count = n; bits.visible = n > 0; if (n) { bits.instanceMatrix.needsUpdate = true; bits.instanceColor.needsUpdate = true; }
+}
+
+/* ===== 8. 昼と夜 ===== */
+let clock = .09;   // 0=日の出 .25=正午 .5=日の入り .75=真夜中
+const DAY_SEC = 150, NIGHT_SEC = 90; let PAL;
+function daylight(dt) {
+  clock = (clock + dt * .5 / (clock < .5 ? DAY_SEC : NIGHT_SEC)) % 1;
+  const a = clock * Math.PI * 2, h = Math.sin(a), day = smooth(-.14, .3, h), dusk = Math.exp(-h * h * 22) * .85;
+  const set = (u, n, d, k) => u.value.copy(PAL[n]).lerp(PAL[d], day).lerp(PAL[k], dusk);
+  set(uni.uFog, 'nf', 'df', 'kf'); set(uni.uZen, 'nz', 'dz', 'kz'); set(uni.uSun, 'ns', 'ds', 'ks'); set(uni.uDeep, 'nd', 'dd', 'kd');
+  uni.uDir.value.set(Math.cos(a), h, .38).normalize(); uni.uNight.value = 1 - day; uni.uGlow.value = .25 + (1 - day) * 1.05;
+  stars.material.opacity = smooth(.55, 1, 1 - day); stars.visible = day < .45;
+  scene.fog.color.copy(uni.uFog.value); scene.userData.floor.material.color.copy(uni.uDeep.value);
+  $('dial').firstElementChild.style.transform = `rotate(${(clock - .25) * 360}deg)`;
+}
+
+/* ===== 9. 保存（この端末＋使えるときはアカウント側にも） ===== */
+const KEY = 'tsumihori.world.v1', OPT = 'tsumihori.opt.v1';
+let edited = false, saveTimer = 0, lastSave = 0, cloud = null, cloudBusy = false, cloudAt = 0, pending = null, cloudTried = 0;
+function pack() {
+  let d = ''; for (let i = 0; i < world.length; i++) if (world[i] !== orig[i]) d += (i * 16 + world[i]).toString(36).padStart(5, '0');
+  return { v: 1, seed, d, p: [me.x, me.y, me.z, me.yaw, me.pitch].map(v => +v.toFixed(3)), t: +clock.toFixed(4), sel, at: Date.now() };
+}
+function valid(s) { return s && s.v === 1 && Number.isFinite(s.seed) && typeof s.d === 'string' && Array.isArray(s.p) && s.p.length === 5 && s.p.every(Number.isFinite); }
+function unpack(s) {
+  generate(s.seed);
+  for (let i = 0; i + 5 <= s.d.length; i += 5) { const n = parseInt(s.d.substr(i, 5), 36), k = Math.floor(n / 16), b = n % 16; if (k >= 0 && k < world.length && b <= BASE) world[k] = b; }
+  refreshAll(); [me.x, me.y, me.z, me.yaw, me.pitch] = s.p; me.x = clamp(me.x, .4, N - .4); me.z = clamp(me.z, .4, N - .4); me.vx = me.vy = me.vz = 0;
+  while (hit(me.x, me.y, me.z) && me.y < H) me.y = Math.floor(me.y) + 1;
+  clock = Number.isFinite(s.t) ? clamp(s.t, 0, .9999) : .09; choose(clamp(s.sel | 0, 1, 6), true); lastSave = s.at || 0; edited = false;
+}
+function save() {
+  clearTimeout(saveTimer); saveTimer = 0; const s = pack(); let ok = false;
+  try { localStorage.setItem(KEY, JSON.stringify(s)); ok = true; } catch (e) {}
+  if (ok || cloud) lastSave = s.at; edited = false; pending = s; return ok;
+}
+function saveSoon() { if (!saveTimer) saveTimer = setTimeout(save, 1500); }
+async function pushCloud(force) {
+  if (!cloud || cloudBusy || !pending || (!force && Date.now() - cloudTried < 10000)) return false;
+  cloudBusy = true; cloudTried = Date.now(); const s = pending;
+  try { await cloud.set(s); cloudAt = s.at; if (pending === s) pending = null; return true; } catch (e) { return false; } finally { cloudBusy = false; }
+}
+async function initCloud() {
+  try {
+    if (!window.claude || !claude.use) return;
+    const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    const ref = db.doc('data/users/' + id + '/world'), snap = await ref.get();
+    if (!snap.exists && snap.metadata && snap.metadata.fromCache) return;
+    const s = snap.exists ? snap.data() : null;
+    if (valid(s) && s.at > lastSave + 1000) {
+      if (!playing) { unpack(s); remesh(); }
+      else return ask('保存した世界が見つかりました', '前に保存した世界があります。どちらで遊びますか？', [
+        ['保存した世界をひらく', () => { unpack(s); remesh(); cloud = ref; }], ['いまの世界をつづける', () => { cloud = ref; save(); }]]);
+    }
+    cloud = ref; if (lastSave && !(s && s.at >= lastSave)) pending = pending || pack();
+  } catch (e) {}
+}
+
+/* ===== 10. 画面と操作 ===== */
+let playing = false, paused = false, toastT = 0;
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1500); }
+function device(k) { if (!document.body.classList.contains(k)) { document.body.classList.remove('touch', 'mouse'); document.body.classList.add(k); } }
+function choose(i, quiet) { sel = i; [...$('bar').children].forEach((b, k) => b.setAttribute('aria-pressed', k + 1 === i)); if (!quiet) sfx.pick(); }
+function setMode(m) { mode = m; $('mBreak').setAttribute('aria-pressed', m === 'break'); $('mPlace').setAttribute('aria-pressed', m === 'place'); }
+function letGo() { for (const k in keys) keys[k] = false; stick.x = stick.y = 0; jumpHeld = false; clearInterval(hold); $('knob').style.transform = ''; document.querySelectorAll('#pads .on').forEach(b => b.classList.remove('on')); stickId = null; looks.clear(); restBase(); }
+function labels() {
+  $('sndBtn').textContent = '音：' + (opt.snd ? 'あり' : 'なし'); $('autoBtn').textContent = '自動ジャンプ：' + (opt.auto ? 'あり' : 'なし');
+  $('timeBtn').textContent = clock < .5 ? '夜にする' : '朝にする'; $('sens').value = opt.sens;
+  $('saved').textContent = lastSave ? '自動でも保存されます。最後の保存 ' + new Date(lastSave).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '遊んでいる間、自動で保存されます。';
+}
+function saveOpt() { try { localStorage.setItem(OPT, JSON.stringify(opt)); } catch (e) {} labels(); }
+function pause(on) { if (!playing) return; paused = on; letGo(); $('menu').hidden = !on; labels(); if (on) { save(); labels(); $('resume').focus(); } else document.activeElement.blur(); }
+function ask(h, p, btns) {
+  letGo(); paused = true; $('menu').hidden = true; $('askH').textContent = h; $('askP').textContent = p; const b = $('askB'); b.textContent = '';
+  btns.forEach(([t, fn], i) => { const e = document.createElement('button'); e.className = i ? 'sub' : 'go'; e.textContent = t; e.onclick = () => { $('ask').hidden = true; paused = false; fn(); }; b.append(e); });
+  $('ask').hidden = false;
+}
+function newWorld(s) { generate(s); clock = .09; spawn(); remesh(); save(); pushCloud(true); sfx.ok(); toast('新しい一日のはじまりです'); }
+
+let hold = 0, stickId = null; const looks = new Map(), sb = { x: 0, y: 0 };
+function restBase() { const b = $('base').style; b.left = b.bottom = b.top = ''; }
+function look(dx, dy, k) { me.yaw -= dx * k * opt.sens; me.pitch = clamp(me.pitch - dy * k * opt.sens, -1.54, 1.54); }
+function bind() {
+  NAMES.forEach((n, i) => { if (!i) return; const b = document.createElement('button'), c = document.createElement('canvas'); icon(c, i); b.append(c, n); b.setAttribute('aria-label', n); b.addEventListener('pointerdown', () => choose(i)); b.addEventListener('click', e => { if (!e.detail) choose(i); b.blur(); }); $('bar').append(b); });
+  choose(1, true);
+  const cv = $('view');
+  addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') device('mouse'); else device('touch'); if (playing) audio(); }, true);
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { if (!looks.size && e.movementX + e.movementY) device('mouse'); mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = 1 - e.clientY / innerHeight * 2; } }, true);
+  const LS = .0052;
+  cv.addEventListener('pointerdown', e => { if (!playing || paused) return; looks.set(e.pointerId, { x: e.clientX, y: e.clientY, far: 0, btn: e.button }); try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
+  const drag = e => { const l = looks.get(e.pointerId); if (!l) return; const dx = e.clientX - l.x, dy = e.clientY - l.y; l.far += Math.abs(dx) + Math.abs(dy); l.x = e.clientX; l.y = e.clientY; if (e.pointerType !== 'mouse' || l.far > 5) look(dx, dy, LS); };
+  cv.addEventListener('pointermove', drag);
+  cv.addEventListener('pointerup', e => { const l = looks.get(e.pointerId); looks.delete(e.pointerId); if (l && e.pointerType === 'mouse' && l.far <= 5 && !paused) act(l.btn === 2 ? 'place' : mode); });
+  cv.addEventListener('pointercancel', e => looks.delete(e.pointerId));
+  // スティック
+  const zone = $('zone'), base = $('base'), R = 46;
+  const mv = e => { let x = e.clientX - sb.x, y = e.clientY - sb.y; const d = Math.hypot(x, y); if (d > R) { x *= R / d; y *= R / d; } $('knob').style.transform = `translate(${x}px,${y}px)`; stick.x = Math.abs(x) < 6 ? 0 : x / R; stick.y = Math.abs(y) < 6 ? 0 : y / R; };
+  zone.addEventListener('pointerdown', e => {
+    if (stickId !== null) return; stickId = e.pointerId; try { zone.setPointerCapture(e.pointerId); } catch (_) {}
+    const z = zone.getBoundingClientRect(); sb.x = Math.max(e.clientX, z.left + 66); sb.y = clamp(e.clientY, z.top + 62, z.bottom - 62);
+    base.style.left = sb.x - z.left - 62 + 'px'; base.style.top = sb.y - z.top - 62 + 'px'; base.style.bottom = 'auto'; mv(e);
+  });
+  zone.addEventListener('pointermove', e => { if (e.pointerId === stickId) mv(e); });
+  const end = e => { if (e.pointerId !== stickId) return; stickId = null; stick.x = stick.y = 0; $('knob').style.transform = ''; restBase(); };
+  zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
+  // 右のボタン（押したまま指を動かすと視点も動く）
+  const pad = (id, down, up) => {
+    const b = $(id);
+    b.addEventListener('pointerdown', e => { if (paused) return; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (_) {} looks.set(e.pointerId, { x: e.clientX, y: e.clientY, far: 0 }); down(); });
+    b.addEventListener('pointermove', drag);
+    const u = e => { if (!looks.delete(e.pointerId)) return; b.classList.remove('on'); up(); }; b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u);
+  };
+  const rep = k => () => { act(k); clearInterval(hold); hold = setInterval(() => { if (pick()) act(k); }, 280); }, stop = () => clearInterval(hold);
+  pad('bBreak', rep('break'), stop); pad('bPlace', rep('place'), stop); pad('bJump', () => { jumpHeld = true; }, () => { jumpHeld = false; });
+  $('mBreak').onclick = e => { setMode('break'); e.currentTarget.blur(); }; $('mPlace').onclick = e => { setMode('place'); e.currentTarget.blur(); };
+  addEventListener('keydown', e => {
+    if (!playing) return;
+    if (e.code === 'Escape') { if ($('ask').hidden) pause(!paused); return; }
+    if (paused || e.ctrlKey || e.metaKey) return;
+    if (/^(Space|Arrow|Key[WASD]$)/.test(e.code)) { keys[e.code] = true; e.preventDefault(); device('mouse'); }
+    if (e.code === 'KeyQ' && !e.repeat) setMode(mode === 'break' ? 'place' : 'break');
+    if (/^Digit[1-6]$/.test(e.code)) choose(+e.code[5]);
+  });
+  addEventListener('keyup', e => { keys[e.code] = false; });
+  addEventListener('blur', letGo);
+  cv.addEventListener('wheel', e => { if (playing && !paused) { e.preventDefault(); choose((sel - 1 + (e.deltaY > 0 ? 1 : 5)) % 6 + 1); } }, { passive: false });
+  addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  $('hud').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  $('menuBtn').onclick = () => pause(true); $('resume').onclick = () => pause(false);
+  $('saveBtn').onclick = async () => { const b = $('saveBtn'); b.disabled = true; const a = save(), c = await pushCloud(true); b.disabled = false; labels(); b.textContent = a || c ? '保存しました' : '保存できませんでした'; if (a || c) sfx.ok(); setTimeout(() => { b.textContent = '保存する'; }, 1600); };
+  $('timeBtn').onclick = () => { clock = clock < .5 ? .56 : .04; daylight(0); saveSoon(); labels(); };
+  $('sndBtn').onclick = () => { opt.snd = !opt.snd; saveOpt(); sfx.pick(); }; $('autoBtn').onclick = () => { opt.auto = !opt.auto; saveOpt(); };
+  $('sens').oninput = e => { opt.sens = +e.target.value; saveOpt(); };
+  $('resetBtn').onclick = () => ask('世界をリセットする？', '作ったものはすべて消えて、元にもどせません。', [
+    ['やめる', () => {}], ['この島を最初の姿にもどす', () => newWorld(seed)], ['まったく新しい島をつくる', () => newWorld(1 + Math.floor(Math.random() * 1e6))]]);
+  $('start').onclick = () => { playing = true; audio(); sfx.ok(); $('title').hidden = true; $('hud').hidden = false; $('start').blur(); focus(); saveSoon(); };
+  addEventListener('resize', resize);
+  const bye = () => { if (playing) { save(); pushCloud(true); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { letGo(); bye(); } else last = 0; }); addEventListener('pagehide', bye);
+  setInterval(() => { if (playing && !paused && !document.hidden) save(); }, 20000); setInterval(() => pushCloud(false), 4000);
+}
+
+/* ===== 11. 毎コマの処理 ===== */
+let last = 0, spin = 0, slow = 0, frames = 0;
+function tick(now) {
+  requestAnimationFrame(tick); if (document.hidden) return;
+  const raw = last ? (now - last) / 1000 : .016, dt = Math.min(raw, .1); last = now;
+  // 重い端末では自動で画質を少し下げて、なめらかさを優先する
+  if (raw < .2) { slow += raw; if (++frames === 50) { if (slow / 50 > .0215 && scale > .5) { scale -= .125; resize(); } slow = frames = 0; } }
+  if (!paused) {
+    daylight(playing ? dt : 0); uni.uTime.value += dt;
+    if (playing) for (let r = dt; r > 0; r -= 1 / 60) physics(Math.min(r, 1 / 60));
+  }
+  if (playing) eye();
+  else { spin += dt * .05; camera.position.set(32 + Math.sin(spin) * 46, 25, 32 + Math.cos(spin) * 46); camera.lookAt(32, innerWidth < innerHeight ? 13 : 9, 32); }
+  camera.updateMatrixWorld();
+  const under = playing && get(Math.floor(me.x), Math.floor(me.y + EYE + .12), Math.floor(me.z)) === WATER;
+  if ($('wet').hidden === under) $('wet').hidden = !under;
+  uni.uNear.value = under ? 1 : 46; uni.uFar.value = under ? 22 : 125;
+  target = playing && !paused ? pick() : null; box.visible = !!target; if (target) box.position.set(target.x + .5, target.y + .5, target.z + .5);
+  sky.position.copy(camera.position); stars.position.copy(camera.position); clouds.position.x = Math.sin(uni.uTime.value * .006) * 30;
+  particles(paused ? 0 : dt); renderer.render(scene, camera);
+}
+function boot(hot) {
+  try {
+    buildTiles(); initGL();
+  } catch (e) { $('start').textContent = '3Dを表示できませんでした'; $('how').insertAdjacentHTML('beforeend', '<p>ページを開き直すか、別のブラウザで試してください。</p>'); console.error(e); return; }
+  M4 = new THREE.Matrix4(); CL = new THREE.Color(); ray.o = new THREE.Vector3(); ray.d = new THREE.Vector3();
+  const K = h => new THREE.Color(h);
+  PAL = { nf: K('#2b3d78'), df: K('#d3f0e4'), kf: K('#ffab7d'), nz: K('#0c1338'), dz: K('#3f9fcb'), kz: K('#5d5596'), ns: K('#5a6cae'), ds: K('#fffaf0'), ks: K('#ffc3a0'), nd: K('#0d2750'), dd: K('#128a92'), kd: K('#3b6284') };
+  device(matchMedia('(pointer:coarse)').matches ? 'touch' : 'mouse');
+  try { Object.assign(opt, JSON.parse(localStorage.getItem(OPT) || '{}')); } catch (e) {}
+  bind(); let s = hot && valid(hot.world) ? hot.world : null;
+  if (!s) try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (valid(s)) unpack(s); else { generate(2026); spawn(); }
+  remesh(); resize(); daylight(0); labels();
+  $('start').disabled = false; $('start').textContent = lastSave ? 'つづきから遊ぶ' : '遊ぶ';
+  if (hot && hot.playing) $('start').click();
+  requestAnimationFrame(tick);
+  initCloud().then(() => { if (lastSave) $('start').textContent = 'つづきから遊ぶ'; });
+}
+window.claude?.hot?.snapshot?.(() => ({ world: pack(), playing }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
