@@ -40,6 +40,9 @@ struct Hit { float t; int kind; vec3 n; int id; float cx,cz; int tier; };
 #define K_SIDE 7
 #define K_FLAT 8
 
+// the fast math library returns garbage for extreme arguments, so clamp them
+static inline float xp(float x){ return exp(clamp(x,-60.f,40.f)); }
+static inline float pw_(float x,float n){ return exp(max(n*log(max(x,1e-6f)),-60.f)); }
 static inline float dot(vec3 a, vec3 b){ return a.x*b.x+a.y*b.y+a.z*b.z; }
 static inline vec3 norm(vec3 a){ return a*rsqrt(dot(a,a)); }
 static inline float sat(float x){ return clamp(x,0.f,1.f); }
@@ -51,6 +54,8 @@ static inline vec3 L3(const uniform float * uniform a){ vec3 r={a[0],a[1],a[2]};
 static inline unsigned int hashu(unsigned int x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16; return x; }
 static inline float h1(unsigned int x){ return (float)((int)(hashu(x)>>8))*(1.f/16777216.f); }
 static inline float h3(int x,int y,int z){ return h1(((unsigned int)x*0x9E3779B1u)^((unsigned int)y*0x85EBCA77u)^((unsigned int)z*0xC2B2AE3Du)); }
+static inline bool bad(float x){ return (intbits(x)&0x7f800000)==0x7f800000; }
+static inline vec3 clean(vec3 c,uniform float m){ bool b=bad(c.x)||bad(c.y)||bad(c.z); vec3 r=V3(clamp(c.x,0.f,m),clamp(c.y,0.f,m),clamp(c.z,0.f,m)); if(b) r=V3(0,0,0); return r; }
 static inline float frc(float x){ return x-floor(x); }
 
 static noinline float tex2(const uniform float * uniform T,float u,float v){
