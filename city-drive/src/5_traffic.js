@@ -3,8 +3,9 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.35,3000);
 const PAL={sedan:['#e9ebec','#1f2328','#8d959c','#23406e','#8e1f24','#c8cdd1','#5b6b5c'],kei:['#f4f1e6','#a9d0dc','#e8c9a0','#f0b9b4','#dfe3e5','#8fae7c','#2b2f36'],taxi:['#1c2450','#23603f','#1c2450','#e7a614'],cab:['#15171a','#15171a','#15171a','#2b2024'],suv:['#17191c','#eceeef','#6c7378','#33424f','#7a2024'],truck:['#2f6fb2','#e8842c','#3b8d5a','#d8dcdd'],bus:['#c3161c'],coach:['#e8ecef','#2c5f9e']};
 const MIX={T:['sedan','kei','kei','taxi','taxi','truck','sedan','coach','suv'],L:['sedan','cab','cab','bus','bus','sedan','truck','suv','sedan'],D:['suv','suv','sedan','sedan','sedan','coach','truck','taxi']};
 const SIZE={hero:[3.9,1.7],sedan:[4.5,1.8],kei:[3.4,1.5],taxi:[4.4,1.7],cab:[4.5,1.8],suv:[4.8,2],truck:[5.4,1.9],bus:[9.6,2.5],coach:[10.4,2.5]};
-const NC=38,fleet={},cars=[];
-function makeFleet(){for(const k of['sedan','kei','taxi','cab','suv','truck','bus','coach']){const g=(k==='truck'?boxTruck():k==='bus'?bigBus(1):k==='coach'?bigBus(0):carGeo(CARS[k])).build(),m=new T.InstancedMesh(g,M.car,NC);m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(NC*3).fill(1),3);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;m.layers.enable(1);m.layers.enable(2);dynCast.push(m);scene.add(m);fleet[k]=m}
+const NC=38,fleet={},fleetF={},fleetA={},cars=[];
+function makeFleet(){const one=(k,g,a)=>{const m=new T.InstancedMesh(g,M.car,NC);m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(NC*3).fill(1),3);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;if(a){m.layers.set(1);m.layers.enable(2);dynCast.push(m)}scene.add(m);return m};
+  for(const k of['sedan','kei','taxi','cab','suv','truck','bus','coach']){const mk=()=>(k==='truck'?boxTruck():k==='bus'?bigBus(1):k==='coach'?bigBus(0):carGeo(CARS[k])).build();fleet[k]=one(k,mk());LO=1;const g=mk();LO=0;fleetF[k]=one(k,g);fleetA[k]=one(k,g,1)}
   for(let i=0;i<NC;i++)cars.push({i,on:false});
   blob=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-PI/2),new T.MeshBasicMaterial({map:blobTex(),color:0,transparent:true,opacity:.62,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12}),NC+1);blob.frustumCulled=false;blob.renderOrder=8;scene.add(blob)}
 const blobTex=()=>{const S=64,c=canvas(S,S),g=c.getContext('2d'),d=g.createImageData(S,S);for(let y=0;y<S;y++)for(let x=0;x<S;x++){const u=max(0,abs((x+.5)/S*2-1)-.52)/.48,v=max(0,abs((y+.5)/S*2-1)-.62)/.38,r=clamp(1-hypot(u,v),0,1);d.data[(y*S+x)*4+3]=255*r*r*(3-2*r)}g.putImageData(d,0,0);return new T.CanvasTexture(c)};
@@ -58,10 +59,10 @@ function stepCars(dt){for(const n of nodes)if(n.sig){n.tm-=dt;if(n.tm<=0){if(n.s
     // 前輪・後輪の2点から向きを出す
     const p=c.path.at(c.s,q1);let bx,bz;if(c.s>1.6){const b=c.path.at(c.s-1.6,q2);bx=b.x;bz=b.z}else{bx=c.x-c.dx*1.6;bz=c.z-c.dz*1.6}
     let dx=p.x-bx,dz=p.z-bz;const l=hypot(dx,dz);if(l>.2){const t=min(1,dt*9);dx=lerp(c.dx,dx/l,t);dz=lerp(c.dz,dz/l,t);const h=hypot(dx,dz)||1;c.dx=dx/h;c.dz=dz/h}c.x=p.x;c.z=p.z}}
-const mt=new T.Matrix4();
-function drawCars(){let nb=0;setBlob(nb++,me.x,me.z,me.fx,me.fz,2.7,5.1);for(const k in fleet)fleet[k].count=0;for(const c of cars){if(!c.on)continue;const m=fleet[c.type],i=m.count++;const y=.06;mt.set(c.dz,0,c.dx,c.x,0,1,0,y,-c.dx,0,c.dz,c.z,0,0,0,1);m.setMatrixAt(i,mt);m.instanceColor.setXYZ(i,...c.col);setBlob(nb++,c.x,c.z,c.dx,c.dz,c.wid*1.55,c.len*1.3)}
+const mt=new T.Matrix4(),vw=V3();
+function drawCars(){let nb=0;setBlob(nb++,me.x,me.z,me.fx,me.fz,2.7,5.1);const A3=[fleet,fleetF,fleetA];for(const F of A3)for(const k in F)F[k].count=0;const cp=camera.position;camera.getWorldDirection(vw);for(const c of cars){if(!c.on)continue;const X=c.x-cp.x,Z=c.z-cp.z,d=hypot(X,Z),f=X*vw.x+Z*vw.z>-9;const y=.06;mt.set(c.dz,0,c.dx,c.x,0,1,0,y,-c.dx,0,c.dz,c.z,0,0,0,1);for(const F of[f?(d<30?fleet:fleetF):null,f||d<44?fleetA:null]){if(!F)continue;const m=F[c.type],i=m.count++;m.setMatrixAt(i,mt);m.instanceColor.setXYZ(i,...c.col)}setBlob(nb++,c.x,c.z,c.dx,c.dz,c.wid*1.55,c.len*1.3)}
   blob.count=nb;blob.instanceMatrix.needsUpdate=true;
-  for(const k in fleet){const m=fleet[k];m.visible=m.userData.on=m.count>0;m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true}}
+  for(const F of A3)for(const k in F){const m=F[k];m.visible=m.userData.on=m.count>0;m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true}}
 
 /* 歩行者 */
 const NP=46,peds=[];let pedM=[];
@@ -94,5 +95,5 @@ function stepPeds(dt){crossing.length=0;for(const p of peds){if(!p.on){if(rnd()<
     const rx=p.x+p.ox-me.x,rz=p.z+p.oz-me.z,f=rx*me.fx+rz*me.fz,s=rx*-me.fz+rz*me.fx,ah=f*sign1(me.v);
     if(ah>-2.4&&ah<2.8+abs(me.v)*.55&&abs(s)<1.75){const u=(s>=0?1:-1)*dt*(4+abs(me.v)*1.1);p.ox+=-me.fz*u;p.oz+=me.fx*u;p.ph+=dt*9}else if(D>5){p.ox*=1-dt*.8;p.oz*=1-dt*.8}}}
 const sign1=v=>v<-.2?-1:1;
-function drawPeds(){for(const k of pedM)k.m.count=0;for(const p of peds){if(!p.on||!pedM.length)continue;const K=pedM[p.kd],j=K.m.count++;const l=hypot(p.hx,p.hz)||1,a=p.hx/l*p.h,b=p.hz/l*p.h,ty=p.mode===3||(p.mode===0&&!p.e.sw)?.07:.17;p.y+=(ty-p.y)*.12;mt.set(b,0,a,p.x+p.ox,0,p.h,0,p.y,-a,0,b,p.z+p.oz,0,0,0,1);K.m.setMatrixAt(j,mt);K.ph.setX(j,p.mode===2?-1:p.ph)}
+function drawPeds(){for(const k of pedM)k.m.count=0;const cp=camera.position;for(let ps=0;ps<2;ps++){for(const p of peds){if(!p.on||!pedM.length)continue;const X=p.x-cp.x,Z=p.z-cp.z,d=hypot(X,Z),nr=d<26;if(nr!==!ps||(d>6&&X*vw.x+Z*vw.z<(nr?-12:0)))continue;const K=pedM[p.kd],j=K.m.count++;const l=hypot(p.hx,p.hz)||1,a=p.hx/l*p.h,b=p.hz/l*p.h,ty=p.mode===3||(p.mode===0&&!p.e.sw)?.07:.17;p.y+=(ty-p.y)*.12;mt.set(b,0,a,p.x+p.ox,0,p.h,0,p.y,-a,0,b,p.z+p.oz,0,0,0,1);K.m.setMatrixAt(j,mt);K.ph.setX(j,p.mode===2?-1:p.ph)}if(!ps)for(const k of pedM)k.n1=k.m.count}for(const k of pedM)k.n2=k.m.count;
   for(const k of pedM){k.m.visible=k.m.userData.on=k.m.count>0;k.m.instanceMatrix.needsUpdate=true;k.ph.needsUpdate=true}}

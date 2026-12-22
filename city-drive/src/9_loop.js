@@ -24,14 +24,18 @@ let camD=6.3;
 const onWalk=()=>{let m=99,sw=0;for(const e of near2(me.x,me.z)){const p=e.poly.p;for(let i=1;i<p.length;i++){const d=segD(me.x,me.z,p[i-1],p[i])-e.w/2;if(d<m){m=d;sw=e.sw}}}return m>.15&&m<sw};
 function drawMe(dt){const lat=me.v*Math.tan(me.st)/WB*me.v;me.roll+=(clamp(lat*.0065,-.07,.07)-me.roll)*min(1,dt*7);me.pitch+=(clamp(-me.ax*.0055,-.045,.06)-me.pitch)*min(1,dt*7);me.gy=(me.gy??.06)+((onWalk()?.17:.06)-(me.gy??.06))*min(1,dt*12);me.y=me.gy+(abs(me.v)>1?sin(performance.now()*.031)*.006:0);
   heroG.position.set(me.x,me.y,me.z);heroG.rotation.y=me.h;const b=view===2?cockpit:heroG.body;b.rotation.set(me.pitch,0,me.roll*(1));brakeM.visible=view!==2&&((input.brake||input.keys.ArrowDown||input.keys.s||input.keys[' '])?me.v>-.2:false);
-  me.spin+=me.v*dt/.32;wheelsM.forEach((w,i)=>{w.rotation.y=i<2?-me.st:0;w.rotation.x=me.spin});steerM.rotation.z=input.steer*2.2;
+  me.spin+=me.v*dt/.32;wheelsM.forEach((w,i)=>{w.rotation.y=i<2?-me.st:0;w.rotation.x=me.spin});steerM.rotation.z=input.steer*2.2;if(cockpit.visible){const k=min(120,abs(me.v)*3.6),gr=k<18?k/18:k<36?.35+(k-18)/28:k<62?.38+(k-36)/42:.42+(k-62)/95;rpmS+=((.09+.62*min(1,gr)+(input.gas?.05:0))-rpmS)*min(1,dt*6);needleV.rotation.z=(135-270*k/120)*PI/180;needleR.rotation.z=(135-270*rpmS)*PI/180;gaugeM.color.setScalar(lerp(.42,.26,U.uNight.value))}
   U.uCar.value.set(me.x,me.y,me.z);U.uDir.value.set(me.fx,me.fz)}
 let last=0,fT=0,fN=0,slow=0,prevF=0,noGain=0,perfOff=false;
 /* 画質の自動調整：重いときだけ少しずつ軽くする。軽くしても速くならない端末（30fps固定など）では元に戻す */
-function perf(ms){if(quality.mode!=='auto'||perfOff||document.hidden||ms>400)return;fT+=ms;fN++;if(fT<1800)return;const f=1000*fN/fT;fT=fN=0;
+let skipW=0,fast=0,ups=0,upPrev=0,lowered=0;
+function perf(ms){if(quality.mode!=='auto'||perfOff||document.hidden||ms>400)return;fT+=ms;fN++;if(fT<1100)return;const f=1000*fN/fT;fT=fN=0;if(skipW>0){skipW--;return}
+  // 解像度を上げて重くなったら、すぐ元に戻す
+  if(upPrev){if(f<50){quality.pr=upPrev;upPrev=0;ups=9;skipW=1;resize();return}upPrev=0}
   if(prevF){if(f<prevF*1.07){if(++noGain>=2){perfOff=true;setQuality('auto');return}}else noGain=0;prevF=0}
-  if(f>=42){slow=0;return}if(++slow<2)return;prevF=f;
-  if(quality.pr>1.05){quality.pr=max(1,quality.pr-.25);resize()}
+  if(f>=42){slow=0;const top=min(window.devicePixelRatio||1,2);if(f>=56&&!lowered&&ups<3&&quality.pr<top-.05){if(++fast>=2){fast=0;ups++;upPrev=quality.pr;quality.pr=min(top,quality.pr+.25);skipW=1;resize()}}else fast=0;return}
+  fast=0;if(++slow<2)return;prevF=f;lowered=1;skipW=1;
+  if(quality.pr>1.05){quality.pr=max(1,quality.pr-(f<30?.6:.3));resize()}
   else if(GQ.refl){GQ.refl=0;resize()}else if(GQ.msaa){GQ.msaa=0;resize()}else if(GQ.ao){GQ.ao=0;GQ.envN=6;resize()}
   else if(quality.pr>.72){quality.pr=.7;quality.far=.7;resize()}else perfOff=true}
 function frame(t){requestAnimationFrame(frame);const ms=t-last;last=t;const dt=min(.05,max(.001,ms/1000));perf(ms);tick(dt);draw()}
@@ -51,7 +55,7 @@ async function boot(saved){
   try{renderer=new T.WebGLRenderer({canvas:$('view'),antialias:false,powerPreference:'high-performance'})}catch{fail('この端末・ブラウザでは3Dを表示できません。別のブラウザで開いてください。');return}
   if(!renderer.capabilities.isWebGL2){fail('このブラウザは古く、新しい3D表示に対応していません。最新のブラウザで開いてください。');return}
   renderer.outputEncoding=T.LinearEncoding;renderer.toneMapping=T.NoToneMapping;renderer.info.autoReset=false;maxAniso=renderer.capabilities.getMaxAnisotropy();scene.autoUpdate=false;
-  if(!renderer.extensions.get('EXT_color_buffer_float'))renderer.extensions.get('EXT_color_buffer_half_float');
+  if(!renderer.extensions.get('EXT_color_buffer_float')&&!renderer.extensions.get('EXT_color_buffer_half_float')){fail('この端末のブラウザは、新しい3D表示に対応していません。別の端末かブラウザで開いてください。');return}
   BALL=[new T.IcosahedronGeometry(1,1),new T.SphereGeometry(1,12,9)];
   {const m=quality.mode,t=m==='low'?'low':m==='high'?'high':PHONE?'mid':'high';Object.assign(GQ,TIER[t])}
   await step(5,'写真の素材を読み込んでいます');const FA=['ribbon','balcony','glass','punch','tile','brick','stock','stucco','stone','arch'],im={};

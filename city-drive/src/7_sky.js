@@ -60,7 +60,7 @@ function treeGeo(v){const g=new Geo(),bk=lin(['#8a7a68','#7d7264','#6f6354'][v])
 const chunks=[];let lensM,lensDirty=true,stars;
 function finish(){
   for(const[k,g]of bins){const[t,m]=k.split('|');if(!g.n)continue;const o=new T.Mesh(g.build(),M[m]);o.matrixAutoUpdate=false;const flat=/^(soil|pave|curb|road|mark|rtext)/.test(m),far=t==='F';
-    o.renderOrder=m.startsWith('soil')?3:m.startsWith('pave')?2:m==='curb'?2:m==='road'?2:m==='mark'?4:m==='rtext'?5:0;if(m!=='rtext'&&m!=='mark')o.layers.enable(1);scene.add(o);const s=o.geometry.boundingSphere,c={o,x:s.center.x,z:s.center.z,r:s.radius,k:far?1e9:m==='prop'?170:m==='land'||m.startsWith('soil')?1e9:m==='rtext'?160:m==='mark'?300:560};chunks.push(c);
+    o.renderOrder=m.startsWith('soil')?3:m.startsWith('pave')?2:m==='curb'?2:m==='road'?2:m==='mark'?4:m==='rtext'?5:0;if(m!=='rtext'&&m!=='mark'&&!(m==='prop'&&GQ.fast))o.layers.enable(1);scene.add(o);const s=o.geometry.boundingSphere,c={o,x:s.center.x,z:s.center.z,r:s.radius,k:far?1e9:m==='prop'?170:m==='land'||m.startsWith('soil')?1e9:m==='rtext'?160:m==='mark'?300:560};chunks.push(c);
     if(!flat&&!far){o.layers.enable(3);if(m!=='prop'&&m!=='sign')o.layers.enable(4);o.userData.bs=c;stat.push(o)}}
   bins.clear();
   // 木（インスタンス描画）

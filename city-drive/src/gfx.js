@@ -236,13 +236,14 @@ function updateRegion(x,z,force){const key=timeIdx+'';if(!force&&hypot(x-reg.x,z
     swapDraw(near.filter(o=>!o.userData.tree),topCam,topRT,stat);blit(visM,visRT);renderer.setRenderTarget(lampRT);renderer.setClearColor(0,1);renderer.clear();renderer.render(lampScene,fsC)}
   return true}
 const dynCast=[];
-function updateDyn(x,z){fitShadow(shCamD,x,0,z,30,3,240);const s=60/GQ.dyn;swapDraw(dynCast,shCamD,shRTd);if(!shRTd.cmp){setCompare(shRTd);shRTd.cmp=1}U.uShD.value=shRTd.depthTexture;U.uShDM.value.multiplyMatrices(shCamD.projectionMatrix,shCamD.matrixWorldInverse);U.uShT.value.y=1/GQ.dyn;U.uShT.value.w=.06/240}
+function updateDyn(x,z){fitShadow(shCamD,x,0,z,30,3,240);const s=60/GQ.dyn;pedLim(1);swapDraw(dynCast,shCamD,shRTd);pedLim(0);if(!shRTd.cmp){setCompare(shRTd);shRTd.cmp=1}U.uShD.value=shRTd.depthTexture;U.uShDM.value.multiplyMatrices(shCamD.projectionMatrix,shCamD.matrixWorldInverse);U.uShT.value.y=1/GQ.dyn;U.uShT.value.w=.06/240}
 
 /* ---------- 映り込み：周囲360°（車やガラス用）と、路面の鏡 ---------- */
 let envA,envB_,envCam,envI=0,envFace=0,reflRT,mirCam=new T.PerspectiveCamera();
 mirCam.layers.set(1);
 function initEnv(){const mk=()=>new T.WebGLCubeRenderTarget(GQ.env,{type:T.HalfFloatType,format:T.RGBAFormat,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter});envA=mk();envB_=mk();envCam=new T.CubeCamera(.5,1500,envA);for(const c of envCam.children)c.layers.set(1);U.uEnv.value=envB_.texture}
-function envStep(x,y,z,all){const n=all?6:1;for(let i=0;i<n;i++){const rt=envI?envB_:envA,f=envFace;if(f===0){envCam.position.set(x,y,z);envCam.updateMatrixWorld(true)}const g=rt.texture.generateMipmaps;rt.texture.generateMipmaps=f===5;U.uPass.value=1;renderer.setRenderTarget(rt,f);renderer.render(scene,envCam.children[f]);rt.texture.generateMipmaps=true;U.uPass.value=0;envFace=(f+1)%6;if(envFace===0){U.uEnv.value=rt.texture;envI^=1}}}
+const pedLim=n=>{for(const k of pedM)k.m.count=(n?k.n1:k.n2)|0};
+function envStep(x,y,z,all){const n=all?6:1,hid=(GQ.fast?dynCast.concat(heroG):[heroG]).filter(o=>o.visible);for(const o of hid)o.visible=false;for(let i=0;i<n;i++){const rt=envI?envB_:envA,f=envFace;if(f===0){envCam.position.set(x,y,z);envCam.updateMatrixWorld(true)}const g=rt.texture.generateMipmaps;rt.texture.generateMipmaps=f===5;U.uPass.value=1;renderer.setRenderTarget(rt,f);renderer.render(scene,envCam.children[f]);rt.texture.generateMipmaps=true;U.uPass.value=0;envFace=(f+1)%6;if(envFace===0){U.uEnv.value=rt.texture;envI^=1}}for(const o of hid)o.visible=true}
 const _bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
 function drawMirror(){const c=camera,Y=.06;mirCam.matrixAutoUpdate=false;const m=new T.Matrix4().set(1,0,0,0,0,-1,0,2*Y,0,0,1,0,0,0,0,1);mirCam.matrixWorld.multiplyMatrices(m,c.matrixWorld);
   // 上下をひっくり返した分、画面の上下も入れ替えて面の表裏を保つ
@@ -250,7 +251,7 @@ function drawMirror(){const c=camera,Y=.06;mirCam.matrixAutoUpdate=false;const m
   U.uReflM.value.copy(_bias).multiply(mirCam.projectionMatrix).multiply(mirCam.matrixWorldInverse);
   // 路面より下を切り取る
   const n=V3(0,1,0).transformDirection(mirCam.matrixWorldInverse),p=V3(0,Y,0).applyMatrix4(mirCam.matrixWorldInverse),q=V4(n.x,n.y,n.z,-p.dot(n)),s=V4((Math.sign(q.x)+pe[8])/pe[0],(Math.sign(q.y)+pe[9])/pe[5],-1,(1+pe[10])/pe[14]);q.multiplyScalar(2/q.dot(s));pe[2]=q.x;pe[6]=q.y;pe[10]=q.z+1;pe[14]=q.w;
-  mirCam.projectionMatrixInverse.copy(mirCam.projectionMatrix).invert();mirCam.updateMatrixWorld=()=>{};U.uPass.value=1;U.uRefl.value=null;renderer.setRenderTarget(reflRT);renderer.render(scene,mirCam);U.uPass.value=0;U.uRefl.value=reflRT.texture}
+  mirCam.projectionMatrixInverse.copy(mirCam.projectionMatrix).invert();mirCam.updateMatrixWorld=()=>{};U.uPass.value=1;U.uRefl.value=null;pedLim(1);renderer.setRenderTarget(reflRT);renderer.render(scene,mirCam);pedLim(0);U.uPass.value=0;U.uRefl.value=reflRT.texture}
 
 /* ---------- 仕上げ：陰り(AO)・光のにじみ・写真の色 ---------- */
 let adA,adB,adN=0,mainRT,aoRT,aoRT2,ldrRT,bl=[],pm={},pw=0,ph=0;
@@ -281,8 +282,12 @@ c*=ex*clamp(pow(ae.x/max(texture2D(ad,vec2(.5)).r,.002),ae.y),.36,1.7);c=agx(c);
   pm.fx=PM(`uniform sampler2D t;uniform vec2 p;float L(vec3 c){return dot(c,vec3(.299,.587,.114));}void main(){vec3 m=texture2D(t,v).rgb,nw=texture2D(t,v+vec2(-1.,1.)*p).rgb,ne=texture2D(t,v+p).rgb,sw=texture2D(t,v-p).rgb,se=texture2D(t,v+vec2(1.,-1.)*p).rgb;float M=L(m),a=L(nw),b=L(ne),c=L(sw),d=L(se),lo=min(M,min(min(a,b),min(c,d))),hi=max(M,max(max(a,b),max(c,d)));
 vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d));float r=max((a+b+c+d)*.03125,.0078),i=1./(min(abs(g.x),abs(g.y))+r);g=clamp(g*i,-8.,8.)*p;vec3 A=.5*(texture2D(t,v+g*(1./3.-.5)).rgb+texture2D(t,v+g*(2./3.-.5)).rgb),B=A*.5+.25*(texture2D(t,v-g*.5).rgb+texture2D(t,v+g*.5).rgb);float l=L(B);vec3 o=(l<lo||l>hi)?A:B;if(hi-lo<.045)o=m;
 vec3 bl=(nw+ne+sw+se)*.25;o+=clamp((m-bl)*.28,-.05,.05);gl_FragColor=vec4(clamp(o,0.,1.),1.);}`,{t:D(null),p:D(V2())})}
+let msMax=-1;
 function sizePost(w,h){w=max(2,w|0);h=max(2,h|0);if(w===pw&&h===ph&&mainRT&&mainRT.q===JSON.stringify(GQ))return;pw=w;ph=h;for(const r of[mainRT,aoRT,aoRT2,ldrRT,reflRT,...bl])r&&r.dispose();
-  const o={type:T.HalfFloatType,format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,stencilBuffer:false,depthBuffer:true};mainRT=GQ.msaa>1&&T.WebGLMultisampleRenderTarget?new T.WebGLMultisampleRenderTarget(w,h,o):new T.WebGLRenderTarget(w,h,o);if(GQ.msaa>1)mainRT.samples=GQ.msaa;mainRT.depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType);mainRT.q=JSON.stringify(GQ);
+  const o={type:T.HalfFloatType,format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,stencilBuffer:false,depthBuffer:true};const mk=n=>{const t=n>1&&T.WebGLMultisampleRenderTarget?new T.WebGLMultisampleRenderTarget(w,h,o):new T.WebGLRenderTarget(w,h,o);if(n>1)t.samples=n;t.depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType);return t};
+  // 機種によって使えるなめらかさ（MSAA）が違うので、確かめてから使う
+  const gl=renderer.getContext();if(msMax<0){let a=null;try{a=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)}catch(e){}msMax=a&&a.length?max(...a):0}
+  let ns=min(GQ.msaa,msMax);mainRT=mk(ns);if(ns>1){renderer.setRenderTarget(mainRT);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){mainRT.dispose();msMax=0;mainRT=mk(0)}renderer.setRenderTarget(null)}mainRT.q=JSON.stringify(GQ);
   const hw=max(2,w>>1),hh=max(2,h>>1),b={type:T.UnsignedByteType};aoRT=RT(hw,hh,{type:T.HalfFloatType});aoRT2=RT(hw,hh,{type:T.HalfFloatType});ldrRT=RT(w,h,b);reflRT=GQ.refl?RT(max(2,w*GQ.refl|0),max(2,h*GQ.refl|0),{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,depthBuffer:true}):null;U.uRefl.value=reflRT?reflRT.texture:null;U.uReflK.value=reflRT?1:0;
   bl=[];let x=hw,y=hh;for(let i=0;i<6&&min(x,y)>6;i++){bl.push(RT(x,y));bl[bl.length-1].u=RT(x,y);x>>=1;y>>=1}
   const F=pm.fin.defines||(pm.fin.defines={});delete F.AO;delete F.BLOOM;if(GQ.ao)F.AO=1;if(GQ.bloom)F.BLOOM=1;pm.fin.needsUpdate=true}
