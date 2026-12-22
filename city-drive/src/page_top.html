@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>三都ドライブ</title>
+<meta name="claude:search" content="街を車で走る3Dドライブゲーム。東京風・ロンドン風・ワシントンDC風の3つの街が橋でつながり、信号、歩行者、ほかの車がいる道を走る。スマホは画面のハンドルとペダル、パソコンは矢印キー。朝・夕方・夜、視点、ミニマップを切り替えられる。city driving simulator, open world.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+:root{--sign:#0b4ea2;--ink:#fff;--glass:rgba(14,20,30,.58);--hot:#e8412c;
+ --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#9db4c8;color:var(--ink);
+ font:500 15px/1.5 "Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}
+[hidden]{display:none!important}
+/* 走行中の表示 */
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud>*{position:absolute}#hud button,#wheel{pointer-events:auto}
+#place{left:calc(12px + var(--sl));top:calc(12px + var(--st));min-height:46px;padding:6px 14px 6px 10px;display:flex;gap:10px;align-items:center;
+ background:var(--sign);border-radius:8px;box-shadow:inset 0 0 0 2px #fff,0 2px 10px #0005;text-align:left;line-height:1.2}
+#place b{display:block;font-weight:900;font-size:16px}#place small{font-size:13px}
+#place svg{width:20px;height:20px;flex:none}
+#tools{left:calc(12px + var(--sl));top:calc(68px + var(--st));display:flex;flex-direction:column;gap:8px}
+#tools button{width:48px;height:48px;border-radius:12px;background:var(--glass);display:grid;place-items:center;font-size:13px;font-weight:700;line-height:1.1}
+#tools svg{width:22px;height:22px;display:block;margin:auto}
+#tools span{display:block;font-size:13px;line-height:1;margin-top:1px;transform:scale(.8)}
+#mapb{right:calc(12px + var(--sr));top:calc(12px + var(--st));border-radius:50%;width:128px;height:128px;overflow:hidden;box-shadow:0 0 0 3px #fff,0 3px 12px #0007}
+#mapb canvas{width:100%;height:100%;display:block}
+#speed{left:50%;transform:translateX(-50%);bottom:calc(16px + var(--sb));width:112px;height:112px;text-align:center}
+#speed svg{position:absolute;inset:0;width:100%;height:100%}
+#speed b{position:absolute;left:0;right:0;top:27px;font-weight:900;font-size:40px;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #0009}
+#speed i{position:absolute;left:0;right:0;top:68px;font-style:normal;font-size:13px;text-shadow:0 1px 3px #000}
+#speed em{position:absolute;left:0;right:0;bottom:2px;font-style:normal;font-weight:900;font-size:14px;text-shadow:0 1px 3px #000}
+#wheel{left:calc(16px + var(--sl));bottom:calc(20px + var(--sb));width:148px;height:148px;touch-action:none;cursor:grab;filter:drop-shadow(0 4px 8px #0006)}
+#wheel svg{width:100%;height:100%;display:block}
+.ped{touch-action:none!important;display:grid;place-items:center;font-weight:900;font-size:14px;box-shadow:0 4px 10px #0006,inset 0 0 0 2px #ffffff55;transition:transform .06s}
+.ped.on{transform:translateY(4px) scale(.96);filter:brightness(1.35)}
+#gas{right:calc(16px + var(--sr));bottom:calc(20px + var(--sb));width:74px;height:138px;border-radius:16px;background:repeating-linear-gradient(#2b3440 0 12px,#3a4553 12px 16px)}
+#brk{right:calc(100px + var(--sr));bottom:calc(20px + var(--sb));width:78px;height:86px;border-radius:14px;background:repeating-linear-gradient(#7d2118 0 12px,#97301f 12px 16px)}
+.ped span{background:#0b0f16cc;padding:2px 7px;border-radius:6px;white-space:nowrap}
+#toast{left:50%;top:22%;transform:translate(-50%,-12px);background:var(--sign);box-shadow:inset 0 0 0 3px #fff,0 6px 24px #0006;border-radius:12px;padding:14px 26px;text-align:center;opacity:0;transition:opacity .35s,transform .35s;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast b{display:block;font-weight:900;font-size:24px;line-height:1.2}
+#warn{left:50%;top:calc(152px + var(--st));transform:translateX(-50%);background:var(--hot);border-radius:10px;padding:8px 14px;font-weight:900;white-space:nowrap}
+/* 選択画面 */
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;overflow-y:auto;
+ padding:calc(22px + var(--st)) calc(18px + var(--sr)) calc(18px + var(--sb)) calc(18px + var(--sl));
+ background:linear-gradient(#0a162a8c,#0a162a00 34%,#0a162a00 44%,#0a162ad9)}
+#menu h1{font-weight:900;font-size:clamp(38px,11vw,64px);line-height:1.05;margin:0;text-shadow:0 2px 16px #0008}
+#menu p{margin:8px 0 0;max-width:26em;text-shadow:0 1px 8px #000a}
+.panel{width:100%;max-width:760px;margin:auto auto 0;display:grid;gap:12px}
+.towns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.town{border-radius:10px;padding:12px 6px 10px;min-height:104px;box-shadow:inset 0 0 0 3px #fff,0 4px 16px #0006;text-align:center;display:grid;align-content:center;gap:2px;opacity:.82}
+.town svg{width:34px;height:34px;margin:auto}
+.town b{font-weight:900;font-size:clamp(15px,4.2vw,20px);line-height:1.2}.town small{font-size:13px}
+.town[aria-pressed=true]{opacity:1;outline:4px solid #ffd23e;outline-offset:2px}
+.town.T{background:#0b4ea2}.town.L{background:#00603a}.town.D{background:#6b3a1e}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#0b1220b8;border-radius:12px;padding:4px}
+.seg button{min-height:44px;border-radius:9px;font-weight:700}
+.seg button[aria-pressed=true]{background:#fff;color:#10203a}
+#go{min-height:60px;border-radius:12px;background:#ffd23e;color:#1b1500;font-weight:900;font-size:21px;box-shadow:0 5px 18px #0006}
+.how{font-size:14px;text-align:center;margin:0!important;max-width:none!important}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#0b4ea2;gap:14px;padding:24px}
+#load b{font-weight:900;font-size:34px}#bar{width:min(260px,70vw);height:12px;border-radius:6px;box-shadow:inset 0 0 0 2px #fff;overflow:hidden;margin:auto}
+#bar i{display:block;height:100%;width:4%;background:#fff}
+@media(max-height:520px){#menu h1{font-size:34px}#menu p.lead{display:none}.town{min-height:76px;padding:6px}.town svg{display:none}#go{min-height:48px}.panel{gap:8px}
+ #tools{flex-direction:row;left:calc(12px + var(--sl))}#mapb{width:108px;height:108px}#warn{top:calc(16px + var(--st))}}
+@media(max-width:380px){#wheel{width:132px;height:132px}#speed{width:88px;height:88px;bottom:calc(130px + var(--sb))}#speed b{font-size:32px;top:22px}#speed i{top:54px}#brk{width:66px;right:calc(96px + var(--sr))}}
+@media(min-width:381px) and (max-width:560px) and (orientation:portrait){#speed{bottom:calc(172px + var(--sb))}}
+@media(hover:hover) and (pointer:fine){#wheel{width:116px;height:116px}#gas{height:104px;width:60px}#brk{height:66px;width:64px;right:calc(88px + var(--sr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3Dドライブ画面"></canvas>
+
+<div id="hud" hidden>
+  <button id="place" aria-label="街を選ぶ"><svg viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span><b id="pname">東京風の街</b><small id="pside">左側通行</small></span></button>
+  <div id="tools">
+    <button id="bview" aria-label="視点を切り替える"><div><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span id="lview">後ろ</span></div></button>
+    <button id="btime" aria-label="朝・夕方・夜を切り替える"><div><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.4"/><path d="M12 2.5v2.6M12 19v2.6M2.5 12h2.6M19 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.100l1.800-1.800"/></svg><span id="ltime">朝</span></div></button>
+    <button id="bsnd" aria-label="音を出す・消す" aria-pressed="false"><div><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 9.500v5h4l5 4v-13l-5 4z"/><path id="sndw" d="M16 9l5 6M21 9l-5 6"/></svg><span id="lsnd">音なし</span></div></button>
+    <button id="bfix" aria-label="近くの道に戻る"><div><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.600-5.900M4 3.500v4.500h4.500"/></svg><span>戻る</span></div></button>
+  </div>
+  <button id="mapb" aria-label="地図と街の選択を開く"><canvas id="mini" width="256" height="256"></canvas></button>
+  <div id="speed"><svg viewBox="0 0 112 112" fill="none" stroke-width="7" stroke-linecap="round"><circle cx="56" cy="56" r="50" fill="#0e141e94" stroke="none"/><path d="M23 89A46 46 0 1 1 89 89" stroke="#ffffff33"/><path id="arc" d="M23 89A46 46 0 1 1 89 89" stroke="#ffd23e" pathLength="100" stroke-dasharray="0 200"/></svg><b id="kmh">0</b><i>km/h</i><em id="gear">D</em></div>
+  <div id="wheel" role="slider" aria-label="ハンドル" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><svg id="wsvg" viewBox="-75 -75 150 150"><circle r="63" fill="#0000" stroke="#1d232d" stroke-width="17"/><circle r="63" fill="none" stroke="#4a5563" stroke-width="3" stroke-dasharray="3 6"/><path d="M-60 -4H60M0 0V60" stroke="#262d38" stroke-width="16"/><circle r="22" fill="#1d232d" stroke="#8b97a6" stroke-width="2"/><path d="M-9 5q9 -16 18 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M0 -71V-55" stroke="#e8412c" stroke-width="7"/></svg></div>
+  <button id="brk" class="ped" aria-label="ブレーキ。止まってからはバック"><span>ブレーキ</span></button>
+  <button id="gas" class="ped" aria-label="アクセル"><span>アクセル</span></button>
+  <div id="toast" role="status"><b></b><span></span></div>
+  <div id="warn" hidden></div>
+</div>
+
+<div id="menu" hidden>
+  <div><h1>三都ドライブ</h1><p class="lead">橋でつながった3つの街を、好きな時間に、好きな道で。</p></div>
+  <div class="panel">
+    <div class="towns">
+      <button class="town T" data-t="T" aria-pressed="true"><svg viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="2.400" stroke-linejoin="round"><path d="M17 2v8M17 10L8 32M17 10l9 22M13 20h8M10.500 27h13"/></svg><b>東京風</b><small>左側通行</small></button>
+      <button class="town L" data-t="L" aria-pressed="false"><svg viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="2.400" stroke-linejoin="round"><path d="M17 2l5 8v22H12V10z"/><circle cx="17" cy="15.500" r="2.800"/></svg><b>ロンドン風</b><small>左側通行</small></button>
+      <button class="town D" data-t="D" aria-pressed="false"><svg viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="2.400" stroke-linejoin="round"><path d="M17 3v5M9 18a8 9 0 0 1 16 0M4 31V22h26v9M2 31h30M11 22v9M17 22v9M23 22v9"/></svg><b>DC風</b><small>右側通行</small></button>
+    </div>
+    <div class="seg" id="segt" role="group" aria-label="時間"><button data-k="0" aria-pressed="true">朝</button><button data-k="1" aria-pressed="false">夕方</button><button data-k="2" aria-pressed="false">夜</button></div>
+    <div class="seg" id="segq" role="group" aria-label="画質"><button data-q="auto" aria-pressed="true">画質 自動</button><button data-q="high" aria-pressed="false">きれい</button><button data-q="low" aria-pressed="false">軽い</button></div>
+    <button id="go">この街を走る</button>
+    <p class="how" id="how"></p>
+  </div>
+</div>
+
+<div id="load"><b>三都ドライブ</b><div id="bar"><i></i></div><span id="lmsg">街を組み立てています</span></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
