@@ -127,7 +127,7 @@ static void cityFrame(Frame&F,float t,float sh,vector<Part>&P){
 }
 static void skyFrame(Frame&F,float t,float sh,vector<Part>&P){
   putCam(F.c0,skyCam(t));putCam(F.c1,skyCam(t+sh));F.tanH=skyCam(t+sh*.5f).th;vector<Item>it;float w=layout("5.6","B",40,it);auto&T=addText(F,it,-w/2,-8,0,11);T.kind=2;
-  v3 s=nrm({.135f,.082f,1.f});F.sunD[0]=s.x;F.sunD[1]=s.y;F.sunD[2]=s.z;float dm=1-.45f*sst(TI,TI+1.0f,t);F.rise=dm;F.sunC[0]=4.6f*dm;F.sunC[1]=2.3f*dm;F.sunC[2]=1.0f*dm;F.ign=eout((t-TI)/1.1f)*(t>=TI);F.cloudT=t*3.5f;
+  v3 s=nrm({.135f,.082f,1.f});F.sunD[0]=s.x;F.sunD[1]=s.y;F.sunD[2]=s.z;float dm=1-.38f*sst(TI-.22f,TI+.12f,t)-.12f*sst(TI,TI+1.f,t);F.rise=dm;F.sunC[0]=4.6f*dm;F.sunC[1]=2.3f*dm;F.sunC[2]=1.0f*dm;F.ign=eout((t-TI)/.85f)*(t>=TI);F.cloudT=t*3.5f;
   if(t>TI)for(int k=0;k<2600;k++){u32 h=k*29+11;float te=TI+.25f*hf(h),ag=t-te,lf=.6f+1.5f*hf(h+1);if(ag<0||ag>lf)continue;v3 p={(hf(h+2)-.5f)*88,-6+hf(h+3)*38,-1};v3 v={(p.x*.35f)+(hf(h+4)-.5f)*26,(hf(h+5)-.2f)*30,-20-60*hf(h+6)};auto pos=[&](float q){float e=(1-expf(-q*1.6f))/1.6f;return p+v*e;};float I=3.2f*(1-ag/lf);P.push_back({pos(ag),pos(ag+sh),{I,I*.55f,I*.22f},.10f});}
 }
 // ---------- image buffers
@@ -147,9 +147,9 @@ static void post(Img&I,float t,int n,bool sky,vector<unsigned char>&out){int W=I
   Img st=L[1];float dc=powf(.972f,1.f/R);par(st.h,[&](int y){float*p=&st.d[y*st.w*3];for(int x=0;x<st.w*3;x++)p[x]=max(0.f,p[x]-(sky?3.0f:1.6f));for(int c=0;c<3;c++){float v=0;vector<float>f(st.w);for(int x=0;x<st.w;x++){v=v*dc+p[x*3+c]*(1-dc);f[x]=v;}v=0;for(int x=st.w-1;x>=0;x--){v=v*dc+p[x*3+c]*(1-dc);p[x*3+c]=f[x]+v;}}});
   vector<Ov>O;float ut=0;v3 iv={.96f,.93f,.88f};
   for(int i=0;i<3;i++){float a=t-GT[i].t;if(a>.35f&&t<GT[i].te-.12f){float al=sst(.35f,.6f,a)*(1-sst(GT[i].te-.35f,GT[i].te-.15f,t));int tx=tid.at(GT[i].src);O.push_back({tx,64*R,H-46*R,18*R,al*.70f,iv});}}
-  if(t>TI-.02f){float a=t-TI;ovText(O,"Claude Opus","T",W*.5f,164*R,66*R,mixf(.30f,.045f,eout(a/1.2f)),sst(0,.55f,a),{1.f,.97f,.92f});int tx=tid.at("CRED");float cap=18*R;O.push_back({tx,W*.5f-texd[tx].adv*cap/2,H-58*R,cap,sst(.75f,1.25f,a)*.85f,iv});}
-  float fl=0;struct{float t,a,d;}h[]={{THIT,1.0f,9},{T0,1.7f,13},{12*B,1.15f,15},{16*B,1.15f,15},{TC,1.45f,12},{TI,.75f,6}};for(auto&q:h)if(t>=q.t-1e-4f)fl+=q.a*expf(-(t-q.t)*q.d);
-  float wh=sky?expf(-max(0.f,t-TS)*5.0f)*.55f:sst(11.08f,TS,t)*.55f;float ex=sky?.95f:1.25f;float fin=.22f+.78f*sst(0,.45f,t);float dash=0;for(float q:{T0,12*B,16*B,TC})dash+=expf(-(t-q)*(t-q)/.018f);float ca=(.0011f+.0040f*dash+.002f*fl);
+  if(t>TI-.02f){float a=t-TI;ovText(O,"Claude Opus","T",W*.5f,164*R,66*R,mixf(.26f,.045f,eout((a-.16f)/1.2f)),sst(.16f,.52f,a),{1.f,.97f,.92f});int tx=tid.at("CRED");float cap=18*R;O.push_back({tx,W*.5f-texd[tx].adv*cap/2,H-58*R,cap,sst(.75f,1.25f,a)*.85f,iv});}
+  float fl=0;struct{float t,a,d;}h[]={{THIT,1.0f,9},{T0,1.7f,13},{12*B,1.15f,15},{16*B,1.15f,15},{TC,1.45f,12},{TI,.42f,9}};for(auto&q:h)if(t>=q.t-1e-4f)fl+=q.a*expf(-(t-q.t)*q.d);
+  float wh=sky?expf(-max(0.f,t-TS)*11.f)*1.25f:sst(11.04f,TS,t)*1.25f;float ex=sky?.95f:1.25f;float fin=.22f+.78f*sst(0,.45f,t);float dash=0;for(float q:{T0,12*B,16*B,TC})dash+=expf(-(t-q)*(t-q)/.018f);float ca=(.0011f+.0040f*dash+.002f*fl);
   out.resize(W*H*3);par(H,[&](int y){for(int x=0;x<W;x++){float u=(x+.5f)/W,v=(y+.5f)/H,cx=u-.5f,cy=v-.5f,r2=cx*cx*1.5f+cy*cy;float q[3],a[3],b[3],bl[3],sk[3];smp(I,u,v,q);float k=ca*(.3f+4*r2);smp(I,u+cx*k*2,v+cy*k*2,a);smp(I,u-cx*k*2,v-cy*k*2,b);smp(acc,u,v,bl);smp(st,u,v,sk);float c[3]={a[0],q[1],b[2]};
       for(int i=0;i<3;i++)c[i]=c[i]*.86f+bl[i]*(sky?.13f:.21f);float sm=(sk[0]+sk[1]+sk[2])*.333f;c[0]+=sm*.13f;c[1]+=sm*.075f;c[2]+=sm*.055f;float vg=1-.62f*sst(.10f,.62f,r2);for(int i=0;i<3;i++)c[i]=(c[i]*ex*vg*(1+3.2f*fl*fl)+fl*bl[i]*1.1f+fl*fl*fl*(i==0?.42f:i==1?.29f:.19f))*fin;c[0]+=wh*1.5f;c[1]+=wh*1.12f;c[2]+=wh*.86f;
       // ACES (Hill fit)
