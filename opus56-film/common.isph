@@ -14,13 +14,14 @@ struct GlyphI { int tex; float x,y,s; };
 struct TextObj { float x0,y0,x1,y1,z,dep; int first,count; float er,eg,eb,sr,sg,sb; float dis,rev; int kind; };
 struct BoxObj { float cx,cz,hx,hz,y0,y1,r,g,b,gain; int kind; };
 struct LightObj { float x,y,z,r,g,b,rad2,fog; };
-struct PulseO { float x,z,R,w,amp; };
+struct PulseO { float x,z,R,w,amp,hold; };
+struct BeamO { float x,y,z,dx,dy,dz,r,g,b,r0,k,len; };
 struct GlowP { float x,y,z,r,g,b,rad; };
 struct Frame {
   int W,H,spp,seed; float time,tanH;
   float c0[12], c1[12];
-  int nText,nGlyph,nBox,nLight,nPulse,nGlow;
-  TextObj text[24]; GlyphI glyph[96]; BoxObj box[8]; LightObj light[12]; PulseO pulse[4]; GlowP glow[4];
+  int nText,nGlyph,nBox,nLight,nPulse,nGlow,nBeam;
+  TextObj text[24]; GlyphI glyph[96]; BoxObj box[8]; LightObj light[12]; PulseO pulse[4]; GlowP glow[4]; BeamO beam[12];
   float waveX,waveZ,waveR;
   float occ,occ2,gain,gain2;
   float fogD,fogH; float fogLo[3],fogHi[3],fogLo2[3],fogHi2[3];

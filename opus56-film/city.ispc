@@ -59,6 +59,23 @@ static noinline vec3 lightsAt(const uniform Frame * uniform F,vec3 p,vec3 n,vec3
 static noinline float ringAt(const uniform Frame * uniform F,float x,float z){
   float e=0; for(uniform int i=0;i<F->nPulse;i++){ const uniform PulseO * uniform P=&F->pulse[i]; float dx=x-P->x,dz=z-P->z; float q=sqrt(dx*dx+dz*dz)-P->R;
     e+=P->amp*(xp(-q*q/(P->w*P->w))+(q<0?0.35f*xp(q/(P->w*5)):0.f)); } return e; }
+// what the climb's wave leaves behind: the city stays switched on
+static noinline float litAt(const uniform Frame * uniform F,float x,float z){
+  float e=0; for(uniform int i=0;i<F->nPulse;i++){ const uniform PulseO * uniform P=&F->pulse[i]; if(P->hold>0){ float dx=x-P->x,dz=z-P->z; e+=P->hold*sstep(4.f,-22.f,sqrt(dx*dx+dz*dz)-P->R); } } return e; }
+// light beams standing in the haze
+static noinline vec3 beams(const uniform Frame * uniform F,const uniform Scene * uniform S,vec3 o,vec3 d,float t){
+  vec3 c={0,0,0};
+  for(uniform int i=0;i<F->nBeam;i++){ const uniform BeamO * uniform B=&F->beam[i]; vec3 u=V3(B->dx,B->dy,B->dz),q=V3(o.x-B->x,o.y-B->y,o.z-B->z); float b=dot(d,u),e=dot(d,q),f=dot(u,q); float den=max(1-b*b,1e-3f);
+    float tc=clamp((b*f-e)/den,0.f,t); vec3 p=q+d*tc; float s=dot(p,u); cif(s>0&&s<B->len){ vec3 v=p-u*s; float r=B->r0+B->k*s; float g=xp(-dot(v,v)/(r*r)); float n=0.6f+0.8f*tex2(S->n2,s*0.010f-F->time*0.05f,i*0.37f+dot(v,V3(1,0,1))*0.01f); float a=1-s/B->len; c=c+V3(B->r,B->g,B->b)*(g*n*a*a*(B->r0/r)*min(rsqrt(den),4.f)); } }
+  return c;
+}
+// darken the background right around small floating labels so they stay readable
+static noinline float halo(const uniform Frame * uniform F,const uniform Scene * uniform S,vec3 o,vec3 d,float t){
+  float k=1;
+  for(uniform int i=0;i<F->nText;i++){ const uniform TextObj * uniform T=&F->text[i]; if(T->dep<=0){ uniform float m=0.22f*(T->y1-T->y0); float za=(T->z-o.z)/d.z; float x=o.x+d.x*za,y=o.y+d.y*za;
+    cif(za>0&&za<t*0.9995f&&x>T->x0-m*1.6f&&x<T->x0+T->rev*(T->x1-T->x0)+m*0.5f&&x<T->x1+m*1.6f&&y>T->y0-m*1.6f&&y<T->y1+m*1.6f){ float s=max(sdfT(F,S,T,x,y,0),0.f)/m; k*=1-0.72f*xp(-s*s); } } }
+  return k;
+}
 static inline float waveAt(const uniform Frame * uniform F,float x,float z){ float dx=x-F->waveX,dz=z-F->waveZ; return sstep(F->waveR,F->waveR-26,sqrt(dx*dx+dz*dz)); }
 
 static noinline vec3 facade(const uniform Frame * uniform F,unsigned int seed,vec3 p,float u,float hw,float y,float H,float pu,float pv,float w,float ring,float ndv,float &glass){
@@ -101,10 +118,11 @@ static noinline vec3 strip(const uniform Frame * uniform F,float s,float off,int
 }
 static noinline vec3 nightSky(const uniform Frame * uniform F,const uniform Scene * uniform S,vec3 o,vec3 d,float w){
   float e=max(d.y,0.f); vec3 hor=mix3(L3(F->fogHi)*1.3f,V3(.050f,.026f,.020f),w); vec3 c=mix3(hor,V3(.005f,.010f,.026f),sat(sqrt(e)*1.35f));
-  cif(d.y>0.015f){ float t=(130-o.y)/d.y; float x=(o.x+d.x*t)*0.0011f,z=(o.z+d.z*t)*0.0011f+F->time*0.002f;
+  cif(d.y>0.015f){ float t=(max(130.f,o.y+45.f)-o.y)/d.y; float wx=o.x+d.x*t,wz=o.z+d.z*t; float x=wx*0.0011f,z=wz*0.0011f+F->time*0.002f;
     float n=tex2(S->n2,x,z)*0.6f+tex2(S->n2,x*2.7f+.3f,z*2.7f)*0.28f+tex2(S->n2,x*7.1f,z*7.1f+.7f)*0.12f; float n2=tex2(S->n2,x+0.012f,z-0.02f)*0.6f+tex2(S->n2,x*2.7f+.33f,z*2.7f-0.05f)*0.28f;
     float cv=sstep(0.36f,0.68f,n),f=xp(-t*0.0011f); vec3 lit=mix3(V3(.030f,.042f,.070f),mix3(V3(.17f,.075f,.034f),V3(.030f,.036f,.066f),sat(d.y*2.6f))*F->cityGlow,w); 
-    c=mix3(c,lit*(0.45f+2.2f*n)+V3(.10f,.13f,.19f)*(sat((n-n2-0.18f)*4.f)*0.5f),cv*f); }
+    float sx=d.x/(d.y+0.3f)*420,sz=d.z/(d.y+0.3f)*420; float st=h3((int)floor(sx),(int)floor(sz),17); if(st>0.9975f) c=c+V3(.75f,.85f,1.f)*(0.55f*frc(st*7001.f)*sat(d.y*3)*(1-cv));
+    c=mix3(c,lit*(0.12f+3.6f*n*n)+V3(.10f,.13f,.19f)*(sat((n-n2-0.18f)*4.f)*0.5f)+V3(1.f,.40f,.12f)*(ringAt(F,wx,wz)*0.45f*n),cv*f); }
   return c;
 }
 
@@ -119,7 +137,7 @@ static noinline vec3 shade(const uniform Frame * uniform F,const uniform Scene *
     float f=1-sat(-nd); float f2=f*f; refW=0.03f+0.97f*f2*f2*f; refW=min(refW*1.25f,0.93f); refO=p+V3(0,0.01f,0); c=V3(.0015f,.0028f,.0045f)+lightsAt(F,p,V3(0,1,0),refD,0)*0.010f;
     float q=ringAt(F,p.x,p.z); c=c+V3(1.f,.42f,.13f)*(q*0.10f); }
   else cif(h.kind==K_GROUND){
-    float pw=pxd/max(-d.y,0.03f); float kx=round(p.x/14),kz=round(p.z/14); float ring=ringAt(F,p.x,p.z);
+    float pw=pxd/max(-d.y,0.03f); float kx=round(p.x/14),kz=round(p.z/14); float ring=ringAt(F,p.x,p.z)+0.16f*litAt(F,p.x,p.z);
     c=V3(.006f,.007f,.009f)+strip(F,p.z,p.x-kx*14,(int)kx,pw,w,ring,d.z)*(abs(p.x)>29.5f?1.f:0.f)+strip(F,p.x,p.z-kz*14,(int)kz+500,pw,w,ring,d.x);
     float q=abs(p.x)-CANAL; c=c+V3(1.f,.62f,.30f)*(sat((0.22f-q)/max(pw,0.03f)+0.5f)*min(1.f,0.22f/max(pw,0.05f))*2.6f*mix(0.30f,1.f,w)*(0.4f+0.6f*(frc(p.z*0.2857f)<0.72f?1.f:0.f)));
     c=c+lightsAt(F,p,V3(0,1,0),d,0)*0.035f; }
@@ -129,7 +147,7 @@ static noinline vec3 shade(const uniform Frame * uniform F,const uniform Scene *
     float sd=S->cell[h.id+11]; 
     #pragma ignore warning(perf)
     float H=S->cell[h.id+2+h.tier*3],hx=S->cell[h.id+3+h.tier*3],hz=S->cell[h.id+4+h.tier*3]; unsigned int seed=(unsigned int)(int)sd*7919u;
-    float ring=ringAt(F,h.cx,h.cz); 
+    float ring=ringAt(F,h.cx,h.cz)+0.85f*litAt(F,h.cx,h.cz); 
     cif(h.n.y>0.5f){ float pw=pxd/max(-d.y,0.03f); float ux=p.x-h.cx,uz=p.z-h.cz; float e=min(hx-abs(ux),hz-abs(uz)); float a=h1(seed+21);
       float bx=h3((int)floor(ux*1.6f),(int)floor(uz*1.6f),(int)seed); c=V3(.010f,.011f,.014f)*(0.6f+bx); 
       if(a>0.45f) c=c+(a>0.75f?V3(1.f,.52f,.2f):V3(.8f,.9f,1.f))*(sat((0.10f-e)/max(pw,0.03f)+0.5f)*min(1.f,0.10f/max(pw,0.03f))*1.6f*(0.15f+w));
@@ -155,7 +173,7 @@ static noinline vec3 shade(const uniform Frame * uniform F,const uniform Scene *
         float up=0.5f+0.5f*n.y; c=V3(.020f,.027f,.042f)*(0.35f+0.9f*up)*(0.75f+0.5f*pn)*(1-0.6f*gr); c=c+L3(F->backC)*((dl*0.07f+sp*0.5f)*F->backI*0.012f);
         c=c+nightSky(F,S,p,V3(r.x,abs(r.y),r.z),0)*(0.10f+0.35f*pw_(1-abs(dot(d,n)),3.f));
         float sx=p.x/0.65f,sy=p.y/0.65f; float hs=h3((int)floor(sx),(int)floor(sy),3); float dq=(frc(sx)-0.5f)*(frc(sx)-0.5f)+(frc(sy)-0.5f)*(frc(sy)-0.5f);
-        if(h.kind==K_FRONT&&hs>0.975f) c=c+(hs>0.993f?V3(1.f,.12f,.06f):V3(.8f,.9f,1.f))*(xp(-dq*60)*1.6f);
+        if(h.kind==K_FRONT&&hs>0.996f) c=c+V3(1.f,.10f,.05f)*(xp(-dq*50)*3.0f*(0.35f+0.65f*sat(sin(F->time*3.4f+hs*900)+0.4f)));
         c=c+lightsAt(F,p,n,r,0.5f)*0.05f;
         if(T->dis>0){ float q=xp(sd*1.6f); c=c+V3(1.f,.36f,.08f)*(q*7.f*sat(T->dis*4)); } }
       else if(h.kind==K_FLAT){ c=V3(T->er,T->eg,T->eb); }
@@ -173,17 +191,17 @@ static noinline vec3 fogApply(const uniform Frame * uniform F,const uniform Scen
   c=c*T+fc*(1-T);
   // the shock wave is a travelling wall of light: ray vs. thin vertical cylinder shell
   for(uniform int i=0;i<F->nPulse;i++){ const uniform PulseO * uniform P=&F->pulse[i]; float ox=o.x-P->x,oz=o.z-P->z; float A=d.x*d.x+d.z*d.z+1e-6f,Bq=ox*d.x+oz*d.z,C=ox*ox+oz*oz-P->R*P->R; float D=Bq*Bq-A*C;
-    if(D>0){ float q=sqrt(D),ia=1.f/A; for(uniform int s=0;s<2;s++){ float r=(-Bq+(s==0?-q:q))*ia; float y=o.y+d.y*r; if(r>0.3f&&r<t&&y>-0.5f){ float gr=min(P->R/(q*ia*A+0.02f*P->R),5.f); float n=0.55f+0.9f*tex2(S->n2,(o.x+d.x*r)*0.013f,(o.z+d.z*r)*0.013f+y*0.02f); c=c+V3(1.f,.40f,.11f)*(P->amp*0.20f*gr*n*(xp(-y*0.16f)+0.35f*xp(-y*0.035f))*xp(-r*F->fogD*0.5f)); } } } }
+    if(D>0){ float q=sqrt(D),ia=1.f/A; for(uniform int s=0;s<2;s++){ float r=(-Bq+(s==0?-q:q))*ia; float y=o.y+d.y*r; if(r>0.3f&&r<t&&y>-0.5f){ float gr=min(P->R/(q*ia*A+0.02f*P->R),5.f); float n=0.55f+0.9f*tex2(S->n2,(o.x+d.x*r)*0.013f,(o.z+d.z*r)*0.013f+y*0.02f); c=c+V3(1.f,.40f,.11f)*(P->amp*0.26f*sat((r-18)*0.022f)*gr*n*(xp(-y*0.16f)+0.35f*xp(-y*0.035f))*xp(-r*F->fogD*0.5f)); } } } }
   for(uniform int i=0;i<F->nLight;i++){ const uniform LightObj * uniform L=&F->light[i]; if(L->fog>0){ vec3 l=V3(L->x-o.x,L->y-o.y,L->z-o.z); float b=dot(l,d); float q=sqrt(max(dot(l,l)-b*b,0.f)+L->rad2*0.5f); float I=(atan((tt-b)/q)+atan(b/q))/q; c=c+V3(L->r,L->g,L->b)*(I*L->fog*xp(-0.35f*F->fogD*max(b,0.f))); } }
   for(uniform int i=0;i<F->nGlow;i++){ const uniform GlowP * uniform G=&F->glow[i]; vec3 l=V3(G->x-o.x,G->y-o.y,G->z-o.z); float b=dot(l,d); if(b>0&&b<t){ float q=max(dot(l,l)-b*b,0.f)/(G->rad*G->rad); c=c+V3(G->r,G->g,G->b)*(xp(-q)+0.05f/(1+q)); } }
   return c;
 }
-static noinline vec3 shafts(const uniform Frame * uniform F,const uniform Scene * uniform S,vec3 o,vec3 d,float t,float xi){
-  vec3 L=L3(F->backP); const uniform TextObj * uniform T=&F->text[F->backText]; uniform int N=14; float tm=min(t,150.f); float dt=tm/N; float acc=0; uniform float zt=T->z+T->dep*0.5f;
+static noinline vec3 shafts(const uniform Frame * uniform F,const uniform Scene * uniform S,vec3 o,vec3 d,float t,float xi,uniform int N){
+  vec3 L=L3(F->backP); const uniform TextObj * uniform T=&F->text[F->backText]; float tm=min(t,150.f); float dt=tm/N; float acc=0; uniform float zt=T->z+T->dep*0.5f;
   
 #pragma nounroll
 for(uniform int i=0;i<N;i++){ float q=(i+xi)*dt; vec3 p=o+d*q; vec3 l=L-p; float d2=dot(l,l); float vis=1;
-    if(p.z<zt){ float k=(zt-p.z)/l.z; float s=sdfT(F,S,T,p.x+l.x*k,p.y+l.y*k,zt); vis=sstep(-0.3f,0.9f,s); }
+    if(p.z<zt){ float k=(zt-p.z)/l.z; float s=sdfT(F,S,T,p.x+l.x*k,p.y+l.y*k,zt); vis=sstep(-0.3f,0.9f,s)*(0.42f+0.58f*sstep(T->z-34,T->z-1,p.z)*sstep(-0.5f,3.f,s)); }
     float m=0.35f+1.3f*tex2(S->n2,p.x*0.012f+F->time*0.01f,p.y*0.02f+p.z*0.008f); acc+=vis*m*hg(dot(d,l)*rsqrt(d2),0.55f)/(d2+160)*xp(-p.y*0.018f)*dt; }
   return L3(F->backC)*(acc*F->backI);
 }
@@ -197,9 +215,11 @@ export void render_city(const uniform Frame * uniform F,const uniform Scene * un
       vec3 o,d; float tj=(s+frc(b2+s*0.618034f))*inv; camera(F,x+frc(b0+s*0.7548777f),y+frc(b1+s*0.5698403f),tj,o,d);
       Hit h; traceScene(F,S,o,d,h,190); vec3 ro,rd; float rw; float xi=frc(b3+s*0.754877f);
       vec3 c=shade(F,S,o,d,h,h.t*pxa,xi,ro,rd,rw);
-      cif(rw>0){ Hit g; traceScene(F,S,ro,rd,g,90); vec3 a,b; float e; vec3 r=shade(F,S,ro,rd,g,(h.t+g.t)*pxa*1.5f,xi,a,b,e); r=fogApply(F,S,r,ro,rd,g.t); c=c+r*rw; }
-      c=fogApply(F,S,c,o,d,h.t); if(F->backI>0) c=c+shafts(F,S,o,d,h.t,xi);
-      if(F->wisp>0){ vec3 q=(o+d*26.f)*0.0065f; float n=tex2(S->n2,q.x+q.y*0.35f,q.z+q.y*1.1f)*0.6f+tex2(S->n2,q.x*3.1f,q.z*3.1f+q.y*2.6f)*0.4f; float a=sstep(1.05f-1.25f*F->wisp,1.45f-1.25f*F->wisp,n+0.12f); c=mix3(c,L3(F->wispC)*(0.75f+0.5f*n),a); }
+      cif(rw>0){ Hit g; traceScene(F,S,ro,rd,g,90); vec3 a,b; float e; vec3 r=shade(F,S,ro,rd,g,(h.t+g.t)*pxa*1.5f,xi,a,b,e); r=fogApply(F,S,r,ro,rd,g.t)+beams(F,S,ro,rd,g.t); if(F->backI>0) r=r+shafts(F,S,ro,rd,g.t,xi,7); c=c+r*rw; }
+      c=fogApply(F,S,c,o,d,h.t)*halo(F,S,o,d,h.t)+beams(F,S,o,d,h.t); if(F->backI>0) c=c+shafts(F,S,o,d,h.t,xi,14);
+      if(F->wisp>0){ for(uniform int i=2;i>=0;i--){ uniform float D=i==0?15.f:(i==1?48.f:130.f),fs=i==0?0.0085f:(i==1?0.0052f:0.0030f); vec3 q=(o+d*D)*fs; float u=q.x+q.y*0.30f+i*0.37f,v=q.z+q.y*1.15f+i*0.61f;
+        float n=tex2(S->n2,u,v)*0.62f+tex2(S->n2,u*3.1f,v*3.1f)*0.26f+tex2(S->n2,u*8.3f,v*8.3f)*0.12f; float m=tex2(S->n2,u+0.022f,v+0.035f)*0.62f+tex2(S->n2,u*3.1f+0.05f,v*3.1f+0.08f)*0.26f+0.06f;
+        float a=sstep(1.00f-1.15f*F->wisp,1.34f-1.15f*F->wisp,n+0.08f+0.05f*i); c=mix3(c,L3(F->wispC)*clamp(0.62f+2.6f*(n-m),0.18f,1.7f),a); } }
       if(F->seed<0&&(bad(c.x)||bad(c.y)||bad(c.z))) c=V3(100+h.kind,0,0); acc=acc+clean(c,F->seed<0?1000.f:14.f); if(s==0) z=h.kind==K_WATER?-h.t:h.t;
     }
     uniform int W=F->W; int i=y*W+x;

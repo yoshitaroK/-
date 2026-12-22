@@ -36,12 +36,12 @@ static void genNoise(){const int N=512;n2.assign(N*N,0);wvx.assign(N*N,0);wvz.as
 }
 static void genVol(){vol.resize(128*128*128*2);FILE*f=fopen("build/vol.bin","rb");if(f){size_t r=fread(vol.data(),4,vol.size(),f);fclose(f);if(r==vol.size())return;}par(64,[&](int i){gen_vol(vol.data(),i*2,i*2+2);});if((f=fopen("build/vol.bin","wb"))){fwrite(vol.data(),4,vol.size(),f);fclose(f);}}
 // ---------- city
-static vector<float> cell; static const float GZ[3]={105,203,301};
+static vector<float> cell; static const float GZ[3]={130,262,394};
 static float n2at(float u,float v){u-=floorf(u);v-=floorf(v);return n2[(int)(v*511)*512+(int)(u*511)];}
 static void genCity(){cell.assign(256*512*12,0.f);int lot=1;
   std::function<void(int,int,int,int,int,int)> sp=[&](int x0,int z0,int w,int d,int bx,int bz){u32 s=hu(lot*3+x0*131+z0*7717);if((w>1||d>1)&&(w*d>6||hf(s)<(w*d>2?0.72f:0.42f))){if(w>=d&&w>1){int k=1+hu(s+1)%(w-1);sp(x0,z0,k,d,bx,bz);sp(x0+k,z0,w-k,d,bx,bz);}else{int k=1+hu(s+1)%(d-1);sp(x0,z0,w,k,bx,bz);sp(x0,z0+k,w,d-k,bx,bz);}return;}
     int id=lot++;auto R=[&](int k){return hf(id*64+k);};auto EX=[](int c){return((c%16)+16)%16==0?1.5f:0.f;};float a=x0*3.5f+(x0==bx?1.45f+EX(x0):0.2f+0.2f*R(1)),b=(x0+w)*3.5f-(x0+w==bx+4?1.45f+EX(x0+w):0.2f+0.2f*R(2)),c=z0*3.5f+(z0==bz?1.45f+EX(z0):0.2f+0.2f*R(3)),e=(z0+d)*3.5f-(z0+d==bz+4?1.45f+EX(z0+d):0.2f+0.2f*R(4));
-    float cx=(a+b)/2,cz=(c+e)/2,hx=(b-a)/2,hz=(e-c)/2,ax=fabsf(cx)-28,cl=n2at(cx*0.0033f+0.37f,cz*0.0033f);float H=2.2f+3.5f*R(5);if(ax>14)H=3+13*powf(R(5),1.7f)*(0.35f+1.9f*cl*cl*2);if(ax>40)H*=1.25f;if(ax>26&&R(6)<0.055f*(0.4f+2*cl))H=20+22*R(7);if(cz>470&&ax>10&&R(6)<0.3f)H=max(H,14+28*R(7));
+    float cx=(a+b)/2,cz=(c+e)/2,hx=(b-a)/2,hz=(e-c)/2,ax=fabsf(cx)-28,cl=n2at(cx*0.0033f+0.37f,cz*0.0033f);float H=2.2f+3.5f*R(5);if(ax>14)H=3+13*powf(R(5),1.7f)*(0.35f+1.9f*cl*cl*2);if(ax>40)H*=1.25f;if(ax>26&&R(6)<0.055f*(0.4f+2*cl))H=20+22*R(7);if(cz>560&&ax>10&&R(6)<0.3f)H=max(H,14+28*R(7));
     bool gate=false;for(float g:GZ)if(fabsf(cz-g)<7.1f&&ax<14)gate=true;else if(fabsf(cz-g)<40&&ax<16)H=min(H,3.6f);if(gate)return;if(fabsf(cz-7)<30&&ax<15)H=min(H,5.f);H=min(H,41.f)+QH_;
     float hh[3]={H,H,H},x[3]={hx,0,0},z[3]={hz,0,0};float t=R(8);if(H>5&&t>0.42f){hh[0]=H*(0.45f+0.3f*R(9));x[1]=hx*(0.62f+0.24f*R(10));z[1]=hz*(0.62f+0.24f*R(11));if(t>0.74f){hh[1]=mixf(hh[0],H,0.45f+0.3f*R(12));x[2]=x[1]*(0.5f+0.35f*R(13));z[2]=z[1]*(0.5f+0.35f*R(14));}}
     if(H>19&&x[2]==0){hh[1]=H;if(x[1]==0){hh[0]=H;}hh[2]=H+3+3*R(15);x[2]=z[2]=0.10f;}
@@ -58,13 +58,13 @@ static float shake(float t){float s=0;struct{float t,a;}h[]={{THIT,.45f},{T0,1.f
 static float zn(int i){return GZ[i]-6;}
 static Cam cityCam(float t){
   static const float G[4]={T0,12*B,16*B,TC};
-  static vector<K> z={{0,-96,7},{3.30f,-60,17},{T0,8,385},{T0+.26f,zn(0)-68,15},{G[1]-.43f,zn(0)-58,13},{G[1],zn(0),385},{G[1]+.26f,zn(1)-70,15},{G[2]-.43f,zn(1)-60,13},{G[2],zn(1),385},{G[2]+.26f,zn(2)-64,15},{G[3]-.43f,zn(2)-53,13},{G[3],zn(2),360},{9.95f,392,80},{10.7f,436,45},{11.4f,462,30}};
-  static vector<K> y={{0,2.2f,1.0f},{3.30f,5.4f,1},{T0,4,A},{T0+.26f,3.6f,A},{G[1]-.43f,4.6f,A},{G[1],.95f,A},{G[1]+.30f,17,A},{G[2]-.43f,15,A},{G[2],.95f,A},{G[2]+.26f,2.6f,A},{G[3]-.43f,3.0f,A},{G[3],1.0f,A},{9.95f,48,150},{10.7f,195,235},{11.4f,372,250}};
-  static vector<K> x={{0,-15,3},{3.30f,-4,2},{T0,0,A},{T0+.26f,-7,2},{G[1]-.43f,-3,2},{G[1],2,A},{G[1]+.30f,10,-2},{G[2]-.43f,6,-2},{G[2],-2,A},{G[2]+.26f,-5,2},{G[3]-.43f,-1.5f,2},{G[3],0,A},{9.95f,-6,A},{11.4f,-22,A}};
-  static vector<K> yw={{0,8.0f,A},{3.30f,3.2f,A},{T0,0,A},{T0+.26f,5.6f,A},{G[1]-.43f,2.6f,A},{G[1],0,A},{G[1]+.30f,-8.0f,A},{G[2]-.43f,-5.4f,A},{G[2],0,A},{G[2]+.26f,4.2f,A},{G[3]-.43f,1.4f,A},{G[3],0,A},{9.95f,3,A},{11.4f,16,A}};
-  static vector<K> pt={{0,7.6f,A},{3.30f,9.2f,A},{T0,3,A},{T0+.26f,9.6f,A},{G[1]-.43f,11.2f,A},{G[1],3,A},{G[1]+.30f,-.6f,A},{G[2]-.43f,1.2f,A},{G[2],3,A},{G[2]+.26f,8.6f,A},{G[3]-.43f,9.6f,A},{G[3],8,A},{9.70f,12,A},{10.15f,-9,A},{10.75f,-40,A},{11.4f,-60,A}};
-  static vector<K> rl={{0,-1.5f,A},{3.30f,0.5f,A},{3.62f,-7,A},{T0+.26f,1.2f,A},{G[1]-.43f,0,A},{G[1]-.08f,9,A},{G[1]+.32f,-1.5f,A},{G[2]-.43f,0,A},{G[2]-.08f,-9,A},{G[2]+.28f,1,A},{G[3]-.43f,0,A},{9.7f,-13,A},{10.4f,7,A},{11.4f,12,A}};
-  static vector<K> fv={{0,43,A},{3.30f,44,A},{T0,68,A},{T0+.28f,47,A},{G[1]-.43f,46,A},{G[1],68,A},{G[1]+.30f,47,A},{G[2]-.43f,46,A},{G[2],68,A},{G[2]+.28f,49,A},{G[3]-.43f,48,A},{G[3],70,A},{10.3f,64,A},{11.4f,66,A}};
+  static vector<K> z={{0,-96,7},{3.30f,-60,17},{T0,8,360},{T0+.28f,zn(0)-77,15},{G[1]-.43f,zn(0)-64,14},{G[1],zn(0),400},{G[1]+.28f,zn(1)-79,14},{G[2]-.43f,zn(1)-67,13},{G[2],zn(1),400},{G[2]+.28f,zn(2)-70,14},{G[3]-.43f,zn(2)-56,14},{G[3],zn(2),380},{9.95f,zn(2)+98,85},{10.7f,zn(2)+143,45},{11.4f,zn(2)+168,30}};
+  static vector<K> y={{0,2.2f,1.0f},{3.30f,5.4f,1},{T0,4.6f,A},{T0+.28f,3.8f,A},{G[1]-.43f,4.7f,A},{G[1],1.0f,A},{G[1]+.32f,17,A},{G[2]-.43f,15,A},{G[2],1.0f,A},{G[2]+.28f,2.6f,A},{G[3]-.43f,3.0f,A},{G[3],1.1f,A},{9.95f,48,150},{10.7f,195,235},{11.4f,372,250}};
+  static vector<K> x={{0,-15,3},{3.30f,-4,2},{T0,-6,A},{T0+.28f,-7,2},{G[1]-.43f,-3,2},{G[1],2,A},{G[1]+.30f,10,-2},{G[2]-.43f,6,-2},{G[2],-2,A},{G[2]+.28f,-5,2},{G[3]-.43f,-1.5f,2},{G[3],0,A},{9.95f,-6,A},{11.4f,-22,A}};
+  static vector<K> yw={{0,8.0f,A},{3.30f,3.2f,A},{T0,0,A},{T0+.28f,5.4f,A},{G[1]-.43f,2.4f,A},{G[1],0,A},{G[1]+.30f,-7.4f,A},{G[2]-.43f,-4.8f,A},{G[2],0,A},{G[2]+.28f,4.2f,A},{G[3]-.43f,1.4f,A},{G[3],0,A},{9.95f,3,A},{11.4f,16,A}};
+  static vector<K> pt={{0,7.6f,A},{3.30f,9.2f,A},{T0,5,A},{T0+.28f,10.4f,A},{G[1]-.43f,12.6f,A},{G[1],4,A},{G[1]+.30f,1.0f,A},{G[2]-.43f,3.0f,A},{G[2],4,A},{G[2]+.28f,8.6f,A},{G[3]-.43f,9.6f,A},{G[3],8,A},{9.70f,10,A},{10.10f,-10,A},{10.70f,-33,A},{11.4f,-52,A}};
+  static vector<K> rl={{0,-1.5f,A},{3.30f,0.5f,A},{3.62f,-7,A},{T0+.28f,1.2f,A},{G[1]-.43f,0,A},{G[1]-.08f,9,A},{G[1]+.32f,-1.5f,A},{G[2]-.43f,0,A},{G[2]-.08f,-9,A},{G[2]+.28f,1,A},{G[3]-.43f,0,A},{9.7f,-13,A},{10.4f,7,A},{11.4f,12,A}};
+  static vector<K> fv={{0,43,A},{3.30f,44,A},{T0,68,A},{T0+.28f,47,A},{G[1]-.43f,46,A},{G[1],68,A},{G[1]+.30f,47,A},{G[2]-.43f,46,A},{G[2],68,A},{G[2]+.28f,49,A},{G[3]-.43f,48,A},{G[3],70,A},{10.3f,62,A},{11.4f,64,A}};
   float s=shake(t);return mkCam({crv(x,t)+s*0.35f*sinf(t*71),crv(y,t)+s*0.30f*sinf(t*83+1),crv(z,t)},crv(yw,t)+s*0.55f*sinf(t*67+2),crv(pt,t)+s*0.7f*sinf(t*77),crv(rl,t)+s*0.8f*sinf(t*59),crv(fv,t));}
 static Cam skyCam(float t){
   static vector<K> z={{TS-.1f,-150,30},{12.1f,-128,16},{TI,-112,-2},{15.1f,-122,-5}},y={{TS-.1f,-30,62},{11.95f,9,16},{TI,16.5f,3},{15.1f,20,1.2f}},x={{TS-.1f,-34,8},{TI,-16,7},{15.1f,-3,5}},yw={{TS-.1f,15,A},{TI,7.2f,A},{15.1f,1.2f,A}},pt={{TS-.1f,24,A},{11.95f,8.5f,A},{TI,.2f,A},{15.1f,-.9f,A}},rl={{TS-.1f,-7,A},{12.2f,-1.5f,A},{TI,0,A},{15.1f,0,A}},fv={{TS-.1f,58,A},{12.2f,43,A},{TI,40,A},{15.1f,40,A}};
@@ -88,39 +88,42 @@ static Frame*curF;
 static void cityFrame(Frame&F,float t,float sh,vector<Part>&P){
   putCam(F.c0,cityCam(t));putCam(F.c1,cityCam(t+sh));F.tanH=cityCam(t+sh*.5f).th;
   auto set=[](float*a,v3 v){a[0]=v.x;a[1]=v.y;a[2]=v.z;};
-  F.waveX=0;F.waveZ=7;F.waveR=t<T0?-1000:(t-T0)*210;F.occ=0.10f;F.occ2=0.44f;F.gain=0.30f;F.gain2=1.05f;F.fogD=0.0066f;F.fogH=30;F.cityGlow=.42f;
+  F.waveX=0;F.waveZ=7;F.waveR=t<T0?-1000:(t-T0)*430;F.occ=0.10f;F.occ2=0.44f;F.gain=0.30f;F.gain2=1.05f;F.fogD=0.0066f;F.fogH=30;F.cityGlow=.62f;
   set(F.fogLo,{.010f,.017f,.032f});set(F.fogHi,{.005f,.009f,.021f});set(F.fogLo2,{.034f,.019f,.015f});set(F.fogHi2,{.010f,.012f,.024f});
-  if(t>=T0&&t<T0+3)F.pulse[F.nPulse++]={0,7,(t-T0)*210,9,1.0f*expf(-(t-T0)*.7f)};
-  for(int i=0;i<3;i++)if(i>0&&t>=GT[i].t&&t<GT[i].t+1.3f)F.pulse[F.nPulse++]={0,GZ[i]-60,(t-GT[i].t)*170,6,.55f*expf(-(t-GT[i].t)*1.6f)};
-  if(t>=TC){F.pulse[F.nPulse++]={0,GZ[2],(t-TC)*245,13,1.0f};if(t>TC+.45f)F.pulse[F.nPulse++]={0,GZ[2],(t-TC-.45f)*245,8,.45f};F.gain2=1.05f-.35f*sat((t-TC)*1.2f);F.occ2=.44f;F.fogD=mixf(.0066f,.0026f,sat((t-TC)*2));}
+  if(t>=T0&&t<T0+3)F.pulse[F.nPulse++]={0,7,(t-T0)*430,11,1.25f*expf(-(t-T0)*.7f),0};
+  for(int i=0;i<3;i++)if(i>0&&t>=GT[i].t&&t<GT[i].t+1.3f)F.pulse[F.nPulse++]={0,GZ[i]-60,(t-GT[i].t)*170,6,.55f*expf(-(t-GT[i].t)*1.6f),0};
+  if(t>=TC){F.pulse[F.nPulse++]={0,GZ[2],70+(t-TC)*430,17,1.35f,.30f};if(t>TC+.40f)F.pulse[F.nPulse++]={0,GZ[2],(t-TC-.40f)*430,10,.55f,0};F.gain2=1.05f-.20f*sat((t-TC)*1.2f);F.occ2=.44f;F.fogD=mixf(.0066f,.0026f,sat((t-TC)*2));}
   // --- 5.5 monolith
-  if(t<T0+.02f){vector<Item>it;float w=layout("5.5","B",22,it);auto&T=addText(F,it,-w/2,-.3f,7,7);T.kind=1;T.dis=t<THIT?0:sst(0,1,(t-THIT)/.62f)*.98f+.02f;F.backText=F.nText-1;set(F.backP,{4+3*sinf(t*.5f),9,62});set(F.backC,{.62f,.80f,1.f});F.backI=t<THIT?mixf(8,15,sst(0,1.6f,t)):15*(1-sst(THIT,T0,t));
+  if(t<T0+.02f){vector<Item>it;float w=layout("5.5","B",22,it);auto&T=addText(F,it,-w/2,-.3f,7,7);T.kind=1;T.dis=t<THIT?0:sst(0,1,(t-THIT)/.62f)*.98f+.02f;F.backText=F.nText-1;set(F.backP,{4+3*sinf(t*.5f),9,62});set(F.backC,{.62f,.80f,1.f});F.backI=t<THIT?mixf(9,17,sst(0,1.6f,t)):17*(1-sst(THIT,T0,t));
     if(t>=THIT){float q=sst(THIT,T0,t);light(F,{-1,11,4},{900*q+260,360*q+100,90*q+26},60,.0011f*(0.4f+q));}}
-  if(t>2.05f&&t<THIT){v3 p=cometAt(t);float g=sst(2.05f,2.5f,t);F.glow[F.nGlow++]={p.x,p.y,p.z,9*g,4.6f*g,1.8f*g,.62f};light(F,p,{420*g,190*g,70*g},10,.0035f);}
+  if(t>2.05f&&t<THIT){v3 p=cometAt(t);float g=sst(2.05f,2.5f,t);F.glow[F.nGlow++]={p.x,p.y,p.z,14*g,7.2f*g,2.8f*g,.95f};light(F,p,{620*g,280*g,100*g},14,.0042f);}
   if(t>=THIT&&t<THIT+.4f){float q=expf(-(t-THIT)*9);F.glow[F.nGlow++]={-1,11,5,30*q,16*q,7*q,5+22*(t-THIT)};}
   // --- data gates
   for(int i=0;i<3;i++){const Gate&g=GT[i];float a=t-g.t;if(a<-.02f||t>g.te+.03f)continue;
-    float base=eout((a-.02f)/.26f),gr=eout((a-.42f)/.85f),on=sat((a-.10f)/.12f);if(a>.10f&&a<.30f)on*=(hf((int)(a*60)*13+i)>.35f?1.f:.45f);
+    float d0=i==0?.15f:0.f;if(a<.06f+d0)continue;float base=eout((a-.04f-d0)/.26f),gr=eout((a-.42f-d0*.5f)/.80f),on=sat((a-.08f-d0)/.10f);if(a<.30f+d0)on*=(hf((int)(a*60)*13+i)>.35f?1.f:.45f);
     float va=g.a*base,vb=(g.a+(g.b-g.a)*gr)*base,z=GZ[i],ya=QH_+va/100*SC,yb=QH_+vb/100*SC;
     v3 cg={.62f,.72f,.86f},co={1.f,.42f,.13f};F.box[F.nBox++]={-34,z,4.5f,4.5f,QH_,max(ya,QH_+.05f),cg.x,cg.y,cg.z,.55f,2};F.box[F.nBox++]={34,z,4.5f,4.5f,QH_,max(yb,QH_+.05f),co.x,co.y,co.z,1.0f,1};
     float R=g.b/g.a,cur=1+(R-1)*gr;char s[32];snprintf(s,32,"%.1f倍",cur);vector<Item>it;float Hn=17.4f,w=layout(s,"B",Hn,it);float x0=-w/2;v3 iv={1.f,.90f,.76f};
     {auto&T=addText(F,it,x0,1.3f,zn(i),3.4f);col(T,iv*(1.18f*on),v3{1.f,.33f,.08f}*(1.5f*on));}
-    float lx=x0+.6f;{auto&T=label(F,g.ja,lx,22.6f,zn(i),2.75f,iv*(1.15f*on));T.rev=eout((a-.12f)/.45f)*1.05f;}{auto&T=label(F,g.en,lx,20.3f,zn(i),1.05f,v3{.95f,.72f,.52f}*(1.15f*on));T.rev=eout((a-.2f)/.5f)*1.05f;}
-    char q[16];if(a>.12f){vector<Item>i1;snprintf(q,16,"%.1f%%",g.a);float w1=layout(q,"B",2.7f,i1);auto&T=addText(F,i1,-34-w1/2,ya+1.5f,z-4.6f,0);col(T,v3{.86f,.92f,1.f}*(1.25f*on),{});label(F,"S55",-34,ya-2.6f,z-4.75f,1.35f,v3{.9f,.95f,1.f}*1.5f*on,true);}
-    if(a>.30f){vector<Item>i2;snprintf(q,16,"%.1f%%",vb);float w2=layout(q,"B",2.7f,i2);auto&T=addText(F,i2,34-w2/2,yb+1.5f,z-4.6f,0);col(T,iv*(1.6f*on),{});label(F,"S56",34,yb-2.6f,z-4.75f,1.35f,v3{1.f,.97f,.9f}*2.6f*on,true);}
+    float lx=x0+.6f;{auto&T=label(F,g.ja,lx,22.6f,zn(i),2.75f,iv*(1.15f*on));T.rev=eout((a-.12f-d0)/.45f)*1.05f;}{auto&T=label(F,g.en,lx,20.3f,zn(i),1.05f,v3{.95f,.72f,.52f}*(1.15f*on));T.rev=eout((a-.2f-d0)/.5f)*1.05f;}
+    char q[16];if(a>.12f+d0){vector<Item>i1;snprintf(q,16,"%.1f%%",g.a);float w1=layout(q,"B",2.7f,i1);auto&T=addText(F,i1,-34-w1/2,ya+1.5f,z-4.6f,0);col(T,v3{.86f,.92f,1.f}*(1.25f*on),{});label(F,"S55",-34,ya-2.6f,z-4.75f,1.35f,v3{.9f,.95f,1.f}*1.5f*on,true);}
+    if(a>.30f+d0){vector<Item>i2;snprintf(q,16,"%.1f%%",vb);float w2=layout(q,"B",2.7f,i2);auto&T=addText(F,i2,34-w2/2,yb+1.5f,z-4.6f,0);col(T,iv*(1.6f*on),{});label(F,"S56",34,yb-2.6f,z-4.75f,1.35f,v3{1.f,.97f,.9f}*2.6f*on,true);}
     float L=on;for(int k=-1;k<=1;k++)light(F,{k*17.f,10,zn(i)-3},{260*L,125*L,55*L},50,.00042f);light(F,{34,mixf(QH_,yb,.75f),z-6},{520*gr+90,205*gr+36,62*gr+10},40,.00055f);light(F,{-34,ya*.7f,z-6},{60,72,90},40,.0004f);
     float burst=a>.42f?expf(-(a-.42f)*3.2f):0;F.glow[F.nGlow++]={34,yb,z-4.6f,5*burst,2.3f*burst,.8f*burst,2.6f+3*(1-burst)};
     if(a>.42f)for(int k=0;k<900;k++){u32 h=k*17+i*99991;float te=.42f+.75f*hf(h),ag=a-te,lf=.35f+.8f*hf(h+1);if(ag<0||ag>lf)continue;float gg=eout((te-.42f)/.85f),y0=QH_+(g.a+(g.b-g.a)*gg)/100*SC;float an=hf(h+2)*6.283f,sp=5+16*hf(h+3);v3 v={cosf(an)*sp,4+20*hf(h+4),sinf(an)*sp};auto pos=[&](float q){float e=(1-expf(-q*2.6f))/2.6f;return v3{34+v.x*e+cosf(an)*4.2f,y0+v.y*e-3.5f*q*q,z+v.z*e+sinf(an)*4.2f};};float I=5.5f*(1-ag/lf);P.push_back({pos(ag),pos(ag+sh),{I,I*.44f,I*.13f},.045f});}
   }
   Cam c0=cityCam(t);
+  auto beam=[&](v3 p,v3 d,v3 c,float r0,float k,float len){if(F.nBeam>=12)return;d=nrm(d);F.beam[F.nBeam++]={p.x,p.y,p.z,d.x,d.y,d.z,c.x,c.y,c.z,r0,k,len};};
+  for(int i=0;i<3;i++){const Gate&g=GT[i];float a=t-g.t;if(a<.5f||t>g.te+.03f)continue;float q=sst(.5f,1.05f,a),yb=QH_+g.b/100*SC;beam({34,yb,GZ[i]},{0,1,0},v3{1.f,.50f,.19f}*(.62f*q),3.4f,.004f,190);}
+  if(t>T0+.05f)for(int k=0;k<8;k++){float s=k&1?1:-1,an=hf(k*7+5)*6.28f+t*(.35f+.3f*hf(k*7+6))*s,q=sst(T0+.05f,T0+.7f,t)*(t<TC?1:1-.5f*sst(TC,TC+1,t));float bz=GZ[(k/3)%3]+60+hf(k*7+1)*300;beam({s*(52+hf(k*7+2)*120),8,bz},{.34f*sinf(an)-s*.10f,1,.30f*cosf(an)},(k%3?v3{.50f,.66f,1.f}:v3{1.f,.62f,.32f})*(.17f*q),1.1f,.020f,230);}
   // air traffic
   for(int k=0;k<420;k++){float s=hf(k*5+1)<.5f?-1:1,dir=hf(k*5+2)<.5f?-1:1,ln=floorf(hf(k*5+3)*4),x=s*(43+ln*9+hf(k*5+4)*1.5f),y=13+ln*5.5f+hf(k*7+9)*1.6f,sp=(26+18*hf(k*5+6))*dir;auto zz=[&](float q){float L=900,z=hf(k*11+3)*L+sp*q;z-=floorf(z/L)*L;return z-150;};float z0=zz(t);if(fabsf(zz(t+sh)-z0)>50)continue;float g=t<T0?.35f:1.f;v3 c=dir>0?v3{1.f,.16f,.06f}*(2.4f*g):v3{1.f,.88f,.68f}*(3.2f*g);P.push_back({{x,y,z0},{x,y,z0+sp*sh},c,.075f});}
   // embers drifting around the camera
-  if(t>THIT)for(int k=0;k<1500;k++){float X=78,Y=36,Z=120;auto pos=[&](float q){float x=hf(k*9+1)*X+sinf(q*.8f+k)*1.5f,y=hf(k*9+2)*Y+q*(1.f+2*hf(k*9+4)),z=hf(k*9+3)*Z+cosf(q*.6f+k*2)*1.5f;x-=c0.p.x-X/2;z-=c0.p.z-8;y-=floorf(y/Y)*Y;x-=floorf(x/X)*X;z-=floorf(z/Z)*Z;return v3{x+c0.p.x-X/2,y+max(0.f,c0.p.y-14),z+c0.p.z-8};};v3 a=pos(t),b=pos(t+sh);if(fabsf(a.x-b.x)+fabsf(a.y-b.y)+fabsf(a.z-b.z)>6)continue;float I=(.5f+1.6f*hf(k*9+5))*sat((t-THIT)*2)*(.6f+.4f*sinf(t*5+k));P.push_back({a,b,{I,I*.42f,I*.13f},.03f});}
+  if(t>THIT)for(int k=0;k<1500;k++){float X=78,Y=36,Z=120;auto pos=[&](float q){float x=hf(k*9+1)*X+sinf(q*.8f+k)*1.5f,y=hf(k*9+2)*Y+q*(1.f+2*hf(k*9+4)),z=hf(k*9+3)*Z+cosf(q*.6f+k*2)*1.5f;x-=c0.p.x-X/2;z-=c0.p.z-8;y-=floorf(y/Y)*Y;x-=floorf(x/X)*X;z-=floorf(z/Z)*Z;return v3{x+c0.p.x-X/2,y+max(0.f,c0.p.y-14),z+c0.p.z-8};};v3 a=pos(t),b=pos(t+sh);if(fabsf(a.x-b.x)+fabsf(a.y-b.y)+fabsf(a.z-b.z)>6)continue;float I=(.5f+1.6f*hf(k*9+5))*sat((t-THIT)*2)*(t>9.9f?.45f:1.f)*(.6f+.4f*sinf(t*5+k));P.push_back({a,b,{I,I*.42f,I*.13f},.03f});}
   // comet trail + explosion
-  if(t>2.05f&&t<THIT+.6f)for(int k=0;k<1400;k++){float te=2.05f+(THIT-2.05f)*hf(k*13+1),ag=t-te,lf=.12f+.5f*hf(k*13+2);if(ag<0||ag>lf)continue;v3 p=cometAt(te),v={(hf(k*13+3)-.5f)*7,(hf(k*13+4)-.5f)*7,(hf(k*13+5)-.5f)*7};float I=5*(1-ag/lf)*(1-ag/lf);P.push_back({p+v*ag,p+v*(ag+sh),{I,I*.5f,I*.18f},.05f});}
+  if(t>2.05f&&t<THIT+.6f)for(int k=0;k<3600;k++){float te=2.05f+(THIT-2.05f)*hf(k*13+1),ag=t-te,lf=.15f+.75f*hf(k*13+2)*hf(k*13+7);if(ag<0||ag>lf)continue;v3 p=cometAt(te),v={(hf(k*13+3)-.5f)*7,(hf(k*13+4)-.5f)*7,(hf(k*13+5)-.5f)*7};float I=7*(1-ag/lf)*(1-ag/lf);P.push_back({p+v*ag,p+v*(ag+sh),{I,I*.5f,I*.18f},.05f+.07f*hf(k*13+8)});}
   if(t>THIT&&t<THIT+2)for(int k=0;k<9000;k++){u32 h=k*23+5;float te=THIT+.42f*powf(hf(h),1.5f),ag=t-te,lf=.35f+1.1f*hf(h+1);if(ag<0||ag>lf)continue;v3 p={(hf(h+2)-.5f)*46,hf(h+3)*22,7+hf(h+4)*6};v3 d=nrm(p-v3{-1,10,14});float sp=18+110*hf(h+5)*hf(h+6);v3 v=d*sp+v3{(hf(h+7)-.5f)*18,(hf(h+8)-.3f)*20,-(hf(h+9))*46};auto pos=[&](float q){float e=(1-expf(-q*1.9f))/1.9f;return v3{p.x+v.x*e,max(.05f,p.y+v.y*e-9*q*q),p.z+v.z*e};};float I=7.5f*(1-ag/lf);P.push_back({pos(ag),pos(ag+sh),{I,I*(.38f+.25f*hf(h+10)),I*.12f},.035f+.05f*hf(h+11)});}
-  if(t>10.2f){F.wisp=sst(10.35f,11.22f,t);float w=sst(10.6f,11.25f,t);set(F.wispC,{mixf(.30f,1.6f,w),mixf(.17f,1.05f,w),mixf(.13f,.78f,w)});}
+  if(t>10.3f){F.wisp=.10f+.90f*sst(10.42f,11.17f,t);float w=sst(10.72f,11.25f,t);set(F.wispC,{mixf(.15f,1.5f,w),mixf(.085f,.98f,w),mixf(.085f,.72f,w)});}
 }
 static void skyFrame(Frame&F,float t,float sh,vector<Part>&P){
   putCam(F.c0,skyCam(t));putCam(F.c1,skyCam(t+sh));F.tanH=skyCam(t+sh*.5f).th;vector<Item>it;float w=layout("5.6","B",40,it);auto&T=addText(F,it,-w/2,-8,0,11);T.kind=2;
@@ -145,10 +148,10 @@ static void post(Img&I,float t,int n,bool sky,vector<unsigned char>&out){int W=I
   vector<Ov>O;float ut=0;v3 iv={.96f,.93f,.88f};
   for(int i=0;i<3;i++){float a=t-GT[i].t;if(a>.35f&&t<GT[i].te-.12f){float al=sst(.35f,.6f,a)*(1-sst(GT[i].te-.35f,GT[i].te-.15f,t));int tx=tid.at(GT[i].src);O.push_back({tx,64*R,H-46*R,15*R,al*.62f,iv});}}
   if(t>TI-.02f){float a=t-TI;ovText(O,"Claude Opus","T",W*.5f,150*R,52*R,mixf(.30f,.045f,eout(a/1.2f)),sst(0,.55f,a),{1.f,.97f,.92f});int tx=tid.at("CRED");float cap=15*R;O.push_back({tx,W*.5f-texd[tx].adv*cap/2,H-58*R,cap,sst(.75f,1.25f,a)*.85f,iv});}
-  float fl=0;struct{float t,a,d;}h[]={{THIT,.9f,8},{T0,1.6f,9},{12*B,.9f,11},{16*B,.9f,11},{TC,1.3f,8},{TI,.55f,5}};for(auto&q:h)if(t>=q.t-1e-4f)fl+=q.a*expf(-(t-q.t)*q.d);
-  float wh=sky?expf(-max(0.f,t-TS)*3.4f)*.85f:sst(10.95f,TS,t)*.85f;float ex=sky?.95f:1.25f;float fin=sat(t/.35f);float dash=0;for(float q:{T0,12*B,16*B,TC})dash+=expf(-(t-q)*(t-q)/.018f);float ca=(.0011f+.0040f*dash+.002f*fl);
+  float fl=0;struct{float t,a,d;}h[]={{THIT,1.0f,9},{T0,1.7f,13},{12*B,1.15f,15},{16*B,1.15f,15},{TC,1.45f,12},{TI,.75f,6}};for(auto&q:h)if(t>=q.t-1e-4f)fl+=q.a*expf(-(t-q.t)*q.d);
+  float wh=sky?expf(-max(0.f,t-TS)*5.0f)*.55f:sst(11.08f,TS,t)*.55f;float ex=sky?.95f:1.25f;float fin=.22f+.78f*sst(0,.45f,t);float dash=0;for(float q:{T0,12*B,16*B,TC})dash+=expf(-(t-q)*(t-q)/.018f);float ca=(.0011f+.0040f*dash+.002f*fl);
   out.resize(W*H*3);par(H,[&](int y){for(int x=0;x<W;x++){float u=(x+.5f)/W,v=(y+.5f)/H,cx=u-.5f,cy=v-.5f,r2=cx*cx*1.5f+cy*cy;float q[3],a[3],b[3],bl[3],sk[3];smp(I,u,v,q);float k=ca*(.3f+4*r2);smp(I,u+cx*k*2,v+cy*k*2,a);smp(I,u-cx*k*2,v-cy*k*2,b);smp(acc,u,v,bl);smp(st,u,v,sk);float c[3]={a[0],q[1],b[2]};
-      for(int i=0;i<3;i++)c[i]=c[i]*.86f+bl[i]*(sky?.13f:.21f);float sm=(sk[0]+sk[1]+sk[2])*.333f;c[0]+=sm*.13f;c[1]+=sm*.075f;c[2]+=sm*.055f;float vg=1-.62f*sst(.10f,.62f,r2);for(int i=0;i<3;i++)c[i]=(c[i]*ex*vg+fl*(i==0?.10f:i==1?.052f:.026f)*(1+2*bl[i]))*fin;c[0]+=wh*1.5f;c[1]+=wh*1.12f;c[2]+=wh*.86f;
+      for(int i=0;i<3;i++)c[i]=c[i]*.86f+bl[i]*(sky?.13f:.21f);float sm=(sk[0]+sk[1]+sk[2])*.333f;c[0]+=sm*.13f;c[1]+=sm*.075f;c[2]+=sm*.055f;float vg=1-.62f*sst(.10f,.62f,r2);for(int i=0;i<3;i++)c[i]=(c[i]*ex*vg+fl*fl*(i==0?.62f:i==1?.36f:.19f)*(1-.45f*r2)+fl*(i==0?.06f:i==1?.03f:.014f)*(1+2*bl[i]))*fin;c[0]+=wh*1.5f;c[1]+=wh*1.12f;c[2]+=wh*.86f;
       // ACES (Hill fit)
       float A0=.59719f*c[0]+.35458f*c[1]+.04823f*c[2],A1=.07600f*c[0]+.90834f*c[1]+.01566f*c[2],A2=.02840f*c[0]+.13383f*c[1]+.83777f*c[2];auto f=[](float v){v*=1.35f;return(v*(v+.0245786f)-.000090537f)/(v*(.983729f*v+.4329510f)+.238081f);};A0=f(A0);A1=f(A1);A2=f(A2);
       float g[3]={1.60475f*A0-.53108f*A1-.07367f*A2,-.10208f*A0+1.10813f*A1-.00605f*A2,-.00327f*A0-.07276f*A1+1.07602f*A2};u32 hh=hu(x+y*8191+n*131071);
