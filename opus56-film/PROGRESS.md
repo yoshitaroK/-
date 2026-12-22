@@ -31,20 +31,22 @@ https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6 / https://www.anthropic
 説明文句(スローガン)は入れない。文字は数字・分野名・出典・タイトルだけ。
 
 ## 技術
-- 自作レイトレーサー: `rt.ispc`(ISPC, AVX-512)+ `main.cpp`(タイムライン・粒子・後処理)
+- 自作レイトレーサー: `common.isph` / `city.ispc`(夜の都市)/ `sky.ispc`(雲海)(ISPC, AVX-512)+ `main.cpp`(タイムライン・カメラ・都市生成・粒子・後処理)
 - `assets.py`: 文字のSDFテクスチャ → `assets.bin`
-- `music.py`: 曲の合成(numpy)
+- `music.py [音量dB]`: 曲の合成(numpy)→ `build/music.wav`。`audiocheck.py <ファイル>`: 音の穴・音量・帯域の計測
+- `render.sh [spp]`: 全900コマ(60コマずつ、再開可)→ エンコードまで。画を変えたら `build/raw` を消してからやり直す
+- `./film stills 幅 高さ spp 秒...` + `./sheet.sh 列数 幅`: 静止画の確認
 
 ## 再開手順
 ```
-apt-get install -y ispc; pip install numpy scipy pillow fonttools brotli
-cd opus56-film && npm i && python3 assets.py && make
+apt-get install -y ispc ffmpeg; pip install numpy scipy pillow fonttools brotli
+cd opus56-film && npm i && python3 assets.py && make -j3 film && python3 music.py -4.2 && ./render.sh 12
 ```
+(書き出しは4コアで約15分。完成品は `build/opus-5-6-v2.mp4`)
 
 ## 状況
 - [x] v1 完成(`v1/` にソース)
 - [x] v2 構成・データ確定、`assets.py`
-- [ ] レンダラー(rt.ispc / main.cpp)
-- [ ] 静止画で見た目の確認
-- [ ] 曲(music.py)
-- [ ] 本番レンダリング → 納品
+- [x] レンダラー、静止画で全場面の見た目を確認・調整
+- [x] 曲(music.py): 途切れなし(計測済み)
+- [ ] 本番レンダリング(1080p60・12spp)→ 検品 → 納品
