@@ -201,7 +201,7 @@ static noinline vec3 shafts(const uniform Frame * uniform F,const uniform Scene 
   
 #pragma nounroll
 for(uniform int i=0;i<N;i++){ float q=(i+xi)*dt; vec3 p=o+d*q; vec3 l=L-p; float d2=dot(l,l); float vis=1;
-    if(p.z<zt){ float k=(zt-p.z)/l.z; float s=sdfT(F,S,T,p.x+l.x*k,p.y+l.y*k,zt); vis=sstep(-0.3f,0.9f,s)*(0.42f+0.58f*sstep(T->z-34,T->z-1,p.z)*sstep(-0.5f,3.f,s)); }
+    if(p.z<zt){ float k=(zt-p.z)/l.z; float s=sdfT(F,S,T,p.x+l.x*k,p.y+l.y*k,zt); vis=sstep(-0.3f,0.9f,s)*(0.20f+0.80f*sstep(T->z-30,T->z-1,p.z)*sstep(-0.5f,3.f,s)); }
     float m=0.35f+1.3f*tex2(S->n2,p.x*0.012f+F->time*0.01f,p.y*0.02f+p.z*0.008f); acc+=vis*m*hg(dot(d,l)*rsqrt(d2),0.55f)/(d2+160)*xp(-p.y*0.018f)*dt; }
   return L3(F->backC)*(acc*F->backI);
 }

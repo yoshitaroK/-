@@ -6,4 +6,4 @@ one(){ f=build/raw/$(printf %04d $1).rgb; [ "$(stat -c%s $f 2>/dev/null)" = $((W
 export -f one; date +%T; seq 0 60 840 | xargs -P2 -I{} bash -c 'one {}'
 [ $(ls build/raw/*.rgb | wc -l) = 15 ] || { echo "incomplete"; exit 1; }
 cat build/raw/*.rgb | ffmpeg -y -v error -f rawvideo -pix_fmt rgb24 -s ${W}x$H -r 60 -i - -i build/music.wav -map 0:v -map 1:a -vf "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p" \
- -c:v libx264 -preset slow -crf 17 -maxrate 20M -bufsize 30M -profile:v high -level 4.2 -g 60 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -c:a aac -b:a 320k -t 15 -movflags +faststart build/opus-5-6-v2.mp4 && ls -la build/opus-5-6-v2.mp4 && date +%T
+ -c:v libx264 -preset slow -crf 18 -maxrate 17M -bufsize 34M -profile:v high -level 4.2 -g 60 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -c:a aac -b:a 320k -t 15 -movflags +faststart build/opus-5-6-v2.mp4 && ls -la build/opus-5-6-v2.mp4 && date +%T

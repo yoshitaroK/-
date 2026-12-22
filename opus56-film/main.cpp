@@ -94,9 +94,9 @@ static void cityFrame(Frame&F,float t,float sh,vector<Part>&P){
   for(int i=0;i<3;i++)if(i>0&&t>=GT[i].t&&t<GT[i].t+1.3f)F.pulse[F.nPulse++]={0,zn(i-1),(t-GT[i].t)*400,9,.95f*expf(-(t-GT[i].t)*1.3f),0};
   if(t>=TC){F.pulse[F.nPulse++]={0,GZ[2],70+(t-TC)*430,17,1.35f,.30f};if(t>TC+.40f)F.pulse[F.nPulse++]={0,GZ[2],(t-TC-.40f)*430,10,.55f,0};F.gain2=1.05f-.20f*sat((t-TC)*1.2f);F.occ2=.44f;F.fogD=mixf(.0066f,.0026f,sat((t-TC)*2));}
   // --- 5.5 monolith
-  if(t<T0+.02f){vector<Item>it;float w=layout("5.5","B",22,it);auto&T=addText(F,it,-w/2,-.3f,7,7);T.kind=1;T.dis=t<THIT?0:sst(0,1,(t-THIT)/.62f)*.98f+.02f;F.backText=F.nText-1;set(F.backP,{4+3*sinf(t*.5f),9,62});set(F.backC,{.62f,.80f,1.f});F.backI=t<THIT?mixf(9,17,sst(0,1.6f,t)):17*(1-sst(THIT,T0,t));
+  if(t<T0+.02f){vector<Item>it;float w=layout("5.5","B",22,it);auto&T=addText(F,it,-w/2,-.3f,7,7);T.kind=1;T.dis=t<THIT?0:sst(0,1,(t-THIT)/.62f)*.98f+.02f;F.backText=F.nText-1;set(F.backP,{4+3*sinf(t*.5f),9,62});set(F.backC,{.62f,.80f,1.f});F.backI=t<THIT?mixf(7.5f,11.5f,sst(0,2.2f,t)):11.5f*(1-sst(THIT,T0,t));
     if(t>=THIT){float q=sst(THIT,T0,t);light(F,{-1,11,4},{900*q+260,360*q+100,90*q+26},60,.0011f*(0.4f+q));}}
-  if(t>2.05f&&t<THIT){v3 p=cometAt(t);float g=sst(2.05f,2.5f,t);F.glow[F.nGlow++]={p.x,p.y,p.z,14*g,7.2f*g,2.8f*g,.95f};light(F,p,{620*g,280*g,100*g},14,.0042f);}
+  if(t>2.05f&&t<THIT){v3 p=cometAt(t);float g=sst(2.05f,2.5f,t);F.glow[F.nGlow++]={p.x,p.y,p.z,14*g,7.2f*g,2.8f*g,.95f};light(F,p,{620*g,280*g,100*g},14,.0007f);}
   if(t>=THIT&&t<THIT+.4f){float q=expf(-(t-THIT)*9);F.glow[F.nGlow++]={-1,11,5,30*q,16*q,7*q,5+22*(t-THIT)};}
   // --- data gates
   for(int i=0;i<3;i++){const Gate&g=GT[i];float a=t-g.t;if(a<-.02f||t>g.te+.03f)continue;
@@ -120,7 +120,8 @@ static void cityFrame(Frame&F,float t,float sh,vector<Part>&P){
   for(int k=0;k<420;k++){float s=hf(k*5+1)<.5f?-1:1,dir=hf(k*5+2)<.5f?-1:1,ln=floorf(hf(k*5+3)*4),x=s*(43+ln*9+hf(k*5+4)*1.5f),y=13+ln*5.5f+hf(k*7+9)*1.6f,sp=(26+18*hf(k*5+6))*dir;auto zz=[&](float q){float L=900,z=hf(k*11+3)*L+sp*q;z-=floorf(z/L)*L;return z-150;};float z0=zz(t);if(fabsf(zz(t+sh)-z0)>50)continue;float g=t<T0?.35f:1.f;v3 c=dir>0?v3{1.f,.16f,.06f}*(2.4f*g):v3{1.f,.88f,.68f}*(3.2f*g);P.push_back({{x,y,z0},{x,y,z0+sp*sh},c,.075f});}
   // embers drifting around the camera
   if(t>THIT)for(int k=0;k<1500;k++){float X=78,Y=36,Z=120;auto pos=[&](float q){float x=hf(k*9+1)*X+sinf(q*.8f+k)*1.5f,y=hf(k*9+2)*Y+q*(1.f+2*hf(k*9+4)),z=hf(k*9+3)*Z+cosf(q*.6f+k*2)*1.5f;x-=c0.p.x-X/2;z-=c0.p.z-8;y-=floorf(y/Y)*Y;x-=floorf(x/X)*X;z-=floorf(z/Z)*Z;return v3{x+c0.p.x-X/2,y+max(0.f,c0.p.y-14),z+c0.p.z-8};};v3 a=pos(t),b=pos(t+sh);if(fabsf(a.x-b.x)+fabsf(a.y-b.y)+fabsf(a.z-b.z)>6)continue;float I=(.5f+1.6f*hf(k*9+5))*sat((t-THIT)*2)*(t>9.9f?.45f:1.f)*(.6f+.4f*sinf(t*5+k));P.push_back({a,b,{I,I*.42f,I*.13f},.03f});}
-  // comet trail + explosion
+  // comet trail (smooth burning core + loose sparks) + explosion
+  if(t>2.05f&&t<THIT+.10f)for(int k=0;k<150;k++){float a0=max(0.f,t-THIT)+k*.0026f,a1=a0+.0026f;if(t-a1<2.05f)break;float q=(1-k/150.f)*(1-sat((t-THIT)/.10f)),I=7.5f*q*q;P.push_back({cometAt(t-a0),cometAt(t-a1),{I,I*.52f,I*.20f},.10f+.42f*q*q});}
   if(t>2.05f&&t<THIT+.6f)for(int k=0;k<3600;k++){float te=2.05f+(THIT-2.05f)*hf(k*13+1),ag=t-te,lf=.15f+.75f*hf(k*13+2)*hf(k*13+7);if(ag<0||ag>lf)continue;v3 p=cometAt(te),v={(hf(k*13+3)-.5f)*7,(hf(k*13+4)-.5f)*7,(hf(k*13+5)-.5f)*7};float I=7*(1-ag/lf)*(1-ag/lf);P.push_back({p+v*ag,p+v*(ag+sh),{I,I*.5f,I*.18f},.05f+.07f*hf(k*13+8)});}
   if(t>THIT&&t<THIT+2)for(int k=0;k<9000;k++){u32 h=k*23+5;float te=THIT+.42f*powf(hf(h),1.5f),ag=t-te,lf=.35f+1.1f*hf(h+1);if(ag<0||ag>lf)continue;v3 p={(hf(h+2)-.5f)*46,hf(h+3)*22,7+hf(h+4)*6};v3 d=nrm(p-v3{-1,10,14});float sp=18+110*hf(h+5)*hf(h+6);v3 v=d*sp+v3{(hf(h+7)-.5f)*18,(hf(h+8)-.3f)*20,-(hf(h+9))*46};auto pos=[&](float q){float e=(1-expf(-q*1.9f))/1.9f;return v3{p.x+v.x*e,max(.05f,p.y+v.y*e-9*q*q),p.z+v.z*e};};float I=7.5f*(1-ag/lf);P.push_back({pos(ag),pos(ag+sh),{I,I*(.38f+.25f*hf(h+10)),I*.12f},.035f+.05f*hf(h+11)});}
   if(t>10.3f){F.wisp=.10f+.90f*sst(10.42f,11.17f,t);float w=sst(10.72f,11.25f,t);set(F.wispC,{mixf(.15f,1.5f,w),mixf(.085f,.98f,w),mixf(.085f,.72f,w)});}

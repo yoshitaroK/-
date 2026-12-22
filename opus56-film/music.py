@@ -117,12 +117,16 @@ for t,m,g in ((8*B,26,1.),(12*B,34,.55),(16*B,29,.6),(20*B,36,.6),(24*B,26,.9),(
 hall=ir(3.2,3.4,1.1,1); room=ir(1.3,1.1,.5,2,.006)
 pad=morph(pad,np.interp(np.arange(M)/SR,[0,1.9,3.2,3.75,9.4,11.25,13.1,15],[650,1100,2400,2600,3600,5200,6500,6500])); 
 P=lambda x,t,a,b:norm(x,t,a,b)
-mus=P(pad,-19.5,4,11)*auto([(0,-2),(2.6,-1),(3.3,1.5),(3.7,2),(3.85,0),(9.4,.5),(11.25,2),(15,2.5)])+P(lead,-20.0,4,11)*auto([(0,0),(11.2,0),(11.4,1.0),(15,1.0)])+P(horn,-19.5,4,11)+P(ost,-22.5,4,11)*auto([(0,2.5),(3.5,2.5),(3.9,0),(11.1,0),(11.6,-1.5),(15,-3)])+P(choir,-19.0,11.6,14)+P(bell,-27,0,3)*auto([(0,0),(11,0),(12,3),(15,3)])
+mus=P(pad,-22.5,4,11)*auto([(0,-2),(2.6,-1),(3.3,1.5),(3.7,2),(3.85,0),(9.4,.5),(11.25,2),(15,2.5)])+P(lead,-19.2,4,11)*auto([(0,0),(11.2,0),(11.4,1.0),(15,1.0)])+P(horn,-19.5,4,11)+P(ost,-20.3,4,11)*auto([(0,2.5),(3.5,2.5),(3.9,0),(11.1,0),(11.6,-1.5),(15,-3)])+P(choir,-19.0,11.6,14)+P(bell,-27,0,3)*auto([(0,0),(11,0),(12,3),(15,3)])
 bs=P(bass,-20.0,4,11)*auto([(0,-1.5),(3.7,0),(15,0)])
-dr=.62*np.tanh((drm*.34+low*.42)/.62); ht=P(hat,-36,4,11); fxx=fx*.23
+dr=drm*.60+F(drm,'band',[320,3400],1)*.62+low*.52; dr=.95*np.tanh(dr/.95); ht=P(hat,-33,4,11); fxx=fx*.23
 wet=verb(F(mus,'high',160)*.30+F(dr,'high',110)*.22+fxx*.40+ht*.3,hall)*.95+verb(dr*.25+mus*.10,room)*.6
 mix=mus+bs+dr+ht+fxx+wet
 mix=F(mix,'high',27)
+def E20(x): h=int(.02*SR); n=N//h; return 10*np.log10((x[:n*h].reshape(n,h,2)**2).mean((1,2))+1e-12)
+for nm,hp in (('full',28),('phone',300)): # how far the drums stand out of the bed, and how even the bed itself is
+    m=E20(F(mix,'high',hp,3)); bd=E20(F(mus+bs+verb(F(mus,'high',160)*.30,hall)*.95,'high',hp,3)); on=[m[int(b*B/.02):int(b*B/.02)+4].max()-np.median(m[int(b*B/.02)-7:int(b*B/.02)-1]) for b in range(8,24)]
+    k=slice(int(3.9/.02),int(13.9/.02)); sm=np.convolve(bd,np.ones(25)/25,'same'); print('%s: beat accents median %.1f dB (max %.1f); bed alone wobbles %.1f dB (worst dip %.1f)'%(nm,np.median(on),max(on),(bd-sm)[k].std(),(bd-sm)[k].min()))
 np.save('build/mix.npy',mix[:N].astype(np.float32))
 # ---------------------------------------------------------------- master: tone, slow glue compression (max ~2 dB), look-ahead limiter
 def peq(x,f,g,q=.8):
@@ -133,5 +137,5 @@ mix=mix[:N]; mono=(F(mix,'high',120)**2).mean(1); k=int(.25*SR); e=np.sqrt(fftco
 G=float(sys.argv[1]) if len(sys.argv)>1 else 0.
 mix*=db(G); up=np.abs(resample_poly(mix,4,1,axis=0)).max(1).reshape(-1,4).max(1); need=np.minimum(1,db(-1.3)/np.maximum(up,1e-9)); k=int(.006*SR); g=minimum_filter1d(need,2*k+1); w=np.hanning(2*k+1); g=np.minimum(fftconvolve(g,w/w.sum(),'same'),1); mix*=g[:,None]
 t=np.arange(N)/SR; mix*=(np.clip(t/.03,0,1)*np.where(t>14.0,.5+.5*np.cos(np.pi*np.clip((t-14.0)/1.0,0,1)),1))[:,None]
-print('limiter: max %.1f dB, active %.1f%% of the time'%(-20*np.log10(g.min()),100*(g<.89).mean()))
+print('limiter: max %.1f dB at %.2fs, active %.1f%% of the time; next worst '%(-20*np.log10(g.min()),g.argmin()/SR,100*(g<.89).mean()),['%.2fs %.1fdB'%(b*B,-20*np.log10(g[int(b*B*SR):int((b+1)*B*SR)].min())) for b in range(32) if g[int(b*B*SR):int((b+1)*B*SR)].min()<.9])
 o=wave.open('build/music.wav','wb'); o.setnchannels(2); o.setsampwidth(3); o.setframerate(SR); q=np.clip(mix*8388607,-8388608,8388607).astype('<i4').reshape(-1); o.writeframes(q.view(np.uint8).reshape(-1,4)[:,:3].tobytes()); o.close()
