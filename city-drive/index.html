@@ -535,8 +535,8 @@ gl_Position=projectionMatrix*viewMatrix*m*vec4(p,1.);}`;
   depthM=new T.ShaderMaterial({vertexShader:dv(0),fragmentShader:'void main(){gl_FragColor=vec4(1.);}',side:T.DoubleSide});
   depthLeaf=new T.ShaderMaterial({uniforms:{t:{value:leafT}},vertexShader:dv(0),fragmentShader:'uniform sampler2D t;varying vec2 q;varying float k;void main(){if(k>.5&&texture2D(t,q).a<.42)discard;gl_FragColor=vec4(1.);}',side:T.DoubleSide});
   depthPed=pedU=>new T.ShaderMaterial({uniforms:pedU,vertexShader:dv(1),fragmentShader:'void main(){gl_FragColor=vec4(1.);}',side:T.DoubleSide});
-  shRTs=makeDepthRT(GQ.shadow,GQ.shadow);shRTd=makeDepthRT(GQ.dyn,GQ.dyn);topRT=makeDepthRT(512,512);topRT.depthTexture.minFilter=topRT.depthTexture.magFilter=T.NearestFilter;
-  visRT=RT(512,512,{type:T.UnsignedByteType});lampRT=RT(512,512);U.uVis.value=visRT.texture;U.uLamp.value=lampRT.texture;
+  shRTs=makeDepthRT(GQ.shadow,GQ.shadow);shRTb=makeDepthRT(GQ.shadow,GQ.shadow);shRTd=makeDepthRT(GQ.dyn,GQ.dyn);topRT=makeDepthRT(512,512);topRT.depthTexture.minFilter=topRT.depthTexture.magFilter=T.NearestFilter;
+  visRT=RT(512,512,{type:T.UnsignedByteType});lampRT=RT(512,512);visRTb=RT(512,512,{type:T.UnsignedByteType});lampRTb=RT(512,512);U.uVis.value=visRT.texture;U.uLamp.value=lampRT.texture;
   visM=PM(`uniform sampler2D t;void main(){vec4 h=vec4(.3,4.,12.,28.),s=vec4(0.);float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.067,.0058))));
 for(int i=0;i<14;i++){float a=(float(i)+j)*.4488;vec2 d=vec2(cos(a),sin(a));vec4 mx=vec4(0.);for(int k=1;k<=11;k++){float r=1.1*pow(1.42,float(k));vec2 u=v+d*r/${REG}.;float H=(1.-texture2D(t,vec2(u.x,1.-u.y)).r)*399.+0.-20.;mx=max(mx,(vec4(H)-h)/r);}mx=max(mx,vec4(0.));s+=1./(1.+mx*mx);}gl_FragColor=s/14.;}`,{t:{value:topRT.depthTexture}});
   // 街灯の光を上から見た地図に足し込む
@@ -544,15 +544,23 @@ for(int i=0;i<14;i++){float a=(float(i)+j)*.4488;vec2 d=vec2(cos(a),sin(a));vec4
   src.forEach((a,i)=>{P.set(a.slice(0,4),i*4);C.set(a.slice(4),i*3)});g.setAttribute('p',new T.InstancedBufferAttribute(P,4));g.setAttribute('c',new T.InstancedBufferAttribute(C,3));g.instanceCount=n;
   lampMesh=new T.Mesh(g,new T.ShaderMaterial({uniforms:{r:U.uReg},transparent:true,blending:T.AdditiveBlending,depthTest:false,depthWrite:false,vertexShader:'attribute vec4 p;attribute vec3 c;uniform vec4 r;varying vec2 q;varying vec3 k;varying float h,R;void main(){q=position.xy;k=c;h=p.z;R=p.w;vec2 w=p.xy+position.xy*p.w;vec2 u=(w-r.xy)*r.z*2.;gl_Position=vec4(u,0.,1.);}',fragmentShader:'varying vec2 q;varying vec3 k;varying float h,R;void main(){float d=length(q);if(d>1.)discard;float m=d*R;gl_FragColor=vec4(k*h/pow(m*m+h*h,1.5)*h*.42*(1.-d*d)*(1.-d*d),1.);}'}));lampMesh.frustumCulled=false;lampScene=new T.Scene();lampScene.add(lampMesh)}
 const stat=[];                       // 動かない影の持ち主
-const swapDraw=(list,cam,rt,all=list)=>{const s=[],hid=[];if(all!==list){const k=new Set(list);for(const o of all)if(!k.has(o)&&o.visible){o.visible=false;hid.push(o)}}for(const o of list){s.push(o.material,o.visible);o.material=o.userData.dm||depthM;o.visible=o.userData.on===undefined?true:o.userData.on}renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,cam);list.forEach((o,i)=>{o.material=s[i*2];o.visible=s[i*2+1]});for(const o of hid)o.visible=true};
+const swapDraw=(list,cam,rt,all=list,keep=false)=>{const s=[],hid=[];if(all!==list){const k=new Set(list);for(const o of all)if(!k.has(o)&&o.visible){o.visible=false;hid.push(o)}}for(const o of list){s.push(o.material,o.visible);o.material=o.userData.dm||depthM;o.visible=o.userData.on===undefined?true:o.userData.on}const ac=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(rt);if(!keep)renderer.clear();renderer.render(scene,cam);renderer.autoClear=ac;list.forEach((o,i)=>{o.material=s[i*2];o.visible=s[i*2+1]});for(const o of hid)o.visible=true};
 function fitShadow(cam,x,y,z,R,hy,far){const d=U.uSunD.value,up=abs(d.y)>.98?V3(1,0,0):V3(0,1,0);cam.up.copy(up);cam.position.set(x+d.x*far*.5,y+d.y*far*.5,z+d.z*far*.5);cam.lookAt(x,y,z);const el=Math.asin(clamp(d.y,.02,1)),v=R*sin(el)+hy*cos(el);cam.left=-R;cam.right=R;cam.top=v+hy*.5*cos(el);cam.bottom=-v*.9;cam.near=1;cam.far=far;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);cam.matrixWorldInverse.copy(cam.matrixWorld).invert()}
-function updateRegion(x,z,force){const key=timeIdx+'';if(!force&&hypot(x-reg.x,z-reg.z)<REG*.17&&regTime===key)return false;const mv=hypot(x-reg.x,z-reg.z)>1||force;reg.x=round(x/8)*8;reg.z=round(z/8)*8;regTime=key;U.uReg.value.set(reg.x,reg.z,1/REG,0);
-  fitShadow(shCamS,reg.x,0,reg.z,REG*.46,46,2200);const near=stat.filter(o=>{const s=o.userData.bs;return s&&hypot(s.x-reg.x,s.z-reg.z)-s.r<REG*(U.uSunD.value.y<.3?1.3:.8)});
-  swapDraw(near,shCamS,shRTs,stat);setCompare(shRTs);U.uShS.value=shRTs.depthTexture;U.uShSM.value.multiplyMatrices(shCamS.projectionMatrix,shCamS.matrixWorldInverse);
-  const tx=(shCamS.right-shCamS.left);U.uShT.value.x=1/GQ.shadow;U.uShT.value.z=.35/2200;
-  if(mv){topCam.position.set(reg.x,380,reg.z);topCam.up.set(0,0,-1);topCam.lookAt(reg.x,0,reg.z);topCam.left=-REG/2;topCam.right=REG/2;topCam.top=REG/2;topCam.bottom=-REG/2;topCam.near=1;topCam.far=400;topCam.updateProjectionMatrix();topCam.updateMatrixWorld(true);
-    swapDraw(near.filter(o=>!o.userData.tree),topCam,topRT,stat);blit(visM,visRT);renderer.setRenderTarget(lampRT);renderer.setClearColor(0,1);renderer.clear();renderer.render(lampScene,fsC)}
-  return true}
+/* 影・空の見え方・街灯の地図。走行中は裏で数コマに分けて作り、できたら差し替える（一瞬の重さを出さないため） */
+let shRTb,visRTb,lampRTb,regJob=null;
+function regBegin(x,z){const j={x:round(x/8)*8,z:round(z/8)*8,s:0};fitShadow(shCamS,j.x,0,j.z,REG*.46,46,2200);j.m=new T.Matrix4().multiplyMatrices(shCamS.projectionMatrix,shCamS.matrixWorldInverse);
+  j.near=stat.filter(o=>{const s=o.userData.bs;return s&&hypot(s.x-j.x,s.z-j.z)-s.r<REG*(U.uSunD.value.y<.3?1.3:.8)});j.low=j.near.filter(o=>!o.userData.tree);
+  topCam.position.set(j.x,380,j.z);topCam.up.set(0,0,-1);topCam.lookAt(j.x,0,j.z);topCam.left=-REG/2;topCam.right=REG/2;topCam.top=REG/2;topCam.bottom=-REG/2;topCam.near=1;topCam.far=400;topCam.updateProjectionMatrix();topCam.updateMatrixWorld(true);return j}
+const part=(L,i,n)=>L.slice(floor(L.length*i/n),floor(L.length*(i+1)/n));
+function regStep(j,n,m){const s=j.s++;
+  if(s<n){swapDraw(part(j.near,s,n),shCamS,shRTb,stat,s>0);return false}
+  if(s<n+m){swapDraw(part(j.low,s-n,m),topCam,topRT,stat,s>n);return false}
+  if(s===n+m){const r=U.uReg.value,o=r.clone();blit(visM,visRTb);r.set(j.x,j.z,1/REG,0);renderer.setRenderTarget(lampRTb);renderer.setClearColor(0,1);renderer.clear();renderer.render(lampScene,fsC);r.copy(o);return false}
+  [shRTs,shRTb]=[shRTb,shRTs];[visRT,visRTb]=[visRTb,visRT];[lampRT,lampRTb]=[lampRTb,lampRT];setCompare(shRTs);
+  U.uShS.value=shRTs.depthTexture;U.uShSM.value.copy(j.m);U.uShT.value.x=1/GQ.shadow;U.uShT.value.z=.35/2200;U.uVis.value=visRT.texture;U.uLamp.value=lampRT.texture;U.uReg.value.set(j.x,j.z,1/REG,0);reg.x=j.x;reg.z=j.z;return true}
+function updateRegion(x,z,force){const key=timeIdx+'',d=hypot(x-reg.x,z-reg.z);
+  if(force||regTime!==key||d>REG*.34){regJob=null;regTime=key;const j=regBegin(x,z);while(!regStep(j,1,1));return true}
+  if(!regJob&&d>=REG*.17)regJob=regBegin(x,z);if(regJob&&regStep(regJob,8,4))regJob=null;return false}
 const dynCast=[];
 function updateDyn(x,z){fitShadow(shCamD,x,0,z,30,3,240);const s=60/GQ.dyn;pedLim(1);swapDraw(dynCast,shCamD,shRTd);pedLim(0);if(!shRTd.cmp){setCompare(shRTd);shRTd.cmp=1}U.uShD.value=shRTd.depthTexture;U.uShDM.value.multiplyMatrices(shCamD.projectionMatrix,shCamD.matrixWorldInverse);U.uShT.value.y=1/GQ.dyn;U.uShT.value.w=.06/240}
 
@@ -1346,7 +1354,7 @@ const quality={mode:store.get('q','auto'),pr:1,far:1};
 const PHONE=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|Mobile/.test(navigator.userAgent);
 const TIER={high:{fast:0,shadow:4096,dyn:2048,msaa:4,ao:1,refl:.5,bloom:1,fxaa:1,env:256,envN:1},mid:{fast:1,shadow:2048,dyn:1024,msaa:4,ao:1,refl:.4,bloom:1,fxaa:1,env:128,envN:2},low:{fast:1,shadow:2048,dyn:1024,msaa:0,ao:0,refl:0,bloom:1,fxaa:1,env:128,envN:6}};
 function setQuality(m){quality.mode=m;store.set('q',m);const d=window.devicePixelRatio||1,t=m==='low'?'low':m==='high'?'high':PHONE?'mid':'high';quality.pr=m==='low'?min(d,1):m==='high'?min(d,2):min(d,PHONE?1.6:1.5);quality.far=m==='low'?.7:1;applyTier({...TIER[t]});resize();for(const b of $('segq').children)b.setAttribute('aria-pressed',b.dataset.q===m)}
-function applyTier(t){const o={...GQ};Object.assign(GQ,t);if(!shRTs)return;if(o.shadow!==GQ.shadow){shRTs.dispose();shRTs=makeDepthRT(GQ.shadow,GQ.shadow);reg.x=1e9}if(o.dyn!==GQ.dyn){shRTd.dispose();shRTd=makeDepthRT(GQ.dyn,GQ.dyn)}if(o.env!==GQ.env){envA.dispose();envB_.dispose();initEnv();envT_=0}
+function applyTier(t){const o={...GQ};Object.assign(GQ,t);if(!shRTs)return;if(o.shadow!==GQ.shadow){shRTs.dispose();shRTb.dispose();shRTs=makeDepthRT(GQ.shadow,GQ.shadow);shRTb=makeDepthRT(GQ.shadow,GQ.shadow);regJob=null;reg.x=1e9}if(o.dyn!==GQ.dyn){shRTd.dispose();shRTd=makeDepthRT(GQ.dyn,GQ.dyn)}if(o.env!==GQ.env){envA.dispose();envB_.dispose();initEnv();envT_=0}
   if(!!o.fast!==!!GQ.fast)scene.traverse(x=>{const m=x.material;if(m&&m.defines&&m.uniforms&&m.uniforms.uSH){if(GQ.fast)m.defines.FAST=1;else delete m.defines.FAST;m.needsUpdate=true}})}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(quality.pr);renderer.setSize(w,h,false);const a=w/h;camera.aspect=a;camera.fov=a<1?(playing&&!menuOpen&&view===2?64:min(76,2*Math.atan(Math.tan(25*PI/180)/a)*180/PI)):56;
   const sh=menuOpen?(a<1?.2:.14):view===2?(a<1?.13:.02):a<1?.1:.03;camera.setViewOffset(w,h,0,h*sh,w,h);camera.updateProjectionMatrix();if(glowM)glowM.uniforms.h.value=h*quality.pr;sizePost(w*quality.pr,h*quality.pr)}
