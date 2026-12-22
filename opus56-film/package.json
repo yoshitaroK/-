@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "dependencies": {
+    "@fontsource/inter-tight": "*",
+    "@fontsource/noto-sans-jp": "*"
+  }
+}

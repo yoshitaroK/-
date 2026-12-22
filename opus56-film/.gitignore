@@ -1,0 +1,9 @@
+node_modules/
+package-lock.json
+*.ttf
+assets.bin
+build/
+out/
+*.wav
+*.mp4
+__pycache__/
