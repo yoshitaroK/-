@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <title>三都ドライブ</title>
 <meta name="claude:search" content="街を車で走る3Dドライブゲーム。東京風・ロンドン風・ワシントンDC風の3つの街が橋でつながり、信号、歩行者、ほかの車がいる道を走る。スマホは画面のハンドルとペダル、パソコンは矢印キー。朝・夕方・夜、視点、ミニマップを切り替えられる。city driving simulator, open world.">
+<meta name="description" content="東京風・ロンドン風・ワシントンDC風の3つの街を、車で自由に走れる3Dドライブゲーム。スマホでもパソコンでも、ブラウザだけで遊べます。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="三都ドライブ">
+<meta property="og:description" content="東京風・ロンドン風・ワシントンDC風の3つの街を、車で自由に走れる3Dドライブゲーム。スマホでもパソコンでも、ブラウザだけで遊べます。">
+<meta property="og:url" content="https://yoshitarok.github.io/santo-drive/">
+<meta property="og:image" content="https://yoshitarok.github.io/santo-drive/screenshots/tokyo.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
 <style>
@@ -636,7 +643,7 @@ function tex(c,rep=true){const t=new T.CanvasTexture(c);if(rep)t.wrapS=t.wrapT=T
 /* 1階のお店（4×4枚）。店名はすべて架空 */
 const SHOPS=[['麺屋こまどり','#b8281e','#fff3d0','#2a1712'],['喫茶 月しずく','#5a3a22','#ffe9b8','#3a2415'],['ほしぞらマート','#1f7a4d','#fff','#e9f4ee'],['くすり みつば堂','#d9a400','#3b1b00','#f4f4f0'],
  ['居酒屋 よいどれ舟','#7c1f1a','#ffd67a','#2b1510'],['書店 灯台書房','#24476b','#fff','#d9d2c2'],['花 つゆくさ','#6d8f3a','#fff','#e8efe0'],['カラオケ うた丸','#8c2a86','#fff','#231a38'],
- ['FENWICK & MOSS','#16382a','#f0dfae','#16382a'],['The Gilded Otter','#14233f','#f1cf73','#14233f'],['PEMBLE TEA ROOMS','#6d1f28','#f7e8cf','#6d1f28'],['Marlow Books','#23262a','#f2efe6','#23262a'],
+ ['TUPPENNY & MOSS','#16382a','#f0dfae','#16382a'],['The Gilded Otter','#14233f','#f1cf73','#14233f'],['PEMBLE TEA ROOMS','#6d1f28','#f7e8cf','#6d1f28'],['Marlow Books','#23262a','#f2efe6','#23262a'],
  ['CAPSTONE DELI','#7a3422','#fff4e0','#8b8272'],['Potomoor Coffee','#2f4b44','#fff','#8b8272'],['LARKSPUR GALLERY','#33363c','#f0eadb','#8b8272'],['Fifth & Elm Grill','#4a2430','#f3dfb8','#8b8272']];
 
 /* お店は「手前の枠と看板」と「店内」の2枚に分け、奥行きのある店内として描く */
@@ -681,7 +688,7 @@ function signTex(){const S=2048,c=canvas(S,S),g=c.getContext('2d');g.fillStyle='
   guide('gT','0'*1,'#0b4ea2',[['↑ 東京',84,92],['TOKYO ・ 左側通行',42,186]]);guide('gL',512,'#00603a',[['↑ LONDON',78,92],['KEEP LEFT 左側通行',42,186]],'#ffd23e');
   guide('gD',1024,'#1c6b3c',[['↑ WASHINGTON',66,92],['KEEP RIGHT 右側通行',42,186]]);guide('gC',1536,'#ffd23e',[['⇄ 通行側が変わります',44,86],['LANE SIDE CHANGES',44,176]],'#1b1500','#1b1500');
   // 屋上広告
-  [['炭酸水 シュワット','#0e8fd0','#fff'],['時を旅する腕時計 KOYOMI','#101318','#e9c878'],['歯みがき ミントン','#fff','#10a08a'],['眠らない街ラジオ 88.0','#e3322b','#fff']].forEach((s,i)=>put('b'+i,i*512,1280,512,256,(w,h)=>{const q=g.createLinearGradient(0,0,w,h);q.addColorStop(0,s[1]);q.addColorStop(1,i===2?'#d9f5ef':'#000');g.fillStyle=s[1];g.fillRect(0,0,w,h);g.globalAlpha=.45;g.fillStyle=q;g.fillRect(0,0,w,h);g.globalAlpha=1;g.fillStyle=s[2];g.globalAlpha=.18;for(let k=0;k<14;k++){g.beginPath();g.arc(rnd()*w,rnd()*h,rr(8,46),0,TAU);g.fill()}g.globalAlpha=1;const p=s[0].split(' ');let f=94;for(const[y,t]of[[p[1]?88:128,p[0]],[180,p.slice(1).join(' ')]]){f=94;do{f-=2;g.font=`900 ${f}px ${JP}`}while(g.measureText(t).width>w-50);g.fillText(t,w/2,y)}}));
+  [['炭酸水 シュワット','#0e8fd0','#fff'],['時を旅する腕時計 TOKINAMI','#101318','#e9c878'],['歯みがき ミントン','#fff','#10a08a'],['眠らない街ラジオ 88.0','#e3322b','#fff']].forEach((s,i)=>put('b'+i,i*512,1280,512,256,(w,h)=>{const q=g.createLinearGradient(0,0,w,h);q.addColorStop(0,s[1]);q.addColorStop(1,i===2?'#d9f5ef':'#000');g.fillStyle=s[1];g.fillRect(0,0,w,h);g.globalAlpha=.45;g.fillStyle=q;g.fillRect(0,0,w,h);g.globalAlpha=1;g.fillStyle=s[2];g.globalAlpha=.18;for(let k=0;k<14;k++){g.beginPath();g.arc(rnd()*w,rnd()*h,rr(8,46),0,TAU);g.fill()}g.globalAlpha=1;const p=s[0].split(' ');let f=94;for(const[y,t]of[[p[1]?88:128,p[0]],[180,p.slice(1).join(' ')]]){f=94;do{f-=2;g.font=`900 ${f}px ${JP}`}while(g.measureText(t).width>w-50);g.fillText(t,w/2,y)}}));
   // 丸・三角などの標識 128px
   const m=(id,i,fn)=>put(id,i%16*128,1536+(i>>4)*128,128,128,fn),R1=(s,f=52)=>(w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);g.beginPath();g.arc(64,64,54,0,TAU);g.fillStyle='#fff';g.fill();g.lineWidth=13;g.strokeStyle='#d01f1f';g.stroke();g.fillStyle='#143c96';g.font=`900 ${f}px ${JP}`;g.fillText(s,64,68)};
   // ロンドンの吊り看板（架空の店）
