@@ -69,25 +69,25 @@ static noinline vec3 facade(const uniform Frame * uniform F,unsigned int seed,ve
   float m=aabox(fu-iu,mu,au)*aabox(fv-iv,mv,av); int si=(int)(seed&0xffffff);
   float hc=h3((int)iu,(int)iv,si),hf=h3((int)iv,7,si),hb=h3((int)iu+91,(int)iv,si);
   float occ=mix(F->occ,F->occ2,w)*(0.25f+1.5f*r3*r3+(st==6?0.45f:0.f)); occ=hf<0.10f?max(occ,0.8f*w+0.2f):occ; occ=st==5?occ*0.35f:occ; occ=min(occ+ring*0.8f,0.96f);
-  float br=0.22f+hb*hb*hb*2.6f, ab=0.86f; float far=sstep(0.5f,1.5f,max(au*0.7f,av));
+  float br=0.18f+hb*hb*hb*2.4f, ab=0.62f; float far=sstep(0.5f,1.5f,max(au*0.7f,av));
   float lit=mix(hc<occ?br:0.f,occ*ab*(0.55f+0.9f*h3((int)(iv*0.25f),(int)(iu*0.25f),si+3)),far);
   // inside a near window: ceiling light falloff, blinds
   float dv=fv-iv; lit*=mix(0.45f+1.1f*sat((dv-0.18f)*1.5f)-(hb>0.6f&&dv<0.4f+0.3f*hc?0.35f:0.f),1.f,sstep(0.03f,0.2f,av));
   float tw=mix(h3((int)iu,(int)iv,si+9),0.5f,far); bool cool=r4<mix(0.75f,0.16f,w);
   vec3 cw=mix3(V3(1.f,.80f,.55f),V3(1.f,.52f,.22f),tw), cc=mix3(V3(.62f,.80f,1.f),V3(.90f,.95f,1.f),tw); vec3 col=cool?cc:cw;
   col=mix3(col,V3(1.f,.42f,.13f),sat(ring)*0.8f);
-  vec3 e=col*(m*lit*mix(F->gain,F->gain2,w)*(1+ring*1.6f));
+  vec3 e=col*(m*lit*mix(F->gain,F->gain2,w)*(1+ring*1.1f)*mix(1.f,0.25f+1.1f*r1*r1,far));
   // edge light tubes + crowns
   float ed=hw-abs(u); if(r2>0.80f){ float q=sat((0.07f-ed)/max(pu,0.03f)+0.5f)*min(1.f,0.10f/max(pu,0.02f)); e=e+(r4<0.55f?V3(1.f,.46f,.16f):V3(.75f,.88f,1.f))*(q*2.2f*(0.12f+w)); }
   if(r3>0.62f){ float q=sat((y-(H-0.42f))/max(pv,0.05f)); e=e+col*(q*1.1f*(0.10f+w)); }
-  e=e+V3(1.f,.45f,.15f)*(ring*0.10f);
+  e=e+V3(1.f,.42f,.12f)*(ring*0.22f);
   glass=mix(st==5?0.85f:m*0.7f,0.25f,far);
   // street light creeping up the walls
   e=e+V3(1.f,.55f,.25f)*(0.050f*xp(-(y-QH)*0.55f)*mix(0.35f,1.f,w));
   return e;
 }
 static noinline vec3 strip(const uniform Frame * uniform F,float s,float off,int k,float pw,float w,float ring,float view){
-  vec3 c={0,0,0}; float ao=abs(off);
+  vec3 c={0,0,0}; bool big=(k&3)==0; float gw=big?2.6f:0.75f; if(big) off*=0.55f; float ao=abs(off);
   cif(ao<2.2f){
     float ls=s*INVCP; float fs=(ls-floor(ls)-0.5f)*CP,lo=ao-1.0f; float r2=fs*fs+lo*lo;
     c=V3(1.f,.60f,.28f)*((0.30f*xp(-r2*1.1f)+1.6f*xp(-r2*50.f)*sat(0.25f/max(pw,0.05f)))*mix(0.25f,1.f,w));
@@ -95,15 +95,15 @@ static noinline vec3 strip(const uniform Frame * uniform F,float s,float off,int
       float on=h3(k,ln+7,(int)ce)<0.6f?1.f:0.f; float rad=max(0.07f,pw*0.7f),la=off-(ln+0.5f)*0.4f; float g=xp(-la*la/(rad*rad)-f*f/((rad+0.16f)*(rad+0.16f)))*min(1.f,0.07f/rad*1.4f);
       c=c+(dir*view>0?V3(1.f,.10f,.04f)*2.6f:V3(1.f,.86f,.62f)*4.2f)*(g*on*mix(0.35f,1.f,w)); }
     float ce=xp(-off*off/(0.05f+pw*pw))*min(1.f,0.25f/max(pw,0.1f));
-    c=c+V3(1.f,.38f,.10f)*(ce*(0.30f*w+ring*7.f)+ring*0.5f*xp(-off*off));
+    c=c+V3(1.f,.38f,.10f)*(ce*(0.30f*w+ring*6.f)*gw+ring*0.5f*xp(-off*off))+(big?V3(1.f,.55f,.20f)*(0.55f*w*xp(-off*off*0.7f)):V3(1.f,.55f,.22f)*(0.10f*w*xp(-off*off*1.2f)));
   }
   return c;
 }
 static noinline vec3 nightSky(const uniform Frame * uniform F,const uniform Scene * uniform S,vec3 o,vec3 d,float w){
-  float e=max(d.y,0.f); vec3 hor=mix3(L3(F->fogHi),L3(F->fogHi2),w); vec3 c=mix3(hor*1.3f,V3(.006f,.010f,.022f),sat(sqrt(e)*1.25f));
+  float e=max(d.y,0.f); vec3 hor=mix3(L3(F->fogHi)*1.3f,V3(.050f,.026f,.020f),w); vec3 c=mix3(hor,V3(.005f,.010f,.026f),sat(sqrt(e)*1.35f));
   cif(d.y>0.015f){ float t=(130-o.y)/d.y; float x=(o.x+d.x*t)*0.0011f,z=(o.z+d.z*t)*0.0011f+F->time*0.002f;
     float n=tex2(S->n2,x,z)*0.6f+tex2(S->n2,x*2.7f+.3f,z*2.7f)*0.28f+tex2(S->n2,x*7.1f,z*7.1f+.7f)*0.12f; float n2=tex2(S->n2,x+0.012f,z-0.02f)*0.6f+tex2(S->n2,x*2.7f+.33f,z*2.7f-0.05f)*0.28f;
-    float cv=sstep(0.36f,0.68f,n),f=xp(-t*0.0011f); vec3 lit=mix3(V3(.030f,.042f,.070f),V3(.16f,.070f,.030f)*F->cityGlow,w); 
+    float cv=sstep(0.36f,0.68f,n),f=xp(-t*0.0011f); vec3 lit=mix3(V3(.030f,.042f,.070f),mix3(V3(.17f,.075f,.034f),V3(.030f,.036f,.066f),sat(d.y*2.6f))*F->cityGlow,w); 
     c=mix3(c,lit*(0.45f+2.2f*n)+V3(.10f,.13f,.19f)*(sat((n-n2-0.18f)*4.f)*0.5f),cv*f); }
   return c;
 }
@@ -143,8 +143,8 @@ static noinline vec3 shade(const uniform Frame * uniform F,const uniform Scene *
       if(h.n.y>0.5f){ c=bc*(B->gain*1.6f); }
       else { float fl=aabox(frc(y/0.42f),0.30f,pv/0.42f),fi=aabox(frc(u/0.75f+100),0.36f,pu/0.75f); float hc=h3((int)floor(u/0.75f+100),(int)floor(y/0.42f),i*77+5);
         float ed=sat((0.16f-(hw-abs(u)))/max(pu,0.03f)+0.5f);
-        if(B->kind==1){ float run=xp(-6.f*frc(F->time*1.1f-y*0.045f)); c=bc*(B->gain*(fl*fi*(0.42f+0.75f*hc+1.3f*run)+ed*1.7f+0.10f)); c=c+V3(1.f,.85f,.62f)*(B->gain*2.6f*xp(-top*1.4f)); }
-        else { c=bc*(B->gain*(fl*fi*(hc<0.55f?0.25f+0.6f*hc:0.05f)+ed*0.8f+0.05f)); c=c+bc*(B->gain*1.5f*xp(-top*3.0f)); }
+        if(B->kind==1){ float run=xp(-6.f*frc(F->time*1.1f-y*0.045f)); float hgt=sat(y/(B->y1-B->y0)); bool sign=!fx&&top>0.9f&&top<3.3f; vec3 hot=mix3(bc,V3(1.f,.62f,.30f),hgt*hgt*0.8f); c=hot*(B->gain*((sign?0.03f:fl*fi*(0.22f+0.55f*hc+1.1f*run)*(0.35f+0.95f*hgt))+ed*1.9f+0.05f)); c=c+V3(1.f,.80f,.55f)*(B->gain*2.6f*xp(-top*2.6f)); }
+        else { bool sign=!fx&&top>0.9f&&top<3.3f; c=bc*(B->gain*((sign?0.02f:fl*fi*(hc<0.55f?0.25f+0.6f*hc:0.05f))+ed*0.8f+0.04f)); c=c+bc*(B->gain*1.5f*xp(-top*3.0f)); }
         c=c+lightsAt(F,p,h.n,d,0)*0.02f; } } }
   else { foreach_unique(i in h.id){ const uniform TextObj * uniform T=&F->text[i];
       if(T->kind==1){ // unlit monolith: dark steel panels, tiny service lights, lit only by the back light + fog
@@ -161,7 +161,7 @@ static noinline vec3 shade(const uniform Frame * uniform F,const uniform Scene *
       else if(h.kind==K_FLAT){ c=V3(T->er,T->eg,T->eb); }
       else { float sd=sdfT(F,S,T,p.x,p.y,p.z); vec3 E=V3(T->er,T->eg,T->eb),D=V3(T->sr,T->sg,T->sb);
         if(h.kind==K_FRONT){ uniform float g=0.42f; float gr=max(gline(p.x/g,0.07f,pxd/g),gline(p.y/g,0.07f,pxd/g)); float pn=h3((int)floor(p.x/g),(int)floor(p.y/g),7); float yy=sat((p.y-T->y0)/(T->y1-T->y0));
-          c=E*((0.72f+0.36f*yy)*(1-0.42f*gr)*(0.86f+0.22f*pn)); c=c+D*(1.1f*xp(sd*2.4f)); }
+          vec3 G=mix3(V3(1.f,.50f,.22f),V3(1,1,1),sat(yy*1.5f)); c=V3(E.x*G.x,E.y*G.y,E.z*G.z)*((0.80f+0.34f*yy)*(1-0.34f*gr)*(0.86f+0.22f*pn)); c=c+D*(1.0f*xp(sd*2.6f)); }
         else { float zz=(p.z-T->z)/T->dep; float gr=gline(p.z/0.6f,0.10f,pxd/0.6f); c=D*((1.15f-0.85f*zz)*(1-0.5f*gr)); } } } }
   return c;
 }
@@ -171,6 +171,9 @@ static noinline vec3 fogApply(const uniform Frame * uniform F,const uniform Scen
   od*=0.45f+1.1f*m*0.3333f*1.0f; float T=xp(-od); float w=waveAt(F,o.x+d.x*min(tt,60.f),o.z+d.z*min(tt,60.f));
   float up=sat(d.y*2.2f+0.25f); vec3 fc=mix3(mix3(L3(F->fogLo),L3(F->fogLo2),w),mix3(L3(F->fogHi),L3(F->fogHi2),w),up);
   c=c*T+fc*(1-T);
+  // the shock wave is a travelling wall of light: ray vs. thin vertical cylinder shell
+  for(uniform int i=0;i<F->nPulse;i++){ const uniform PulseO * uniform P=&F->pulse[i]; float ox=o.x-P->x,oz=o.z-P->z; float A=d.x*d.x+d.z*d.z+1e-6f,Bq=ox*d.x+oz*d.z,C=ox*ox+oz*oz-P->R*P->R; float D=Bq*Bq-A*C;
+    if(D>0){ float q=sqrt(D),ia=1.f/A; for(uniform int s=0;s<2;s++){ float r=(-Bq+(s==0?-q:q))*ia; float y=o.y+d.y*r; if(r>0.3f&&r<t&&y>-0.5f){ float gr=min(P->R/(q*ia*A+0.02f*P->R),5.f); float n=0.55f+0.9f*tex2(S->n2,(o.x+d.x*r)*0.013f,(o.z+d.z*r)*0.013f+y*0.02f); c=c+V3(1.f,.40f,.11f)*(P->amp*0.20f*gr*n*(xp(-y*0.16f)+0.35f*xp(-y*0.035f))*xp(-r*F->fogD*0.5f)); } } } }
   for(uniform int i=0;i<F->nLight;i++){ const uniform LightObj * uniform L=&F->light[i]; if(L->fog>0){ vec3 l=V3(L->x-o.x,L->y-o.y,L->z-o.z); float b=dot(l,d); float q=sqrt(max(dot(l,l)-b*b,0.f)+L->rad2*0.5f); float I=(atan((tt-b)/q)+atan(b/q))/q; c=c+V3(L->r,L->g,L->b)*(I*L->fog*xp(-0.35f*F->fogD*max(b,0.f))); } }
   for(uniform int i=0;i<F->nGlow;i++){ const uniform GlowP * uniform G=&F->glow[i]; vec3 l=V3(G->x-o.x,G->y-o.y,G->z-o.z); float b=dot(l,d); if(b>0&&b<t){ float q=max(dot(l,l)-b*b,0.f)/(G->rad*G->rad); c=c+V3(G->r,G->g,G->b)*(xp(-q)+0.05f/(1+q)); } }
   return c;
