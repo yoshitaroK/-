@@ -16,6 +16,6 @@ inline Fig person(float a,int kind){ Fig F; memset(&F,0,sizeof F);
   F.chest=curve(a,{{5,.112f},{13,.094f},{20,kind?.086f:.100f},{85,.104f}}); F.waist=curve(a,{{5,.116f},{13,.090f},{20,kind?.074f:.090f},{85,.106f}}); F.flat=1.32f;
   F.hem=curve(a,{{5,.285f},{8,.29f},{13,.32f},{18,kind?.20f:.30f},{85,kind?.17f:.27f}}); F.hemR=curve(a,{{5,.178f},{8,.168f},{13,.140f},{18,kind?.165f:.128f},{85,kind?.160f:.140f}});
   F.stoop=curve(a,{{55,0},{70,.07f},{85,.20f}}); F.lean=curve(a,{{60,0},{85,.10f}}); F.legR=curve(a,{{5,.036f},{13,.033f},{20,kind?.028f:.036f},{85,kind?.028f:.034f}}); F.armR=curve(a,{{5,.034f},{13,.028f},{20,kind?.025f:.029f},{85,.028f}});
-  F.hair=kind?(a>62?2:1):(a>66?3:0); F.hairLen=kind?curve(a,{{5,.75f},{18,1.35f},{60,1.0f}}):.4f; F.hairBack=.15f; F.scarf=kind?0:1; F.fold=.020f; F.phase=.7f;
+  F.hair=kind?(a>62?2:1):(a>66?3:0); F.hairLen=kind?curve(a,{{5,.75f},{18,1.35f},{60,1.0f}}):.4f; F.hairBack=.15f; F.scarf=kind?0:1; F.fold=.020f; F.phase=.7f; F.smile=.55f;
   set3(F.handL,{.135f,F.hipY-.045f,.045f}); set3(F.handR,{-.135f,F.hipY-.045f,.045f}); set3(F.footL,{.050f,0,.0f}); set3(F.footR,{-.050f,0,.012f});
   float gray=smooth(48,74,a); set3(F.cSkin,{.62f,.42f,.31f}); set3(F.cHair,mix(kind?vec3(.050f,.030f,.022f):vec3(.035f,.026f,.024f),vec3(.62f,.62f,.66f),gray)); set3(F.cCoat,kind?vec3(.52f,.50f,.46f):vec3(.075f,.095f,.150f)); set3(F.cScarf,{.80f,.055f,.035f}); set3(F.cLeg,kind?vec3(.12f,.09f,.08f):vec3(.045f,.045f,.055f)); return F; }

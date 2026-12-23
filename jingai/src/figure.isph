@@ -17,6 +17,9 @@ struct Fig {
   float pos[3], yaw;                      // 立ち位置
   float cCoat[3], cSkin[3], cHair[3], cScarf[3], cLeg[3];
   float curl;                             // 指の曲げ
+  float eye;                              // 0閉じた目 1ひらいた目
+  float dis;                              // 光に溶ける量(0..1)
+  float smile;                            // 口もと・目もとのほほえみ(0..1)
 };
 struct FLight { float p[3]; float c[3]; float r; float dir; }; // dir>0: 平行光(pは向き)
 struct FView { float o[3], r[3], u[3], w[3]; float f, shiftY; int W, H; }; 

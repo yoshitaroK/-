@@ -37,13 +37,15 @@ inline void drawWorldFG(RLayer&L,const World&W,const WState&S,const Season&K){ L
 inline void addGlow(Img&im,const Cam&C,vec3 p,vec3 c,float I,float r,float mir=1,const Buf1*z=nullptr,float ext=9){ p.y*=mir; vec3 d=p-C.o; float zv=dot(d,C.w); if(zv<.05f)return; int W=im.w,H=im.h; float k=C.f*H/zv,x=W*.5f+dot(d,C.r)*k,y=H*.5f-dot(d,C.u)*k+C.shiftY*H; float R=std::max(.7f,r*k); if(z){int X=(int)x,Y=(int)y;if(X>=0&&Y>=0&&X<W&&Y<H&&z->at(X,Y)<zv-.12f)I*=.25f;} float E=R*ext; int x0=std::max(0,(int)(x-E)),x1=std::min(W-1,(int)(x+E)),y0=std::max(0,(int)(y-E)),y1=std::min(H-1,(int)(y+E)); float en=(r*k<.7f)?sqr(r*k/.7f):1; for(int j=y0;j<=y1;j++)for(int i=x0;i<=x1;i++){float dx=(i+.5f-x)/R,dy=(j+.5f-y)/R;float d2=dx*dx+dy*dy;float e=1-sqrtf(d2)/ext;if(e<=0)continue;float g=(4.5f*expf(-d2*1.6f)+.32f/(1+d2*.9f)*e*e)*I*en;float*q=im.px(i,j);q[0]+=c.x*g;q[1]+=c.y*g;q[2]+=c.z*g;} }
 // 空・雲・水面の合成。bg は星と「それ」が描かれた画像
 struct SkyOpt { float cloud=.55f,glow=1,wave=.0042f,refl=1; vec3 beam{0,0,0}; float beamR=.5f,beamY=.25f; float mistH=.035f; };
-inline void composeWorld(Img&im,const Cam&C,const WState&S,const Season&K,const Img*fgM,const Buf1*alM,const SkyOpt&o){ int W=im.w,H=im.h; float yh=H*(.5f+C.shiftY); float t=S.t;
+inline void composeSky(Img&im,const Cam&C,const WState&S,const Season&K,const SkyOpt&o){ int W=im.w,H=im.h; float yh=H*(.5f+C.shiftY); float t=S.t;
   #pragma omp parallel for schedule(dynamic,8)
   for(int y=0;y<std::min(H,(int)ceilf(yh));y++)for(int x=0;x<W;x++){ float sx=((x+.5f)-W*.5f)/H,sy=(yh-(y+.5f))/H; vec3 d=normalize(C.w*C.f+C.r*sx+vec3(0,1,0)*sy); float el=std::max(0.f,d.y); float*q=im.px(x,y); 
       float cl=0; if(o.cloud>0){ vec3 p=vec3(d.x,0,d.z)*(1.f/(el+.075f)); float n=fbm3(vec3(p.x*.32f+t*.012f,t*.010f,p.z*.32f),4,.55f); float n2=noise3(vec3(p.x*.10f+t*.006f,4,p.z*.10f)); cl=smooth(.02f,.62f,n+.45f*n2+.12f)*smooth(.62f,.03f,el)*o.cloud; }
       float hz=expf(-el/.055f)*.75f+expf(-el/.22f)*.42f; vec3 g=(K.skyLow*hz+K.skyHigh*(.55f+.45f*expf(-el/.7f)))*(S.skyGain*o.glow); float bx=sx/o.beamR,by=(sy-o.beamY)/o.beamR; vec3 bm=o.beam*expf(-(bx*bx+by*by)*1.1f); float keep=1-cl*.78f; float mist=clampf(expf(-el/o.mistH)*S.mist*.92f); 
       vec3 cc=(K.skyLow*.55f+bm*.62f)*S.skyGain; for(int k=0;k<3;k++){ float v=q[k]*keep*(1-mist); v+=g[k]+cc[k]*cl+(K.skyLow[k]*.85f+bm[k]*.55f)*mist*.55f*S.skyGain; q[k]=v; } }
-  if(S.water<=0)return; Img src=im; int y0=std::max(0,(int)ceilf(yh)); float h=std::max(.05f,C.o.y);
+}
+inline void composeWater(Img&im,const Cam&C,const WState&S,const Season&K,const Img*fgM,const Buf1*alM,const SkyOpt&o){ int W=im.w,H=im.h; float yh=H*(.5f+C.shiftY); float t=S.t; if(yh>=H)return;
+  Img src=im; int y0=std::max(0,(int)ceilf(yh)); float h=std::max(.05f,C.o.y);
   #pragma omp parallel for schedule(dynamic,4)
   for(int y=y0;y<H;y++)for(int x=0;x<W;x++){ float dy=std::max(.35f/H,((y+.5f)-yh)/H),sx=((x+.5f)-W*.5f)/H; float zv=h*C.f/dy; vec3 P=C.o+C.w*zv+C.r*(sx/C.f*zv); float fp=zv/(C.f*H)*zv/h; // 1画素が覆う奥行き
       float cosv=dy/sqrtf(dy*dy+sx*sx+C.f*C.f); float fr=mix(.42f,1.f,powf(1-cosv,3.2f)); vec3 acc(0); const int TP=5; for(int s=0;s<TP;s++){ float j=(s+hash2(x*131+s,y))/TP-.5f; vec3 Q=P+C.w*(fp*j); float sX=0,sZ=0,am=o.wave; auto wv=[&](float f,float a,float vx,float vz,float sd){float at=a/(1+fp*f*.55f);sX+=at*noise3(vec3(Q.x*f+t*vx,sd+t*.21f,Q.z*f+t*vz));sZ+=at*noise3(vec3(Q.x*f+17+t*vx,sd+5+t*.21f,Q.z*f-9+t*vz));}; wv(.35f,am*1.4f,.05f,.03f,1);wv(1.1f,am*1.3f,.12f,-.06f,2);wv(3.1f,am*1.1f,.2f,.15f,3);wv(8.f,am*.8f,.3f,-.2f,4); 
@@ -51,6 +53,7 @@ inline void composeWorld(Img&im,const Cam&C,const WState&S,const Season&K,const 
           float rough=j*am*2.4f*(1-1/(1+fp*2)); float ddy=2*(sZ+rough)*C.f*H,ddx=2*sX*(dy*2.2f+.10f)*H; float ys=2*yh-(y+.5f)+ddy; if(ys>yh-1)ys=2*(yh-1)-ys; float xs=x+.5f+ddx; int X=std::clamp((int)xs,0,W-1),Y=std::clamp((int)ys,0,std::max(0,(int)yh-1)); const float*q=src.px(X,Y); vec3 c{q[0],q[1],q[2]};
           if(fgM){ float yr=y+.5f-ddy*.30f; int Ym=std::clamp((int)yr,y0,H-1),Xm=std::clamp((int)(x+.5f+ddx*.6f),0,W-1); float a=alM->at(Xm,Ym); const float*m=fgM->px(Xm,Ym); c=c*(1-a)+vec3(m[0],m[1],m[2]); } acc+=c; }
       acc*=1.f/TP; vec3 body=K.skyHigh*.35f*S.skyGain; vec3 c=acc*(fr*o.refl)+body*(1-fr); float mist=clampf(expf(-dy/(o.mistH*.8f))*S.mist*.75f); c=c*(1-mist*.55f)+K.skyLow*(mist*.42f*S.skyGain); float*q=im.px(x,y); q[0]=c.x;q[1]=c.y;q[2]=c.z; } }
+inline void composeWorld(Img&im,const Cam&C,const WState&S,const Season&K,const Img*fgM,const Buf1*alM,const SkyOpt&o){ composeSky(im,C,S,K,o); composeWater(im,C,S,K,fgM,alM,o); }
 inline void over(Img&im,const Img&fg,const Buf1&al){
   #pragma omp parallel for
   for(int y=0;y<im.h;y++)for(int x=0;x<im.w;x++){float a=al.at(x,y);if(a<=0)continue;float*q=im.px(x,y);const float*f=fg.px(x,y);for(int k=0;k<3;k++)q[k]=q[k]*(1-a)+f[k];} }
