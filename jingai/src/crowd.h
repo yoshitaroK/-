@@ -32,6 +32,16 @@ struct PadShot { Cam C; std::function<Cam(float)> cf; float D=3,t=0; float goldR
 inline void depthBlur(Img&im,const Buf1&z,float focus,float k,float maxR){ static Img t; if(t.w!=im.w||t.h!=im.h)t=Img(im.w,im.h); t.d=im.d; const int W=im.w,H=im.h; const float mr=maxR*H/1080.f; const int N=52; float ox[N],oy[N],od[N]; for(int i=0;i<N;i++){float r=sqrtf((i+.5f)/N),a=i*2.39996f;ox[i]=cosf(a)*r;oy[i]=sinf(a)*r;od[i]=r;} auto coc=[&](float zz){ return std::min(mr,fabsf(1-focus/std::min(zz,1e6f))*k*H); };
   #pragma omp parallel for schedule(dynamic,8)
   for(int y=0;y<H;y++)for(int x=0;x<W;x++){ float z0=z.at(x,y),c0=coc(z0); float R=mr; vec3 s(0); float w=0; { const float*q=t.px(x,y); float a=1/(1+c0*c0); s=vec3(q[0],q[1],q[2])*a; w=a; } if(R<.8f)continue; for(int i=0;i<N;i++){ int X=(int)(x+.5f+ox[i]*R),Y=(int)(y+.5f+oy[i]*R); if(X<0||Y<0||X>=W||Y>=H)continue; float zs=z.at(X,Y),cs=coc(zs); if(zs>z0*1.02f)cs=std::min(cs,c0); float d=od[i]*R; float a=clampf(cs-d+.8f); if(a<=0)continue; a*=R*R/N/(1+cs*cs); const float*q=t.px(X,Y); s+=vec3(q[0],q[1],q[2])*a; w+=a; } float*o=im.px(x,y); o[0]=s.x/w;o[1]=s.y/w;o[2]=s.z/w; } }
+// 速いカメラの「ぶれ」: 奥行きから1画素ごとの動きを出し、その向きにならす(人の列と床。光の粒は描くときにぶらしている)
+inline void moveBlur(Img&im,const Buf1&z,const Cam&C,const Cam&A,const Cam&B){ const int W=im.w,H=im.h,Q=20,TW=(W+Q-1)/Q,TH=(H+Q-1)/Q; static Img t,v; if(t.w!=W||t.h!=H){t=Img(W,H);v=Img(W,H);} static std::vector<float> tm,tn; tm.assign(TW*TH*2,0.f); const float M=56.f*H/1080;
+  auto pr=[&](const Cam&c,vec3 p,float&x,float&y){ vec3 d=p-c.o; float k=c.f*H/std::max(.05f,dot(d,c.w)); x=W*.5f+dot(d,c.r)*k; y=H*(.5f+c.shiftY)-dot(d,c.u)*k; };
+  #pragma omp parallel for schedule(dynamic,1)
+  for(int ty=0;ty<TH;ty++)for(int y=ty*Q;y<std::min(H,(ty+1)*Q);y++)for(int x=0;x<W;x++){ vec3 d=C.w*C.f+C.r*(((x+.5f)-W*.5f)/H)+C.u*(-(((y+.5f)/H)-.5f-C.shiftY)); vec3 p=C.o+d*(std::min(z.at(x,y),1e6f)/C.f); float ax,ay,bx,by; pr(A,p,ax,ay); pr(B,p,bx,by); float vx=bx-ax,vy=by-ay,m=sqrtf(vx*vx+vy*vy); if(m>M){vx*=M/m;vy*=M/m;m=M;} float*o=v.px(x,y); o[0]=vx;o[1]=vy;o[2]=m; float*q=&tm[(ty*TW+x/Q)*2]; if(m*m>q[0]*q[0]+q[1]*q[1]){q[0]=vx;q[1]=vy;} }
+  tn=tm; float top=0; for(int y=0;y<TH;y++)for(int x=0;x<TW;x++){ float*o=&tn[(y*TW+x)*2],b=o[0]*o[0]+o[1]*o[1]; for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){ int X=x+i,Y=y+j; if(X<0||Y<0||X>=TW||Y>=TH)continue; const float*q=&tm[(Y*TW+X)*2]; float m=q[0]*q[0]+q[1]*q[1]; if(m>b){b=m;o[0]=q[0];o[1]=q[1];} } top=std::max(top,b); } if(top<1.4f)return; t.d=im.d;
+  #pragma omp parallel for schedule(dynamic,8)
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++){ const float*V=&tn[(y/Q*TW+x/Q)*2]; const float m=sqrtf(V[0]*V[0]+V[1]*V[1]); if(m<1.2f)continue; const int N=std::clamp((int)(m*.6f)+5,6,26); const float zc=std::min(z.at(x,y),1e6f),hc=std::max(.5f,v.px(x,y)[2]*.5f); const float*c=t.px(x,y); float w=1.f/hc; vec3 s=vec3(c[0],c[1],c[2])*w; float ig=52.9829189f*(.06711056f*x+.00583715f*y-floorf(.06711056f*x+.00583715f*y)); const float j=(ig-floorf(ig)-.5f);
+    for(int i=0;i<N;i++){ const float u=(i+.5f+j)/N-.5f; const int X=(int)floorf(x+.5f+V[0]*u),Y=(int)floorf(y+.5f+V[1]*u); if(X<0||Y<0||X>=W||Y>=H)continue; const float ds=fabsf(u)*m,zs=std::min(z.at(X,Y),1e6f),hs=std::max(.5f,v.px(X,Y)[2]*.5f),e=1/(.03f*std::min(zc,zs)); const float f=clampf(1-(zs-zc)*e),b=clampf(1-(zc-zs)*e); const float a=f*clampf(1-ds/hs)+b*clampf(1-ds/hc)+2*(1-smooth(.95f*hs,1.05f*hs,ds))*(1-smooth(.95f*hc,1.05f*hc,ds)); const float*q=t.px(X,Y); s+=vec3(q[0],q[1],q[2])*a; w+=a; }
+    float*o=im.px(x,y); o[0]=s.x/w;o[1]=s.y/w;o[2]=s.z/w; } }
 inline vec3 orbCold(){return {.52f,.74f,1.f};} inline vec3 orbWarm(){return {1.f,.60f,.25f};}
 inline Img renderPad(Ctx&X,Pad&P,PadShot&w,uint32_t frame){ Renderer&R=X.R; const int W=X.W,H=X.H; const Cam C=w.C; const float pxm=C.f*H; 
   auto warm=[&](float r){ return w.goldR<0?0.f:smooth(w.goldR,w.goldR*.80f-1.2f,r); }; auto frontW=[&](float r){ if(w.goldR<=0)return 0.f; float wd=w.goldR*.10f+.8f; return expf(-sqr((r-w.goldR*.88f)/wd)); };
@@ -51,7 +61,7 @@ inline Img renderPad(Ctx&X,Pad&P,PadShot&w,uint32_t frame){ Renderer&R=X.R; cons
   const vec3 amb=mix(vec3(.020f,.032f,.062f),vec3(.055f,.038f,.026f),w.goldR>0?smooth(2,40,w.goldR):0),rim=mix(vec3(.30f,.46f,.86f),vec3(1.1f,.66f,.30f),w.goldR>0?smooth(2,30,w.goldR):0)*.55f; vec3 rd{0,.75f,-.6f}; rd=normalize(C.w*.8f+vec3(0,.75f,0));
   X.L.begin(C); drawFigItems(X.L,it,amb,rim,rd); X.L.resolve(X.fg,X.al,&X.zb);
   auto skyAt=[&](vec3 d){ float e=std::max(0.f,d.y); return w.sky*(expf(-e/.10f)*.95f+expf(-e/.40f)*.35f)+w.skyTop; };
-  auto orbs=[&](Renderer&Q,float mir){ SplatOpt o;o.minPx=.8f;o.occTest=true;o.occSoft=.012f;o.stochastic=false; const float q0=1.10f/(C.f*H)*(H/(float)Q.H)*.9f; Q.draw(ls.size(),[&](size_t i,int,Point&p){ const auto&l=ls[i]; if(mir<0&&l.d>120)return false; p.p=l.p;p.p.y*=mir; float r=std::max(.040f,l.d*q0*1.0f); p.r=r; float tw=.80f+.20f*sinf(w.t*(1.4f+1.3f*hashf(l.id))+hashf(l.id+9)*TAU); float fo=mix(1.f,expf(-l.d/(w.fog*2.2f)),fk)*l.ed; p.c=mix(orbCold(),orbWarm(),l.w)*((2.5f+5.5f*l.fr+.9f*l.w)*tw*w.orbGain*w.people*fo); return true; },o); };
+  auto orbs=[&](Renderer&Q,float mir){ SplatOpt o;o.minPx=.8f;o.occTest=true;o.occSoft=.012f;o.stochastic=false;o.streak=mir>0&&(bool)w.cf; const float q0=1.10f/(C.f*H)*(H/(float)Q.H)*.9f; Q.draw(ls.size(),[&](size_t i,int,Point&p){ const auto&l=ls[i]; if(mir<0&&l.d>120)return false; p.p=l.p;p.p.y*=mir; float r=std::max(.040f,l.d*q0*1.0f); p.r=r; float tw=.80f+.20f*sinf(w.t*(1.4f+1.3f*hashf(l.id))+hashf(l.id+9)*TAU); float fo=mix(1.f,expf(-l.d/(w.fog*2.2f)),fk)*l.ed; p.c=mix(orbCold(),orbWarm(),l.w)*((2.5f+5.5f*l.fr+.9f*l.w)*tw*w.orbGain*w.people*fo); return true; },o); };
   if(fl){ // 水鏡の床
     X.Lm.begin(C,-1); std::vector<FigItem> im2; for(auto&I:it){ vec3 d=v3f(I.f.pos)-C.o; if(length(d)<46)im2.push_back(I); } drawFigItems(X.Lm,im2,amb,rim*.6f,rd,6); static Buf1 zm; if(zm.w!=W/2)zm=Buf1(W/2,H/2); X.Lm.resolve(X.fmh,X.amh,&zm); X.Rm.begin(frame+3333); X.Rm.setCam(C);
     #pragma omp parallel for
@@ -67,10 +77,10 @@ inline Img renderPad(Ctx&X,Pad&P,PadShot&w,uint32_t frame){ Renderer&R=X.R; cons
     #pragma omp parallel for
     for(int y=0;y<H;y++)for(int x=0;x<W;x++){ float a=X.al.at(x,y); if(a<=0)continue; float z=X.zb.at(x,y); if(z>1e20f)continue; float T=mix(1.f,expf(-z/w.fog),fk); float*q=X.fg.px(x,y); for(int k=0;k<3;k++)q[k]=q[k]*T+w.fogC[k]*(1-T)*a; } }
   over(im,X.fg,X.al);
-  if(w.dof>0){ static Buf1 zz; if(zz.w!=W||zz.h!=H)zz=Buf1(W,H);
+  if(w.dof>0||w.cf){ static Buf1 zz; if(zz.w!=W||zz.h!=H)zz=Buf1(W,H);
     #pragma omp parallel for
     for(int y=0;y<H;y++)for(int x=0;x<W;x++){ float z=X.zb.at(x,y); if(z>1e20f){ float sx=((x+.5f)-W*.5f)/H,sy=-(((y+.5f)/H)-.5f-C.shiftY); vec3 d=C.w*C.f+C.r*sx+C.u*sy; float dy=d.y; z=dy<-1e-5f&&fl?-C.o.y/dy*C.f:1e6f; } zz.at(x,y)=z; }
-    depthBlur(im,zz,w.focus,w.dof,16); }
+    if(w.dof>0)depthBlur(im,zz,w.focus,w.dof,16); if(w.cf)moveBlur(im,zz,C,w.cf(frame-.25f),w.cf(frame+.25f)); }
   R.begin(frame+155555); if(w.cf)R.setCamF(w.cf,(float)frame,.5f); else R.setCam(C);
   #pragma omp parallel for
   for(int y=0;y<H;y++)for(int x=0;x<W;x++)R.z.at(x,y)=X.zb.at(x,y);

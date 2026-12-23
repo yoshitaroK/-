@@ -6,8 +6,8 @@
 - 作業ブランチ: `claude/serene-mccarthy-6nnlxh`(このフォルダ `jingai/`)
 - ネタバレ防止のため、あらすじはこのファイルの一番下にまとめる
 
-## いまの状態(2026-12-24 01:58)
-- 本番の描画を裏で実行中(約3時間の見込み)。ビルドフォルダは `/tmp/claude-0/s/475846330181/scratchpad/build`、記録は同フォルダの `render_all.log`。終わると自動で書き出しまで進み、最後に `ALLDONE` と出る
+## いまの状態(2026-12-24 03:55 再開)
+- 本番の描画を裏で実行中(21/48小節ずみから再開)。ビルドフォルダは `/tmp/claude-0/s/475846330181/scratchpad/build`、記録は同フォルダの `render_all.log`。終わると自動で書き出しまで進み、最後に `ALLDONE` と出る。環境が待機に入ると描画も止まるので、待つあいだは見張りの処理を動かしておく
 - 途中で止まっていたら: `cd jingai && setsid nohup bash tools/finish.sh /tmp/claude-0/s/475846330181/scratchpad/build >> /tmp/claude-0/s/475846330181/scratchpad/build/render_all.log 2>&1 &`(できた小節は飛ばす)
 - 環境が新しくなってビルドフォルダが消えていたら、下の手順の 1 から
 - 観るためのページは `page/index.html` にできている(poster.jpg と動画3種類を同じフォルダ構成で `publish_files` する。`__PTS__` は描画記録の最大の粒の数で置き換える)
