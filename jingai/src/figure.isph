@@ -1,0 +1,22 @@
+// 人物の設計図(C++側と共有する並び)。長さは身長H=1に対する比
+struct Fig {
+  float H, hh, hipY, shY, shW;            // 身長(m), 頭の高さ, 腰, 肩, 肩幅の半分
+  float chest, waist, hem, hemR, flat;    // 胸・腰まわりの半径, 裾の高さ, 裾の半径, 前後の薄さ
+  float stoop, lean;                      // 背中の丸まり, 前傾
+  float hp, hy, hr;                       // 頭の向き(上下・左右・傾げ)
+  float handL[3], handR[3], footL[3], footR[3]; // 手足の位置
+  float drop;                             // 腰を落とす量(座る)
+  float legR, armR;                       // 太さ
+  float hair, hairLen, hairBack;          // 髪の種類 0短髪 1長髪 2お団子 3老人の薄い髪, 長さ
+  float hat;                              // 0なし 1つば広 2笠 3頭巾
+  float scarf;                            // マフラー
+  float fingers;                          // 指を描く(右手)
+  float fold, phase;                      // 衣のひだ
+  float windx, windz;                     // 裾のなびき
+  float baby;                             // 背中か腕の赤子
+  float pos[3], yaw;                      // 立ち位置
+  float cCoat[3], cSkin[3], cHair[3], cScarf[3], cLeg[3];
+  float curl;                             // 指の曲げ
+};
+struct FLight { float p[3]; float c[3]; float r; float dir; }; // dir>0: 平行光(pは向き)
+struct FView { float o[3], r[3], u[3], w[3]; float f, shiftY; int W, H; }; 
