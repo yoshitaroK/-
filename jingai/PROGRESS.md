@@ -6,12 +6,12 @@
 - 作業ブランチ: `claude/serene-mccarthy-6nnlxh`(このフォルダ `jingai/`)
 - ネタバレ防止のため、あらすじはこのファイルの一番下にまとめる
 
-## いまの状態(2026-12-24 03:55 再開)
-- 本番の描画を裏で実行中(21/48小節ずみから再開)。ビルドフォルダは `/tmp/claude-0/s/475846330181/scratchpad/build`、記録は同フォルダの `render_all.log`。終わると自動で書き出しまで進み、最後に `ALLDONE` と出る。環境が待機に入ると描画も止まるので、待つあいだは見張りの処理を動かしておく
-- 途中で止まっていたら: `cd jingai && setsid nohup bash tools/finish.sh /tmp/claude-0/s/475846330181/scratchpad/build >> /tmp/claude-0/s/475846330181/scratchpad/build/render_all.log 2>&1 &`(できた小節は飛ばす)
-- 環境が新しくなってビルドフォルダが消えていたら、下の手順の 1 から
-- 観るためのページは `page/index.html` にできている(poster.jpg と動画3種類を同じフォルダ構成で `publish_files` する。`__PTS__` は描画記録の最大の粒の数で置き換える)
-- 描画のあとに残る作業: 検品 → 動画をユーザーに送る → プレイヤーのページ(artifact)を公開 → この記録を更新して push
+## いまの状態(2026-12-24 05:40)
+- 本番の描画は完了(3,800コマ)。全コマを検査し、コマ抜け・固まり・不自然な跳びはなし
+- `out/jingai_1080p.mp4`(330MB、H.264)を書き出してユーザーに送った。3,800コマ・158.33秒、音のずれ 0、ピーク -0.95 dB、暗い空の縞なしを確認ずみ
+- ページ用の映像(hevc → av1 → small の順)を書き出し中。記録は `/tmp/claude-0/s/475846330181/scratchpad/build/render_all.log`、終わると `ALLDONE`。止まっていたら `cd jingai && bash tools/encode.sh ビルドフォルダ out "hevc av1 small"`
+- 残り: `out/page/`(index.html と poster.jpg は用意ずみ。`__PTS__` は 6,000 に置き換え、表紙は 1046 コマ目)を `publish_files` で公開 → この記録を更新して push
+- ページの中身: `index.html`、`poster.jpg`、`small.mp4`(予備)、`hevc/00〜15.mp4`、`av1/00〜15.mp4`(10秒ずつ。1回の送信は 64MiB まで)
 
 ## 途中で止まったときの再開手順
 1. `bash tools/setup.sh` … 道具・素材・描画プログラム・音楽を用意(まっさらな環境で約15分。VSCO 2 CE は add_repo で `sgossner/vsco-2-ce` を読めるようにしてから)
@@ -25,8 +25,9 @@
 - [x] 音楽(72BPM・1,888音)と効果音。音量 -15.3 LUFS、ピーク -1 dB
 - [x] 全場面の演出(S01〜S14)。10コマおきの試写で通し確認ずみ
 - [x] 直したもの: 肌に光がしみる表現、裾の布、島の水ぎわ、手首のつなぎ目、指に透ける像、布のはためきの跳ね、速い動きの「ぶれ」、2つ目の文字が顔にかかる
-- [ ] 本番の描画(1080p)
-- [ ] 検品 → 書き出し → 納品(動画ファイルと artifact のページ)
+- [x] 本番の描画(1080p)
+- [x] 検品と、渡す用の動画の書き出し・納品
+- [ ] 観るためのページ(artifact)の公開
 
 ## 素材の出どころ(ページと README に載せる)
 Salamander Grand Piano(Alexander Holm、CC-BY 3.0)/ VSCO 2 Community Edition(CC0)/ MuseScore General の合唱(MIT)/ WebXR generic-hand の手の骨格(MIT)/ しっぽり明朝(SIL OFL 1.1)
