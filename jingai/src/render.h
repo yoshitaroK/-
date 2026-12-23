@@ -54,6 +54,9 @@ struct Renderer {
     for(size_t i=0;i<N;i++){ int s=NSUB/2; Point q; if(!gen(i,s,q))continue; float x,y,zv; if(!project(cam[s],q.p,x,y,zv))continue; int X=(int)floorf(x),Y=(int)floorf(y);
       for(int j=-pad;j<=pad;j++)for(int k=-pad;k<=pad;k++){int a=X+k,b=Y+j; if(a>=0&&b>=0&&a<W&&b<H)zmin(a,b,zv);} } }
 
+  // 三角形を奥行きに焼く(遠近を正しく補間)。wy: 各頂点の水面からの高さ。水面より下は捨てる
+  void depthTri(const vec3 p[3],const float wy[3]){ float x[3],y[3],z[3]; for(int i=0;i<3;i++)if(!project(cam[NSUB/2],p[i],x[i],y[i],z[i])||z[i]<.02f)return; float A=(x[1]-x[0])*(y[2]-y[0])-(x[2]-x[0])*(y[1]-y[0]); if(fabsf(A)<1e-7f)return; float iA=1/A; int x0=std::max(0,(int)floorf(std::min({x[0],x[1],x[2]})-.5f)),x1=std::min(W-1,(int)ceilf(std::max({x[0],x[1],x[2]}))),y0=std::max(0,(int)floorf(std::min({y[0],y[1],y[2]})-.5f)),y1=std::min(H-1,(int)ceilf(std::max({y[0],y[1],y[2]})));
+    for(int j=y0;j<=y1;j++)for(int i=x0;i<=x1;i++){ float px=i+.5f,py=j+.5f; float w1=((px-x[0])*(y[2]-y[0])-(x[2]-x[0])*(py-y[0]))*iA,w2=((x[1]-x[0])*(py-y[0])-(px-x[0])*(y[1]-y[0]))*iA,w0=1-w1-w2; if(w0<-1e-3f||w1<-1e-3f||w2<-1e-3f)continue; float iz=w0/z[0]+w1/z[1]+w2/z[2],zz=1/iz; if((w0*wy[0]/z[0]+w1*wy[1]/z[1]+w2*wy[2]/z[2])*zz<0)continue; zmin(i,j,zz); } }
   static inline void add(float*q,vec3 c,float w){q[0]+=c.x*w;q[1]+=c.y*w;q[2]+=c.z*w;}
   inline void small(Img&A,float x,float y,vec3 c,float R){ // 小さなガウス
     x-=.5f;y-=.5f; int X=(int)floorf(x),Y=(int)floorf(y); float fx=x-X,fy=y-Y;

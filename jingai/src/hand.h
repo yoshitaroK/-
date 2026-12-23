@@ -15,10 +15,13 @@ struct HandMesh { int nv=0,nf=0; std::vector<vec3> v; std::vector<int> ji; std::
 struct HandPts { std::vector<int> tri; std::vector<vec2> uv; std::vector<float> phi; std::vector<uint8_t> line; size_t size()const{return tri.size();} vec3 pad[5]; };
 // 指紋の場: 五本の指先の腹から広がる輪。人差し指は渦(らせん)
 inline float handPhi(const vec3 pad[5],vec3 p,float freq){ float d=1e9; for(int i=0;i<5;i++){ vec3 q=p-pad[i]; float e=sqrtf(q.x*q.x*1.25f+q.y*q.y*.92f+q.z*q.z); d=i?smin(d,e,.10f):e; }
-  d+=.012f*noise3(p*7.f)+.004f*noise3(p*19.f); vec3 q=p-pad[1]; float sp=atan2f(q.x*1.1f,q.y)/TAU; float k=smooth(.16f,.05f,length(q)); return d*freq+sp*k; }
+  d+=.012f*noise3(p*7.f)+.004f*noise3(p*19.f); vec3 q=p-pad[1]; return d*freq+atan2f(q.x*1.1f,q.y)/TAU; }
+struct SurfPt { int tri=0; vec2 uv{0,0}; };
+inline SurfPt closest(const HandMesh&m,vec3 c){ SurfPt b; float bd=1e9; for(int i=0;i<m.nf;i++){vec3 A=m.v[m.f[i*3]],B=m.v[m.f[i*3+1]],C=m.v[m.f[i*3+2]];if(length((A+B+C)*(1.f/3)-c)>.14f)continue;for(int a=0;a<=24;a++)for(int e=0;a+e<=24;e++){float u=a/24.f,v=e/24.f;vec3 q=A*(1-u-v)+B*u+C*v;float d=length(q-c);if(d<bd){bd=d;b={i,{u,v}};}}} return b; }
+inline vec3 onMesh(const HandMesh&m,const std::vector<vec3>&p,SurfPt s){const int*t=&m.f[s.tri*3];return p[t[0]]*(1-s.uv.x-s.uv.y)+p[t[1]]*s.uv.x+p[t[2]]*s.uv.y;}
 inline HandPts sampleHand(const HandMesh&m,size_t N,float freq,float frac,uint64_t seed=3){
   HandPts h; std::vector<float> cdf(m.nf); float s=0; for(int i=0;i<m.nf;i++){vec3 a=m.v[m.f[i*3]],b=m.v[m.f[i*3+1]],c=m.v[m.f[i*3+2]];s+=length(cross(b-a,c-a))*.5f;cdf[i]=s;}
-  const int tip[5]={4,9,14,19,24},dis[5]={3,8,13,18,23}; for(int i=0;i<5;i++){ vec3 t=m.T[tip[i]],d=m.T[dis[i]]; vec3 ax=normalize(t-d),palm=normalize(-m.A[dis[i]][1]); h.pad[i]=mix(d,t,.62f)+palm*(i==4?.040f:.048f); (void)ax; }
+  const int tip[5]={4,9,14,19,24},dis[5]={3,8,13,18,23}; for(int i=0;i<5;i++){ vec3 t=m.T[tip[i]],d=m.T[dis[i]]; vec3 ax=normalize(t-d),palm=normalize(-m.A[dis[i]][1]); h.pad[i]=mix(d,t,.62f)+palm*(i==4?.040f:.048f); (void)ax; h.pad[i]=onMesh(m,m.v,closest(m,h.pad[i])); }
   h.tri.resize(N);h.uv.resize(N);h.phi.resize(N);h.line.resize(N);
   #pragma omp parallel for schedule(dynamic,2048)
   for(size_t i=0;i<N;i++){ Rng r(seed*7919+i); bool want=r.f()<frac; for(int tr=0;tr<200;tr++){ int k=(int)(std::lower_bound(cdf.begin(),cdf.end(),r.f()*s)-cdf.begin()); k=std::min(k,m.nf-1); float u=r.f(),v=r.f(); if(u+v>1){u=1-u;v=1-v;} vec3 p=m.v[m.f[k*3]]*(1-u-v)+m.v[m.f[k*3+1]]*u+m.v[m.f[k*3+2]]*v; float ph=handPhi(h.pad,p,freq);
