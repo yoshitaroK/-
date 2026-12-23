@@ -9,9 +9,10 @@
 ## いまの状態(2026-12-24 05:40)
 - 本番の描画は完了(3,800コマ)。全コマを検査し、コマ抜け・固まり・不自然な跳びはなし
 - `out/jingai_1080p.mp4`(330MB、H.264)を書き出してユーザーに送った。3,800コマ・158.33秒、音のずれ 0、ピーク -0.95 dB、暗い空の縞なしを確認ずみ
-- ページ用の映像(hevc → av1 → small の順)を書き出し中。記録は `/tmp/claude-0/s/475846330181/scratchpad/build/render_all.log`、終わると `ALLDONE`。止まっていたら `cd jingai && bash tools/encode.sh ビルドフォルダ out "hevc av1 small"`
-- 残り: `out/page/`(index.html と poster.jpg は用意ずみ。`__PTS__` は 6,000 に置き換え、表紙は 1046 コマ目)を `publish_files` で公開 → この記録を更新して push
-- ページの中身: `index.html`、`poster.jpg`、`small.mp4`(予備)、`hevc/00〜15.mp4`、`av1/00〜15.mp4`(10秒ずつ。1回の送信は 64MiB まで)
+- 観るためのページ(artifact)は作成ずみ: https://claude.ai/artifact/YVkDfpbJqNMieSHsnyNpCo (slug `ff0ec221-c08d-4fd9-9125-244b8661a9b0`)。いまは720pだけの仮の状態で、上限 256MiB に収めた高画質版(hd)を作り直し中
+- 作り直し: `cd jingai && bash tools/encode.sh ビルドフォルダ out web`(約20分。記録は `/tmp/claude-0/s/475846330181/scratchpad/web.log`)→ `out/page/` に index.html・poster.jpg・small.mp4・hd/00〜32.mp4・sd/00〜32.mp4 がそろう → `publish_files` で載せる(1回 64MiB まで、全体で 256MiB まで。先に古い hd/ と sd/ を消す)
+- ページの再生は5秒ほどずつのファイルを順につなぐ方式(MSE)。ふだんは hd、回線が遅いときだけ sd、使えない環境では small.mp4
+- 画質の比較で分かったこと: 光の粒の多い場面では HEVC 5.6Mbps や AV1 はにじむ。H.264 を場面ごとに配分(2回通し)するほうがきれいで、どの端末でも再生できる
 
 ## 途中で止まったときの再開手順
 1. `bash tools/setup.sh` … 道具・素材・描画プログラム・音楽を用意(まっさらな環境で約15分。VSCO 2 CE は add_repo で `sgossner/vsco-2-ce` を読めるようにしてから)

@@ -1,16 +1,19 @@
 #!/bin/bash
-# 小節ごとの可逆ファイルと音を合わせて書き出す。使い方: bash tools/encode.sh ビルドフォルダ 出力先 [master hevc av1 small]
-# master: 渡す用の1本(H.264)。hevc / av1: ページ用の高画質版(10bit、10秒ずつに分割)。small: ページの予備(720p、32MiB 以内)
-set -e; cd "$(dirname "$0")/.."; B=$(realpath "$1"); O=$(realpath -m "$2"); W=${3:-master hevc av1 small}; R="$B/render"; P="$O/page"; mkdir -p "$P" "$B/seg"
+# 小節ごとの可逆ファイルと音を合わせて書き出す。使い方: bash tools/encode.sh ビルドフォルダ 出力先 ["master web"]
+# master: 渡す用の1本(H.264)。web: ページ用の3種類(下の説明)
+set -e; cd "$(dirname "$0")/.."; B=$(realpath "$1"); O=$(realpath -m "$2"); W=${3:-master web}; R="$B/render"; P="$O/page"; mkdir -p "$P" "$B/seg"
 [ -n "$LIST" ] || { LIST="$R/list.txt"; for i in $(seq -w 1 48); do echo "file '$R/b$i.mkv'"; done > "$LIST"; }
 D=${DUR:-$(python3 -c "print(3800/24)")}; A="-i $B/music.wav"; I="-f concat -safe 0 -r 24 -i $LIST"
 T="-color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv"; Z="scale=out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int"
-M=(-metadata title=人外 -metadata "comment=映像と音楽はすべて自作のプログラムで描画・合成。ピアノ音源: Salamander Grand Piano (Alexander Holm, CC-BY 3.0)" -t $D); F="-movflags +frag_keyframe+empty_moov+default_base_moof+negative_cts_offsets"; ff="ffmpeg -y -v error"
+M=(-metadata title=人外 -metadata "comment=映像と音楽はすべて自作のプログラムで描画・合成。ピアノ音源: Salamander Grand Piano (Alexander Holm, CC-BY 3.0)" -t $D); ff="ffmpeg -y -v error"
 for w in $W; do t0=$SECONDS; case $w in
 master) $ff $I $A -map 0:v -map 1:a -vf "noise=c0s=${NS:-2}:c0f=t,$Z,format=yuv420p" -c:v libx264 -preset slow -crf ${CRF:-20} -profile:v high -level 4.1 -maxrate 24M -bufsize 36M -aq-mode 3 -g 48 $T -c:a aac -b:a 320k "${M[@]}" -movflags +faststart "$O/jingai_1080p.mp4";;
-hevc) X="keyint=80:min-keyint=80:scenecut=0:open-gop=0:aq-mode=3:no-sao=1:log-level=error:stats=$B/seg/x265.log"; V="-c:v libx265 -preset medium -b:v ${KH:-5600}k -maxrate 12M -bufsize 18M"
-  $ff $I -map 0:v -vf "$Z,format=yuv420p10le" $V -x265-params "pass=1:$X" $T -t $D -f null /dev/null
-  $ff $I $A -map 0:v -map 1:a -vf "$Z,format=yuv420p10le" $V -x265-params "pass=2:$X" -tag:v hvc1 $T -c:a aac -b:a 256k "${M[@]}" $F "$B/seg/hevc.mp4"; python3 tools/pieces.py "$B/seg/hevc.mp4" "$P/hevc";;
-av1) $ff $I $A -map 0:v -map 1:a -vf "$Z,format=yuv420p10le" -c:v libsvtav1 -preset ${PA:-5} -b:v ${KA:-5600}k -g 80 -svtav1-params "tune=0:rc=1:irefresh-type=2:scd=0" $T -c:a libopus -b:a 192k "${M[@]}" $F "$B/seg/av1.mp4" 2>&1 | grep -v -i svt || true; python3 tools/pieces.py "$B/seg/av1.mp4" "$P/av1";;
-small) for p in 1 2; do $ff $I $A -map 0:v $([ $p = 2 ] && echo "-map 1:a -c:a aac -b:a 128k") -vf "noise=c0s=1:c0f=t,scale=1280:720:out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd,format=yuv420p" -c:v libx264 -preset slow -b:v 1450k -maxrate 4M -bufsize 8M -pass $p -passlogfile "$B/seg/x264" -aq-mode 3 -g 120 $T "${M[@]}" -movflags +faststart $([ $p = 1 ] && echo "-f null /dev/null" || echo "$P/small.mp4"); done;;
+web) # 1つのページに載せられるのは合計 256MiB まで。hd(1080p)、sd(回線が遅いとき用の720p)、small(分割再生できない環境用の1本)を2回通しで配分よく作る
+  K=$(python3 tools/pieces.py cuts); fr="-movflags +frag_keyframe+empty_moov+default_base_moof+negative_cts_offsets"; C="out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int"; x="-profile:v high -aq-mode 3 -g 999 -force_key_frames $K $T -t $D"
+  for p in 1 2; do o() { [ $p = 1 ] && echo "-f null /dev/null" || echo "-map 1:a -c:a $2 $3 $1"; }
+  $ff $I -i "$O/jingai_1080p.mp4" -filter_complex "[0:v]split=3[a][b][c];[a]noise=c0s=1:c0f=t,scale=$C,format=yuv420p[h];[b]noise=c0s=1:c0f=t,scale=1280:720:$C,format=yuv420p[l];[c]noise=c0s=1:c0f=t,scale=960:540:$C,format=yuv420p[m]" \
+    -map "[h]" -c:v libx264 -preset slow -level 4.1 -b:v ${KHD:-9800}k -maxrate 24M -bufsize 36M -qcomp 0.65 -pass $p -passlogfile "$B/seg/p_hd" $x $(o "$B/seg/hd.mp4" copy "$fr") \
+    -map "[l]" -c:v libx264 -preset medium -b:v ${KSD:-1950}k -maxrate 3400k -bufsize 5M -pass $p -passlogfile "$B/seg/p_sd" $x $(o "$B/seg/sd.mp4" copy "$fr") \
+    -map "[m]" -c:v libx264 -preset medium -b:v 880k -maxrate 2M -bufsize 4M -pass $p -passlogfile "$B/seg/p_sm" $x $(o "$P/small.mp4" aac "-b:a 112k -movflags +faststart"); done
+  python3 tools/pieces.py "$B/seg/hd.mp4" "$B/seg/sd.mp4" "$P";;
 esac; echo "$w できました $((SECONDS-t0))秒"; done; du -sh "$O"/*.mp4 "$P"/* | cat
