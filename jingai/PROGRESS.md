@@ -6,6 +6,12 @@
 - 作業ブランチ: `claude/serene-mccarthy-6nnlxh`(このフォルダ `jingai/`)
 - ネタバレ防止のため、あらすじはこのファイルの一番下にまとめる
 
+## いまの状態(2026-12-24 01:58)
+- 本番の描画を裏で実行中(約3時間の見込み)。ビルドフォルダは `/tmp/claude-0/s/475846330181/scratchpad/build`、記録は同フォルダの `render_all.log`。終わると自動で書き出しまで進み、最後に `ALLDONE` と出る
+- 途中で止まっていたら: `cd jingai && setsid nohup bash tools/finish.sh /tmp/claude-0/s/475846330181/scratchpad/build >> /tmp/claude-0/s/475846330181/scratchpad/build/render_all.log 2>&1 &`(できた小節は飛ばす)
+- 環境が新しくなってビルドフォルダが消えていたら、下の手順の 1 から
+- 描画のあとに残る作業: 検品 → 動画をユーザーに送る → プレイヤーのページ(artifact)を公開 → この記録を更新して push
+
 ## 途中で止まったときの再開手順
 1. `bash tools/setup.sh` … 道具・素材・描画プログラム・音楽を用意(まっさらな環境で約15分。VSCO 2 CE は add_repo で `sgossner/vsco-2-ce` を読めるようにしてから)
 2. `bash tools/finish.sh` … 本番の描画(1小節ずつ。できた小節は飛ばすので、何度実行しても続きから)→ 音と合わせて書き出し → `out/` に完成版
