@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>人外 短編映像</title>
+<meta name="claude:search" content="短編映像「人外」(2分38秒、音楽つき)を観るページ。小さな島にひとりでいる子どもと、海の向こうに現れる、人ではない巨大なものの話。映像も音楽も、素材動画や生成AIの映像を使わず、自作のプログラムで1コマずつ描いた。プレイヤー、観たあとに読む文章、つくりかた、素材の出どころ。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--night:#06080f;--ink:#e4e8f2;--soft:#a6aec4;--line:#262d40;--scarf:#d8503f;--scarf-deep:#b53a2c;--mincho:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;--gothic:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif}
+*{box-sizing:border-box}
+html{background:var(--night);-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);font:400 17px/1.95 var(--gothic);line-break:strict;overflow-wrap:anywhere}
+a{color:inherit;text-decoration-color:var(--scarf);text-underline-offset:.28em}
+a:hover{color:#fff}
+:focus-visible{outline:2px solid var(--scarf);outline-offset:4px;border-radius:4px}
+.film{position:relative;width:100%;max-width:min(1500px,calc((100svh - 176px)*16/9));min-width:min(100%,560px);aspect-ratio:16/9;margin:0 auto;background:#000;overflow:hidden}
+.film video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.play{position:absolute;left:clamp(14px,3.2%,44px);bottom:clamp(14px,4.4%,40px);display:flex;align-items:center;gap:14px;padding:0 22px 0 0;border:0;border-radius:99px;background:rgba(6,8,15,.72);color:#fff;font:500 17px/1 var(--gothic);cursor:pointer;transition:background .2s}
+.play[hidden]{display:none}
+.play i{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--scarf-deep);transition:background .2s}
+.play:hover{background:rgba(6,8,15,.92)}
+.play:hover i{background:var(--scarf)}
+.play svg{width:20px;height:22px;margin-left:4px;fill:#fff}
+.head{display:flex;align-items:baseline;gap:8px 30px;flex-wrap:wrap;max-width:min(1500px,calc((100svh - 176px)*16/9));min-width:min(100%,560px);margin:0 auto;padding:22px clamp(18px,2vw,28px) 0}
+h1{margin:0;font:700 46px/1.25 var(--mincho);letter-spacing:.14em}
+.lead{margin:0;flex:1 1 300px;color:var(--soft)}
+.lead span{display:inline-block}
+.full{flex:none;min-height:44px;padding:0 20px;border:1px solid #3b4560;border-radius:99px;background:none;color:var(--ink);font:500 16px/1 var(--gothic);cursor:pointer}
+.full:hover{border-color:var(--ink)}
+.err{margin:14px auto 0;max-width:680px;padding:0 18px;color:#ffb4a8}
+.read{max-width:39em;margin:0 auto;padding:96px clamp(18px,5vw,28px) 88px}
+h2{margin:0 0 14px;font:700 25px/1.5 var(--mincho);letter-spacing:.04em}
+p{margin:0 0 1.1em}
+details{margin:0 0 76px;border-block:1px solid var(--line)}
+summary{display:flex;align-items:center;gap:14px;min-height:72px;font:700 20px/1.5 var(--mincho);cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";flex:none;width:9px;height:9px;border:solid var(--scarf);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .2s}
+details[open] summary::before{transform:rotate(45deg) translate(-2px,-2px)}
+details>div{padding:4px 0 26px;font:500 18px/2.1 var(--mincho)}
+.make{margin-bottom:72px}
+dl{margin:0;font-size:16px;line-height:1.8}
+dl>div{display:grid;grid-template-columns:9.5em 1fr;gap:2px 18px;padding:11px 0;border-top:1px solid var(--line)}
+dt{color:var(--soft)}
+dd{margin:0}
+@media(max-width:560px){h1{font-size:40px}.lead{flex-basis:100%}.read{padding-top:64px}dl>div{grid-template-columns:1fr}.play{font-size:16px}.play i{width:50px;height:50px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div class="film">
+<video playsinline preload="metadata" poster="poster.jpg" aria-label="短編映像「人外」">
+<source src="jingai_web_av1.mp4" type='video/mp4; codecs="av01.0.08M.10, mp4a.40.2"'>
+<source src="jingai_web_hevc.mp4" type='video/mp4; codecs="hvc1.2.4.L120.90, mp4a.40.2"'>
+<source src="jingai_web_720p.mp4" type="video/mp4">
+</video>
+<button class="play" type="button"><i><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M0 0 20 11 0 22z"/></svg></i><span>再生する</span></button>
+</div>
+<div class="head">
+<h1>人外</h1>
+<p class="lead"><span>短編映像、2分38秒。</span><span>音を出して、できれば暗い部屋で。</span></p>
+<button class="full" type="button">全画面で観る</button>
+</div>
+<p class="err" role="alert" hidden>この環境では映像を読み込めませんでした。ブラウザを新しくするか、別の端末で開いてみてください。</p>
+<article class="read">
+<details>
+<summary>観たあとに読む(結末にふれます)</summary>
+<div>
+<p>指先の渦の線は、一本ずつ、灯を持って立つ人の列でできています。その数は6,670人。遠くから見て「人ではない」と思ったものは、先に生きた人たちが集まった姿でした。</p>
+<p>冬の夜にいなくなった人は、消えたのではありません。あの手のひらに帰って、灯をひとつ増やしています。最後の夜空で星がふたつまたたくのは、島に立つ次の子への返事です。</p>
+<p>「人外」という字から「外」をほどくと、「人」が残ります。人を超えたものの、いちばん深いところには誰がいるのか。そのことを考えながら作りました。</p>
+</div>
+</details>
+<section class="make">
+<h2>つくりかた</h2>
+<p>Claudeが書いたプログラムで、3,800枚の絵を1枚ずつ計算して描いています。撮影した素材も、画像や動画の生成AIも使っていません。いちばん細かい場面では、1枚に__PTS__万個ほどの光の粒を重ねています。</p>
+<p>音楽はこの映像のために書いた曲で、音符は1,888個。1小節の長さを80枚ぶんにそろえて、絵の動きを拍に合わせました。</p>
+</section>
+<section>
+<h2>借りた素材</h2>
+<dl>
+<div><dt>ピアノの音</dt><dd><a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>(Alexander Holm、<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>)。長さと響きを調整</dd></div>
+<div><dt>弦、管、打楽器の音</dt><dd><a href="https://github.com/sgossner/vsco-2-ce" target="_blank" rel="noopener">VSCO 2 Community Edition</a>(Versilian Studios、CC0)</dd></div>
+<div><dt>合唱の音</dt><dd>MuseScore General SoundFont(MIT)に、合成した歌声を重ねています</dd></div>
+<div><dt>手の骨格</dt><dd><a href="https://github.com/immersive-web/webxr-input-profiles" target="_blank" rel="noopener">WebXR Input Profiles</a> の generic-hand(MIT)</dd></div>
+<div><dt>文字</dt><dd><a href="https://fonts.google.com/specimen/Shippori+Mincho" target="_blank" rel="noopener">しっぽり明朝</a>(SIL Open Font License)</dd></div>
+</dl>
+</section>
+</article>
+</main>
+<script>
+(()=>{
+const v=document.querySelector('video'),b=document.querySelector('.play'),f=document.querySelector('.full'),label=b.querySelector('span'),err=document.querySelector('.err');
+const start=()=>{b.hidden=true;v.controls=true;if(v.ended)v.currentTime=0;const p=v.play();if(p)p.catch(()=>{if(v.paused&&!v.currentTime){b.hidden=false;v.controls=false}})};
+b.addEventListener('click',()=>{start();v.focus({preventScroll:true})});
+v.addEventListener('click',()=>{if(!v.controls)start()});
+f.addEventListener('click',()=>{if(v.paused)start();const q=v.requestFullscreen?v.requestFullscreen():v.webkitRequestFullscreen?v.webkitRequestFullscreen():v.webkitEnterFullscreen&&v.webkitEnterFullscreen();if(q&&q.catch)q.catch(()=>{})});
+v.addEventListener('ended',()=>{label.textContent='もう一度観る';b.hidden=false;v.controls=false});
+v.addEventListener('playing',()=>{err.hidden=true});
+v.querySelector('source:last-of-type').addEventListener('error',()=>{err.hidden=false});
+})();
+</script>
+</body>
+</html>
