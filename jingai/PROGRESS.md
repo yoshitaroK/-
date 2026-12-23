@@ -1,22 +1,36 @@
 # 人外(じんがい)— 短編映像 制作メモ
 
-依頼: 「人間を超えた人外の映像を作って」「クロード君の力を最大限に発揮して 人を感動させて」
+依頼: 「人間を超えた人外の映像を作って」「クロード君の力を最大限に発揮して 人を感動させて」「記録とりながらやって usage きれそう」
 
-- 約2分33秒 / 1920×1080 / 24fps / 音楽つき。映像も音楽もゼロから自作のプログラムで描く(素材動画・生成AI動画は使わない)
-- 作業ブランチ: `claude/serene-mccarthy-6nnlxh`
+- 2分38秒(3,800コマ・47.5小節)/ 1920×1080 / 24fps / 音楽つき。映像も音楽もゼロから自作のプログラムで描く(素材動画・生成AI動画は使わない)
+- 作業ブランチ: `claude/serene-mccarthy-6nnlxh`(このフォルダ `jingai/`)
 - ネタバレ防止のため、あらすじはこのファイルの一番下にまとめる
 
-## 作り方(再開手順)
-1. 道具: `apt install ispc musescore-general-soundfont ffmpeg`、`pip install numpy scipy numba soundfile pillow fonttools brotli`
-2. 素材(すべて再配布可のもの): npm `@webxr-input-profiles/assets`(手の骨格)、`@audio-samples/piano-velocity*`(ピアノ)、`@fontsource/shippori-mincho`(文字)、GitHub `sgossner/VSCO-2-CE`(オーケストラ)
-3. `python3 tools/hand_asset.py <right.glb> build/hand.bin`
-4. `make B=build build/<名前>` でビルド(レンダラーは CPU 用の C++ / ISPC)
+## 途中で止まったときの再開手順
+1. `bash tools/setup.sh` … 道具・素材・描画プログラム・音楽を用意(まっさらな環境で約15分。VSCO 2 CE は add_repo で `sgossner/vsco-2-ce` を読めるようにしてから)
+2. `bash tools/finish.sh` … 本番の描画(1小節ずつ。できた小節は飛ばすので、何度実行しても続きから)→ 音と合わせて書き出し → `out/` に完成版
+3. `out/` の動画を確認し、ユーザーに送る。artifact(プレイヤーのページ)を公開する
+
+一部だけ見る: `cd build && ./film . 960 540 /tmp/%05d.ppm list 100,2000`(コマ番号)。直したら `make B=build build/film && cp build/film build/film_final`、直した小節の `build/render/bNN.mkv` を消して 2 をやり直す
 
 ## 進み具合
-- [x] 光の粒のレンダラー(被写界深度・残像・光芒・フィルム調の仕上げ)
-- [x] 「それ」の造形(顔・手・千の腕・冠・衣)
-- [x] 人物(年齢・姿勢・髪・服を連続的に変えられる)
-- [x] 島・草・育つ木・四季・水鏡・空
-- [ ] 音楽と効果音
-- [ ] 全ショットの演出
-- [ ] 本番レンダリングと検品
+- [x] 光の粒のレンダラー、「それ」の造形、人物、島・草・木・四季・水鏡・空
+- [x] 音楽(72BPM・1,888音)と効果音。音量 -15.3 LUFS、ピーク -1 dB
+- [x] 全場面の演出(S01〜S14)。10コマおきの試写で通し確認ずみ
+- [x] 直したもの: 肌に光がしみる表現、裾の布、島の水ぎわ、手首のつなぎ目、指に透ける像、布のはためきの跳ね、速い動きの「ぶれ」、2つ目の文字が顔にかかる
+- [ ] 本番の描画(1080p)
+- [ ] 検品 → 書き出し → 納品(動画ファイルと artifact のページ)
+
+## 素材の出どころ(ページと README に載せる)
+Salamander Grand Piano(Alexander Holm、CC-BY 3.0)/ VSCO 2 Community Edition(CC0)/ MuseScore General の合唱(MIT)/ WebXR generic-hand の手の骨格(MIT)/ しっぽり明朝(SIL OFL 1.1)
+
+## ファイル
+- `src/film.cpp` 場面の並び。`shots_*.h` 各場面、`being.h` それ、`hero.h` 巨大な手、`crowd.h` 指先の世界、`figure.ispc` 人物、`world*.h` 島と水、`render.h` 光の粒、`post.h` 仕上げ
+- `music/score.py` 作曲 → `sfx.py` 効果音 → `mix.py` 仕上げ
+- `tools/render.py` 本番の描画(小節ごと)、`tools/finish.sh` 描画から書き出しまで
+
+---
+
+## あらすじ(ネタバレ。観る前に読まないこと)
+
+光でできた巨大な「それ」と、小さな島にひとりでいる子ども。子どもが指先にふれると、その光は金色に変わる。それが見守る前で、子どもの一生が季節のようにまたたく間に過ぎる。連れあいも、やがて本人も、光の粒になって「それ」の手のひらへ帰る。光を追って指先の渦へ降りていくと、渦の線は、灯を持って立つ無数の人びとだった。先に行った人と再会し、ふたりの灯から金色が広がって、「それ」全体が金に染まる。「それは、ひとではなかった。」→「それは、ひとでできていた。」。島には次の子どもが立ち、ふたつの星がまたたいて応える。題字「人外」の「外」がほどけて、「人」だけが残る。

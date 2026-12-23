@@ -2,3 +2,4 @@ build/
 *.o
 *.bin
 __pycache__/
+out/

@@ -41,7 +41,7 @@ inline Img renderPad(Ctx&X,Pad&P,PadShot&w,uint32_t frame){ Renderer&R=X.R; cons
   if(w.being){ BeingState b=w.bs; b.X=P.B2L; b.skipArm=P.ai; b.goldC=P.padB; b.goldR=w.goldR<0?-1.f:w.goldR/P.B2L.s; b.goldW=std::max(.02f,b.goldR*.35f); drawBeing(R,X.B,b,.62f,1); }
   if(w.lines>0)drawHero(R,X.B,*P.H,P.ph,P.hp,hk,fine,.62f,5.f,w.D>900);
   if(w.stars>0){ WState s; s.t=w.t; s.skyRot=2.2f+w.t*.002f; s.starGain=w.stars; s.milky=w.stars*1.2f; Buf1 keep; drawStars(R,X.wd,s,w.floor>=1?-.01f:-2.f); }
-  Img im=R.resolve(); if(w.bg.x+w.bg.y+w.bg.z+w.halo.x>0){ vec3 d=w.haloP-C.o; float zv=std::max(1.f,dot(d,C.w)),hx=W*.5f+dot(d,C.r)*pxm/zv,hy=H*.5f-dot(d,C.u)*pxm/zv; 
+  Img im=R.resolve(); if(w.bg.x+w.bg.y+w.bg.z+w.halo.x>0){ vec3 d=w.haloP-C.o; float zv=std::max(1.f,dot(d,C.w)),hx=W*.5f+dot(d,C.r)*pxm/zv,hy=H*(.5f+C.shiftY)-dot(d,C.u)*pxm/zv; 
     #pragma omp parallel for
     for(int y=0;y<H;y++)for(int x=0;x<W;x++){ float dx=(x-hx)/H,dy=(y-hy)/H,r=sqrtf(dx*dx+dy*dy); float n=.75f+.5f*fbm3(vec3(dx*2.2f,dy*2.2f,3.7f),3); vec3 c=w.bg*n+w.halo*(expf(-r/w.haloR)*(.8f+.3f*n)); float*q=im.px(x,y); q[0]+=c.x;q[1]+=c.y;q[2]+=c.z; } }
   const float fk=w.floor; const bool fl=fk>0;
