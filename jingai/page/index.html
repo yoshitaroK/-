@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>人外 短編映像</title>
 <meta name="claude:search" content="短編映像「人外」(2分38秒、音楽つき)を観るページ。小さな島にひとりでいる子どもと、海の向こうに現れる、人ではない巨大なものの話。映像も音楽も、素材動画や生成AIの映像を使わず、自作のプログラムで1コマずつ描いた。プレイヤー、観たあとに読む文章、つくりかた、素材の出どころ。">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap">
 <style>
@@ -52,9 +52,6 @@ dd{margin:0}
 <main>
 <div class="film">
 <video playsinline preload="metadata" poster="poster.jpg" aria-label="短編映像「人外」">
-<source src="jingai_web_av1.mp4" type='video/mp4; codecs="av01.0.08M.10, mp4a.40.2"'>
-<source src="jingai_web_hevc.mp4" type='video/mp4; codecs="hvc1.2.4.L120.90, mp4a.40.2"'>
-<source src="jingai_web_720p.mp4" type="video/mp4">
 </video>
 <button class="play" type="button"><i><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M0 0 20 11 0 22z"/></svg></i><span>再生する</span></button>
 </div>
@@ -91,16 +88,46 @@ dd{margin:0}
 </article>
 </main>
 <script>
-(()=>{
+{
 const v=document.querySelector('video'),b=document.querySelector('.play'),f=document.querySelector('.full'),label=b.querySelector('span'),err=document.querySelector('.err');
-const start=()=>{b.hidden=true;v.controls=true;if(v.ended)v.currentTime=0;const p=v.play();if(p)p.catch(()=>{if(v.paused&&!v.currentTime){b.hidden=false;v.controls=false}})};
+// 映像は10秒ずつのファイルに分けてあり、順に読み込んでつなぐ。使えない環境では small.mp4 を再生する
+const LEN=3800/24,STEP=10,LAST=Math.ceil(LEN/STEP)-1,MS=self.ManagedMediaSource||self.MediaSource;
+const SETS=[['hevc','video/mp4; codecs="hvc1.2.4.L120.90, mp4a.40.2"'],['av1','video/mp4; codecs="av01.0.08M.10, opus"']];
+const set=MS&&SETS.find(s=>MS.isTypeSupported(s[1]));
+let ms,sb,busy=false,simple=false,again=0;
+const useSmall=()=>{if(simple)return;simple=true;const t=v.currentTime,on=!v.paused;ms=sb=null;v.src='small.mp4';if(t>.5)v.addEventListener('loadedmetadata',()=>{v.currentTime=t},{once:true});if(on)v.play().catch(()=>{})};
+const until=t=>{const r=sb.buffered;for(let i=0;i<r.length;i++)if(r.start(i)<=t+.12&&r.end(i)>t+.05)return r.end(i);return 0};
+const append=d=>new Promise((ok,no)=>{const s=sb,off=()=>{s.removeEventListener('updateend',y);s.removeEventListener('error',n)},y=()=>{off();ok()},n=()=>{off();no(new Error('append'))};s.addEventListener('updateend',y);s.addEventListener('error',n);try{s.appendBuffer(d)}catch(e){off();no(e)}});
+const pump=async()=>{
+  if(busy||simple||!sb)return;busy=true;
+  try{
+    for(let tries=0;sb;){
+      const t=v.currentTime,e=until(t);
+      if(e>=LEN-.15){if(ms.readyState==='open')ms.endOfStream();break}
+      if(e&&e-t>28)break;
+      const k=Math.min(LAST,Math.max(0,Math.floor((e?e+.3:t-.3)/STEP)));
+      const q=await fetch(`${set[0]}/${String(k).padStart(2,'0')}.mp4`);if(!q.ok)throw new Error('fetch '+q.status);
+      const d=await q.arrayBuffer();if(!sb)break;
+      try{await append(d)}catch(x){if(x.name!=='QuotaExceededError')throw x;if(v.currentTime>12&&!sb.updating){sb.remove(0,v.currentTime-8)}clearTimeout(again);again=setTimeout(pump,1500);break}
+      if(++tries>40)throw new Error('loop');
+    }
+  }catch(x){console.warn(x);if(!simple)useSmall()}
+  busy=false;
+};
+if(set){
+  ms=new MS();v.disableRemotePlayback=true;v.src=URL.createObjectURL(ms);
+  ms.addEventListener('sourceopen',()=>{if(sb||simple)return;try{sb=ms.addSourceBuffer(set[1]);ms.duration=LEN;pump()}catch(x){useSmall()}});
+  for(const n of['timeupdate','seeking','waiting','playing'])v.addEventListener(n,pump);
+  setTimeout(()=>{if(!sb)useSmall()},4000);
+}else useSmall();
+v.addEventListener('error',()=>{if(!simple)useSmall();else err.hidden=false});
+v.addEventListener('playing',()=>{err.hidden=true});
+const start=()=>{b.hidden=true;v.controls=true;if(v.ended)v.currentTime=0;const p=v.play();if(p)p.catch(x=>{if(x.name==='NotAllowedError'){b.hidden=false;v.controls=false}})};
 b.addEventListener('click',()=>{start();v.focus({preventScroll:true})});
 v.addEventListener('click',()=>{if(!v.controls)start()});
 f.addEventListener('click',()=>{if(v.paused)start();const q=v.requestFullscreen?v.requestFullscreen():v.webkitRequestFullscreen?v.webkitRequestFullscreen():v.webkitEnterFullscreen&&v.webkitEnterFullscreen();if(q&&q.catch)q.catch(()=>{})});
 v.addEventListener('ended',()=>{label.textContent='もう一度観る';b.hidden=false;v.controls=false});
-v.addEventListener('playing',()=>{err.hidden=true});
-v.querySelector('source:last-of-type').addEventListener('error',()=>{err.hidden=false});
-})();
+}
 </script>
 </body>
 </html>
