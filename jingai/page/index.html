@@ -102,7 +102,7 @@ const pump=async()=>{
   if(busy||simple||!sb)return;busy=true;
   try{
     for(let tries=0;sb;){
-      const t=v.currentTime,e=until(t);
+      const t=v.currentTime,e=t>LEN-.3?LEN:until(t);
       if(e>=LEN-.15){if(ms.readyState==='open')ms.endOfStream();break}
       if(e&&e-t>28)break;
       const k=Math.min(LAST,Math.max(0,Math.floor((e?e+.3:t-.3)/STEP)));
