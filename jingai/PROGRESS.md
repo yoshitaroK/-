@@ -6,13 +6,18 @@
 - 作業ブランチ: `claude/serene-mccarthy-6nnlxh`(このフォルダ `jingai/`)
 - ネタバレ防止のため、あらすじはこのファイルの一番下にまとめる
 
-## いまの状態(2026-12-24 05:40)
-- 本番の描画は完了(3,800コマ)。全コマを検査し、コマ抜け・固まり・不自然な跳びはなし
-- `out/jingai_1080p.mp4`(330MB、H.264)を書き出してユーザーに送った。3,800コマ・158.33秒、音のずれ 0、ピーク -0.95 dB、暗い空の縞なしを確認ずみ
-- 観るためのページ(artifact)は作成ずみ: https://claude.ai/artifact/YVkDfpbJqNMieSHsnyNpCo (slug `ff0ec221-c08d-4fd9-9125-244b8661a9b0`)。いまは720pだけの仮の状態で、上限 256MiB に収めた高画質版(hd)を作り直し中
-- 作り直し: `cd jingai && bash tools/encode.sh ビルドフォルダ out web`(約20分。記録は `/tmp/claude-0/s/475846330181/scratchpad/web.log`)→ `out/page/` に index.html・poster.jpg・small.mp4・hd/00〜32.mp4・sd/00〜32.mp4 がそろう → `publish_files` で載せる(1回 64MiB まで、全体で 256MiB まで。先に古い hd/ と sd/ を消す)
-- ページの再生は5秒ほどずつのファイルを順につなぐ方式(MSE)。ふだんは hd、回線が遅いときだけ sd、使えない環境では small.mp4
-- 画質の比較で分かったこと: 光の粒の多い場面では HEVC 5.6Mbps や AV1 はにじむ。H.264 を場面ごとに配分(2回通し)するほうがきれいで、どの端末でも再生できる
+## いまの状態(2026-12-24 08:00 完成)
+- **完成・納品ずみ。** 残っている作業はない
+- 動画ファイル: `out/jingai_1080p.mp4`(330MB、H.264、3,800コマ・158.33秒)をユーザーに送った。コマ抜け・固まり・不自然な跳びなし、音のずれ 0、ピーク -0.95 dB、暗い空の縞なしを確認ずみ
+- 観るためのページ(artifact): https://claude.ai/artifact/YVkDfpbJqNMieSHsnyNpCo (slug `ff0ec221-c08d-4fd9-9125-244b8661a9b0`、本人だけが見られる状態)。中身は `out/page/` の69ファイル(266MB)
+- ページの再生は、5秒ほどずつのファイルを順につなぐ方式(MSE)。ふだんは hd(1080p、約10Mbps)、回線が遅いときだけ sd(720p)、使えない環境では small.mp4(540p)
+- 確認ずみ: 途中への移動、最後まで、もう一度、メモリの少ない端末の想定、回線 14 / 6 / 2 Mbps の想定、ファイルが欠けたとき、実際の表示環境(Chromium)での再生と全画面。**未確認: iPhone・Mac(Safari)の実機**
+- `out/` は大きいので git には入れていない。環境が消えたら下の手順で作り直せる
+
+### 作り直すとき・直すとき
+- 書き出しだけ: `bash tools/encode.sh ビルドフォルダ out "master web"`(web は約20分)
+- ページの更新: `publish_files` で `out/page/` を同じパスのまま載せる。1回 64MiB まで、全体で 256MiB まで(超えると 422)。hd と sd の切れ目を変えたときは index.html と sd を同じ回で入れ替える
+- 分かったこと: 光の粒の多い場面では HEVC 5.6Mbps や AV1 5Mbps はにじむ。H.264 を2回通しで場面ごとに配分するほうがきれいで、どの端末でも再生できる
 
 ## 途中で止まったときの再開手順
 1. `bash tools/setup.sh` … 道具・素材・描画プログラム・音楽を用意(まっさらな環境で約15分。VSCO 2 CE は add_repo で `sgossner/vsco-2-ce` を読めるようにしてから)
@@ -28,7 +33,7 @@
 - [x] 直したもの: 肌に光がしみる表現、裾の布、島の水ぎわ、手首のつなぎ目、指に透ける像、布のはためきの跳ね、速い動きの「ぶれ」、2つ目の文字が顔にかかる
 - [x] 本番の描画(1080p)
 - [x] 検品と、渡す用の動画の書き出し・納品
-- [ ] 観るためのページ(artifact)の公開
+- [x] 観るためのページ(artifact)
 
 ## 素材の出どころ(ページと README に載せる)
 Salamander Grand Piano(Alexander Holm、CC-BY 3.0)/ VSCO 2 Community Edition(CC0)/ MuseScore General の合唱(MIT)/ WebXR generic-hand の手の骨格(MIT)/ しっぽり明朝(SIL OFL 1.1)
@@ -36,7 +41,8 @@ Salamander Grand Piano(Alexander Holm、CC-BY 3.0)/ VSCO 2 Community Edition(CC0
 ## ファイル
 - `src/film.cpp` 場面の並び。`shots_*.h` 各場面、`being.h` それ、`hero.h` 巨大な手、`crowd.h` 指先の世界、`figure.ispc` 人物、`world*.h` 島と水、`render.h` 光の粒、`post.h` 仕上げ
 - `music/score.py` 作曲 → `sfx.py` 効果音 → `mix.py` 仕上げ
-- `tools/render.py` 本番の描画(小節ごと)、`tools/finish.sh` 描画から書き出しまで
+- `tools/render.py` 本番の描画(小節ごと)、`tools/finish.sh` 描画から書き出しまで、`tools/encode.sh` 書き出し、`tools/pieces.py` ページ用に分割
+- `page/index.html` 観るためのページ(`__PTS__` と `__CUT__` は pieces.py が埋める)
 
 ---
 
