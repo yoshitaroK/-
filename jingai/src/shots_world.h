@@ -106,7 +106,7 @@ struct Stage { Ctx&X; Contact ct; PosedHand reach,cupH; vec3 Pc; Fig kid; std::v
   // ---- S13 つぎのこども ----
   Img s13(int f,Grade&g){ float t=f/24.f; WShot w; float u=seg(f,FB(42),FB(44)); w.K=night(); w.K.leafDen=1; w.K.leaf={.95f,.52f,.62f}; w.K.leaf2={1.f,.80f,.84f}; w.K.petal=.55f; w.S.t=t; w.S.growth=.90f; w.S.skyRot=.05f+t*.0010f; w.S.milky=1.5f; w.S.starGain=1.15f; w.S.mist=1.f; w.S.skyGain=.46f; w.so.cloud=.25f; w.S.wind=.7f; w.S.fallN=1800; float z=mix(20.5f,25.5f,smooth(0,1,u)); w.C=level({CX-.35f,1.42f,z},{CX-.35f,0,0},mix(.40f,.44f,smooth(0,1,u)),mix(.225f,.330f,smooth(0,1,u)));
     Fig a=person(7,1); a.scarf=1; a.hairLen=.55f; set3(a.cCoat,{.30f,.22f,.12f}); put(a,CX,CZ,PI); idle(a,t,1.2f); a.hp=mix(-.10f,-.46f,ease(f,FB(42,1),FB(42,3))); float up=easer(f,FB(42,2.6f),FB(43,1.2f)); set3(a.handR,mix(vec3(-.150f,a.hipY-.03f,.075f),vec3(-.150f,1.10f,.10f),up)); set3(a.handL,{.150f,a.hipY-.03f,.075f}); w.S.orbs.push_back(orbAt(a,{.158f,a.hipY-.03f,.100f},.60f)); w.S.figs={a}; w.S.scarfScale={.42f};
-    BeingState b=beingFar(t,.105f); b.X.t={0,860,-2700}; b.wave=.8f; b.palm=.35f; b.look.eye=.7f; w.bs=b; 
+    BeingState b=beingFar(t,.105f); b.X.t={0,860,-2700}; b.wave=.8f; b.palm=.35f; b.look.eye=.7f; b.look.warm=.16f; w.bs=b; 
     // ふたつの星が、またたいて応える
     w.front=[=](Renderer&){}; Img im=renderWorld(X,w,f); float in=ease(f,FB(42),FB(42,2)); float b1=expf(-std::max(0.f,(f-FB(43,2)))/14.f)*(f>=FB(43,2)),b2=expf(-std::max(0.f,(f-FB(43,3)))/14.f)*(f>=FB(43,3)); starPair(im,seg(f,FB(43),FB(44)),in,b1,b2,t); g.exposure=1.10f; return im; }
   // 画面上のふたつの星(題字の場面へそのまま続く)
