@@ -68,7 +68,7 @@ class Fig: # spec: kind, h(身長), kid, dress(種類), col, skin, hair, pose �
         if hr=='hat': # つば広の帽子
             c=G((0,.0,.185)); a=np.linspace(0,2*np.pi,48,endpoint=False); rr=np.array([.0,.05,.095,.10,.19,.215])*hs; zz=np.array([.115,.112,.085,.0,-.022,-.030])*hs; v=np.stack([c[0]+rr[:,None]*np.cos(a),c[1]+rr[:,None]*np.sin(a),c[2]+zz[:,None]*np.ones(48)],-1).reshape(-1,3); q_=np.arange(6*48).reshape(6,48); f=np.stack([q_[:-1],q_[1:],np.roll(q_,-1,1)[1:],np.roll(q_,-1,1)[:-1]],-1).reshape(-1,4); M.append((v,f,np.tile((.20,.14,.075),(len(v),1))))
         # 裾
-        kk=(tor+wsum(W,'thigh')+(0 if k.get('tight') else sh+ft))>.6; Pb=U[kk]; zc=lambda n: s.b.O[n][2]; hip=(zc('thighL')+zc('thighR'))/2+.06*q; gz=z
+        kk=(tor+wsum(W,'thigh') if k.get('tight') else tor+th+sh+ft)>.6; Pb=U[kk]; zc=lambda n: s.b.O[n][2]; hip=(zc('thighL')+zc('thighR'))/2+.06*q; gz=z
         if d in ('robe','dress'): v,f=drape(Pb,hip+.10*q,gz+.05*q,.012*q,.16,.017*q,13,s.seed,np.array(wind)*q,t,.012*q); M.append((v,f,np.tile(c1,(len(v),1))))
         if d in ('coat',): v,f=drape(Pb,hip+.08*q,gz+.42*q,.014*q,.13,.012*q,9,s.seed,np.array(wind)*q*.6,t,.008*q); M.append((v,f,np.tile(c1,(len(v),1))))
         if d in ('tunic','parka'): v,f=drape(Pb,hip+.08*q,gz+(.62 if d=='tunic' else .60)*q,.012*q,.10,.010*q,8,s.seed,np.array(wind)*q*.4,t,.008*q); M.append((v,f,np.tile(c1,(len(v),1))))
