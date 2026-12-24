@@ -68,12 +68,12 @@ class Text:
             if not l: continue
             if Y and Y[-1][2]==l and a-Y[-1][1]<1.2: Y[-1][1]=b
             else: Y.append([a,b,l])
-        s.Y=[(a+(.5 if b-a>2 else .14),b,Line(l.upper(),size=44,track=.20,y=.170 if 66<a<75 else .193 if 93<a<105 else .908)) for a,b,l in Y]
+        s.Y=[(a+(.5 if b-a>2 else .14),b,Line(l.upper(),size=60,track=.18,y=.174 if 66<a<75 else .197 if 93<a<105 else .912)) for a,b,l in Y]
     def __call__(s,o,t):
         for a,b,l in s.L:
             if a<=t<=b: q=b-a<2.; l.draw(o,t,a,b,fi=.32 if q else .9,spread=.12 if q else .7,fo=.18 if q else .7,shade=.75 if 42<a<57 else .55)
         for a,b,l in s.Y:
-            if a<=t<=b: l.draw(o,t,a,b,col=(.80,.76,.68),shade=.4,**(dict(fi=.25,fo=.18,spread=.1) if b-a<2 else dict(spread=.3)))
+            if a<=t<=b: l.draw(o,t,a,b,col=(.90,.86,.77),shade=.5,**(dict(fi=.25,fo=.18,spread=.1) if b-a<2 else dict(spread=.3)))
         return o
 def _sc(mod,cls,*a): # 必要になったときに読みこむ
     return lambda: getattr(__import__(mod),cls)(*a)

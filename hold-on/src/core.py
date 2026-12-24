@@ -122,5 +122,5 @@ def _yuv(im,Y,U,V): # 画面の値(0..1) → BT.709 の10bit。色は横に [1 2
         for x in range(w//2): i=2*x+1; q=A[i-1]+2*A[i]+(A[i+1] if i+1<=w else A[i]); p=B[i-1]+2*B[i]+(B[i+1] if i+1<=w else B[i]); U[j,x]=np.uint16(q*cu+f(512.5)); V[j,x]=np.uint16(p*cv+f(512.5))
 def put10(im):
     o=np.empty(W*H*3//2,np.uint16); n=W*H; _yuv(im,o[:n].reshape(H,W),o[n:n+n//4].reshape(H//2,W//2),o[n+n//4:].reshape(H//2,W//2)); return o
-def writer(path,crf=16,preset='fast',extra=''):
+def writer(path,crf=21,preset='fast',extra=':vbv-maxrate=60000:vbv-bufsize=80000:high-tier=1'):
     return subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','yuv420p10le','-s',f'{W}x{H}','-r','24','-i','-','-c:v','libx265','-preset',preset,'-crf',str(crf),'-x265-params','log-level=error:keyint=72:min-keyint=24:open-gop=0:rc-lookahead=14:colorprim=bt709:transfer=bt709:colormatrix=bt709'+extra,'-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709',path],stdin=subprocess.PIPE)
