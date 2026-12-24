@@ -1,5 +1,5 @@
 """全場面の組み立て。python3 shots.py 見本.jpg 時刻... で確認、python3 shots.py render 区間名... で書き出し"""
-from outdoor import *; import timeline as TL,time
+from outdoor import *; import timeline as TL,time,queue,threading
 KT=KF
 from fx import *
 # ---- 手 ----
@@ -61,19 +61,19 @@ class Text:
                 for i,q in enumerate(x): l=Line(q,size=100,y=.615+.066*(i-(len(x)-1)/2)); l.x0=int(W*(.665 if a<28 else HX))-l.p; s.L.append((a+.45*i,b,l))
                 continue
             if end: k=dict(size=190 if a<240 else 96,font='cormorant-garamond-500-normal',y=.50 if a<240 else .52,cx=.315 if a<240 else .5)
-            if 66<a<75: k=dict(y=.112) # 湖では、歩く人と水鏡をよけて空へ
+            if 66<a<75 or 93<a<105: k=dict(y=.112 if a<75 else .135) # 湖とたき火では、人をよけて空へ
             s.L.append((a,b,Line(x,**k)))
         Y=[]; 
         for a,b,x,l in TL.TEXT:
             if not l: continue
             if Y and Y[-1][2]==l and a-Y[-1][1]<1.2: Y[-1][1]=b
             else: Y.append([a,b,l])
-        s.Y=[(a+.5,b,Line(l.upper(),size=44,track=.20,y=.170 if 66<a<75 else .908)) for a,b,l in Y]
+        s.Y=[(a+(.5 if b-a>2 else .14),b,Line(l.upper(),size=44,track=.20,y=.170 if 66<a<75 else .193 if 93<a<105 else .908)) for a,b,l in Y]
     def __call__(s,o,t):
         for a,b,l in s.L:
             if a<=t<=b: q=b-a<2.; l.draw(o,t,a,b,fi=.32 if q else .9,spread=.12 if q else .7,fo=.18 if q else .7,shade=.75 if 42<a<57 else .55)
         for a,b,l in s.Y:
-            if a<=t<=b: l.draw(o,t,a,b,col=(.80,.76,.68),shade=.4,spread=.3)
+            if a<=t<=b: l.draw(o,t,a,b,col=(.80,.76,.68),shade=.4,**(dict(fi=.25,fo=.18,spread=.1) if b-a<2 else dict(spread=.3)))
         return o
 def _sc(mod,cls,*a): # 必要になったときに読みこむ
     return lambda: getattr(__import__(mod),cls)(*a)
@@ -109,9 +109,15 @@ if __name__=='__main__':
         for a,b in R:
             p=H_+f'/seg/{a*24:05.0f}.mkv'
             if os.path.exists(p): continue
-            w=writer(p+'.tmp.mkv'); t0=time.time(); F=range(round(a*24),round(b*24))
-            for f in F: w.stdin.write(put16(show(f/24)).tobytes()); (f-F[0])%48==47 and print(f'{a:g}-{b:g}',f,'%.2f秒/枚'%((time.time()-t0)/(f-F[0]+1)),flush=True)
-            w.stdin.close(); w.wait(); os.rename(p+'.tmp.mkv',p); print(f'{a:g}-{b:g} できた',flush=True)
+            w=writer(p+'.tmp.mkv'); t0=time.time(); F=range(round(a*24),round(b*24)); Q=queue.Queue(2); er=[]
+            def feed(): # 圧縮へ渡すのは別の流れで(待ち時間に次のコマを作る)
+                try:
+                    while (x:=Q.get()) is not None: w.stdin.write(put16(x))
+                except Exception as e: er.append(e)
+                while er and Q.get() is not None: pass
+            th=threading.Thread(target=feed); th.start()
+            for f in F: Q.put(show(f/24)); (f-F[0])%48==47 and print(f'{a:g}-{b:g}',f,'%.2f秒/枚'%((time.time()-t0)/(f-F[0]+1)),flush=True); assert not er,er
+            Q.put(None); th.join(); w.stdin.close(); assert w.wait()==0 and not er,er; os.rename(p+'.tmp.mkv',p); print(f'{a:g}-{b:g} できた',flush=True)
     else:
         import keys
         if os.environ.get('KF'): keys.KF=os.environ['KF']; KT=keys.KF

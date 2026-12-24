@@ -10,7 +10,7 @@ S={ # 動く場面: (下ごしらえ, 描画, 大きさ, spp, 時刻)
 PL={'mud':(['1','0'],12),'ash':(['1','0'],12),'print':(['wet','d0','d1','d2','d3','d4','d5','d6','d7','d8','d9','d10','d11'],9)} # 足あとの地面
 WK={'wmud':('mud',range(36),1400,10),'wash':('ash',range(96),1100,9)} # 歩く人の画
 def tm(T,p,r): return [(f'{t:g}',lambda f,t=t,i=i: p(f,f'{t:g}',*[f'{T[j]:g}' if 0<=j<len(T) else '-' for j in (i-1,i+1)]),lambda f,o,t=t: r(f,f'{t:g}',o)) for i,t in enumerate(T)]
-def ap(n,T,fl=lambda t:1.): return tm(T,lambda f,t,p,q: ['apes.py',n,f,2,p,t,q],lambda f,t,o: ['sc_apes.py',n,f,t,o,*HI,11,fl(float(t))])
+def ap(n,T,fl=lambda t:1.,hi=lambda t:False): return tm(T,lambda f,t,p,q: ['apes.py',n,f,2,p,t,q],lambda f,t,o: ['sc_apes.py',n,f,t,o,*(HI if hi(float(t)) else ME),11,fl(float(t))]) # 速く動くあいだは2880×1620で足りる
 furl=lambda t: 1.-.93*min(1,max(0,(t-158.9)/2.4))**1.2
 X={ # ほかの場面: (名前, 下ごしらえ, 描画) の並び。下ごしらえが同じなら使い回す
  'names':[(a+b,lambda f:['tablet.py',f,1],lambda f,o,a=a,b=b:['sc_tablet.py',f,a,b,o,4608,2592,12]) for a in ('on','off') for b in '12'],
@@ -18,7 +18,7 @@ X={ # ほかの場面: (名前, 下ごしらえ, 描画) の並び。下ごし�
  'fire':[(a,lambda f:['camp.py',f,1],lambda f,o,a=a:['sc_camp.py',f,a,o,4096,1456,24]) for a in ('f1','f2','n')],
  'fur':tm([140.8,144.,147.,150.,153.4],lambda f,t,p,q:['fur.py',f,3],lambda f,t,o:['sc_fur.py',f,t,o,*HI,14]),
  'climb':ap('climb',[131.8,133.,133.8,134.4,135.1,135.9,136.8,137.8,138.5,139.2,139.9,140.6,141.4]),
- 'stand':ap('stand',[152.8,154.4,155.2,155.8,156.4,157.,157.7,158.5,159.4,160.3,161.2,162.2],furl),
+ 'stand':ap('stand',[152.8,154.4,155.2,155.8,156.4,157.,157.7,158.5,159.4,160.3,161.2,162.2],furl,lambda t:t>160),
  'canopy':[(f'{t:g}',lambda f:None,lambda f,o,t=t:['sc_canopy.py',f'{t:g}',o,*HI,10]) for t in (122.8,124.6,126.4,128.2)],
 }
 def sh(*a): return subprocess.run([str(x) for x in a],capture_output=True,text=True)

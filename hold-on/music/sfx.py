@@ -60,6 +60,9 @@ k=60; put(amb,82,grains(int(14*SR),np.sort(r.random(k)*12.5),r.uniform(500,1500,
 def fire(t0,t1,e,lv,seed):
     n=int((t1-t0)*SR); u=np.arange(n)/SR+t0; g=np.interp(u,[p[0] for p in e],[p[1] for p in e]); y=band(noise(n,seed,-4.),50,420)*(g*(.55+.45*slow(n,seed+1,7.)))[:,None]*.7+band(noise(n,seed+2,-1.),900,6000)*(g*slow(n,seed+3,11.)**2*.3)[:,None]; q=int(34*(t1-t0)); tt=r.random(q)*(t1-t0); a=r.pareto(1.7,q)*.35*np.interp(tt+t0,[p[0] for p in e],[p[1]**.6 for p in e]); y+=grains(n,tt,r.uniform(500,3800,q),np.minimum(a,6),r.uniform(.0006,.005,q),r.uniform(-.5,.5,q),.0002); put(amb,t0,y.astype(np.float32),lv,hall,.1)
 fire(82.,96.,[(82,0),(84,.5),(92,.5),(96,0)],-42,120); fire(94.,107.,[(94,0),(95.5,1),(99,1),(103,.35),(106,.05),(107,0)],-29,130)
+m=int(2.6*SR); x=np.arange(m)/SR; y=np.zeros((m,2),np.float32) # 薪がくずれて、火の粉が舞い上がる(99.5秒)
+for i,(dt,a_,fr,dc) in enumerate(((0.,1.,150,.05),(.09,.6,240,.035),(.22,.8,110,.07),(.41,.35,300,.03))): w=np.maximum(0,x-dt); on=x>=dt; y+=((np.sin(2*np.pi*fr*w)*np.exp(-w/dc)+.6*np.sin(2*np.pi*fr*2.7*w)*np.exp(-w/dc*1.8))*on*a_)[:,None]; y+=band(noise(m,510+i,-2.),400,5200)*(on*np.exp(-w/(dc*.9))*a_*.5)[:,None]
+y+=band(noise(m,530,-.5),1800,9000)*(smooth(.1,.5,x)*np.exp(-np.maximum(0,x-.5)/.55)*.12)[:,None]; put(fx,99.5,y,-28,far,.2)
 n=int(18*SR); u=np.arange(n)/SR; cr=np.zeros((n,2),np.float32)
 for i in range(9): f=r.uniform(2900,4700); p=r.uniform(-.9,.9); rt=r.uniform(13,24); ch=r.uniform(.7,1.5); g=(np.maximum(0,np.sin(2*np.pi*rt*u))**2)*(np.sin(2*np.pi*u/ch+i)>r.uniform(-.2,.5)); y=np.sin(2*np.pi*f*u+i)*eq(np.stack([g,g],1).astype(np.float32),'lowpass',60)[:,0]*r.uniform(.3,1); cr[:,0]+=y*(1-p)*.5; cr[:,1]+=y*(1+p)*.5
 put(amb,93.,fade(cr,5.,5.),-45,far,.35)
