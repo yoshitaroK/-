@@ -60,7 +60,7 @@ class Text:
                 x=x.split('|')
                 for i,q in enumerate(x): l=Line(q,size=100,y=.615+.066*(i-(len(x)-1)/2)); l.x0=int(W*(.665 if a<28 else HX))-l.p; s.L.append((a+.45*i,b,l))
                 continue
-            if end: k=dict(size=150 if a<240 else 96,font='cormorant-garamond-500-normal',y=.52 if a>240 else .84)
+            if end: k=dict(size=190 if a<240 else 96,font='cormorant-garamond-500-normal',y=.50 if a<240 else .52,cx=.315 if a<240 else .5)
             if 66<a<75: k=dict(y=.112) # 湖では、歩く人と水鏡をよけて空へ
             s.L.append((a,b,Line(x,**k)))
         Y=[]; 

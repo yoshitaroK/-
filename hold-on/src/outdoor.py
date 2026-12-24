@@ -19,8 +19,9 @@ class Out(Seq):
         new=i not in s.c; K=super().key(i)
         if new and s.water: # 水面に映ったものは、映った先の奥行きで動かす
             P=world(K); c=-np.linalg.inv(K.M)[:3,:3]@K.M[:3,3]*1.; C=np.linalg.inv(K.M)[:3,3]; m=(np.abs(P[...,2])<.03)&(K.z<1e4); d=P-C.astype(np.float32); u=(s.water-C[1])/np.maximum(d[...,1],1e-3); zz=C[2]+d[...,2]*u; hit=m&(zz<0)&(zz>-2.1); K.z=np.where(hit,K.z*u,np.where(m,2e4,K.z)).astype(np.float32)
+        if new: np.minimum(K.im,9.,out=K.im) # 太陽の照り返しで人がかき消えないように
         if new and s.fog:
-            D,Hh,z0,am,col,amb=(tuple(s.fog)+((0,0,0),))[:6]; P=world(K); C=np.linalg.inv(K.M)[:3,3].astype(np.float32); d=P-C; L=np.linalg.norm(d,axis=-1); dz=np.where(np.abs(d[...,2])<1e-2,1e-2,d[...,2]); e=lambda q: np.exp(-np.clip((q-z0)/Hh,-4,30)); tau=L/D*np.clip((e(C[2])-e(P[...,2]))/(dz/Hh),0,60); f=(am*(1-np.exp(-tau))).astype(np.float32); sd=sunpos(K.M,K.f,*s.sun)[1]; ct=np.clip((d@sd.astype(np.float32))/L,-1,1); ph=(0. if len(s.fog)>5 else .35)+(.22 if len(s.fog)>5 else 0.)*np.clip(ct*.5+.5,0,1)+1.1*np.clip(ct,0,1)**6+2.2*np.clip(ct,0,1)**60; F=cv2.resize(f,(W,H),interpolation=cv2.INTER_LINEAR); G=cv2.resize(ph.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); fogmix(K.im,F,G,np.array(col,np.float32),np.array(amb,np.float32))
+            D,Hh,z0,am,col,amb=(tuple(s.fog)+((0,0,0),))[:6]; P=world(K); C=np.linalg.inv(K.M)[:3,3].astype(np.float32); d=P-C; L=np.linalg.norm(d,axis=-1); dz=np.where(np.abs(d[...,2])<1e-2,1e-2,d[...,2]); e=lambda q: np.exp(-np.clip((q-z0)/Hh,-4,30)); tau=L/D*np.where(np.abs(d[...,2])<2e-2,e(C[2]),np.clip((e(C[2])-e(P[...,2]))/(dz/Hh),0,60)); f=(am*(1-np.exp(-tau))).astype(np.float32); sd=sunpos(K.M,K.f,*s.sun)[1]; ct=np.clip((d@sd.astype(np.float32))/L,-1,1); ph=(0. if len(s.fog)>5 else .35)+(.22 if len(s.fog)>5 else 0.)*np.clip(ct*.5+.5,0,1)+1.1*np.clip(ct,0,1)**6+2.2*np.clip(ct,0,1)**60; F=cv2.resize(f,(W,H),interpolation=cv2.INTER_LINEAR); G=cv2.resize(ph.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); fogmix(K.im,F,G,np.array(col,np.float32),np.array(amb,np.float32))
         return K
     def back(s,M,f,t):
         o=s.sky(M,f); p,_=sunpos(M,f,*s.sun)

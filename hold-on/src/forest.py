@@ -1,5 +1,5 @@
 """森の場面: 尾根と朝もや(canopy)→ 本物の雨林の中(写真)→ 登る母(climb)→ 毛をにぎる手(fur)の背景"""
-from outdoor import *
+from outdoor import *; from outdoor import _rays
 from fx import dust,fade,ev,ez,mist
 @njit(**FM)
 def _per(I,o,ya,pi_,ro,f,blurlod): # 360度の写真から、その向きの眺めを切り出す
@@ -17,8 +17,8 @@ class Pano:
             np.save(p,o.astype(np.float16))
         s.I=np.load(p).astype(np.float32); s.I=np.minimum(s.I,60.); s.m=.22/float(np.median(s.I[::8,::8])+1e-6); s.I*=s.m
     def __call__(s,yaw,pitch,fov,roll=0.,blur=0.,w=W,h=H): f=w/2/np.tan(np.radians(fov)/2); o=np.empty((h,w,3),np.float32); _per(s.I,o,np.radians(yaw),np.radians(pitch),np.radians(roll),f,0); return cv2.GaussianBlur(o,(0,0),blur) if blur else o
-def shafts(o,px,py,thr,amt,col,dec=.988,n=64,sig=1.5,M=None): # 明るい空から流れおちる光のすじ
-    s=cv2.resize(o,(W//8,H//8),interpolation=cv2.INTER_AREA) if M is None else M; l=np.minimum(np.maximum(s.mean(-1)-thr,0),4.).astype(np.float32); q=np.empty_like(l); _rays(l,px/8,py/8,q,n,dec); q=cv2.GaussianBlur(q,(0,0),sig); addw(o,cv2.resize(q,(W,H),interpolation=cv2.INTER_CUBIC),np.array(col,np.float32)*amt); return o
+def shafts(o,px,py,thr,amt,col,dec=.988,n=64,sig=1.5,M=None,near=None): # 明るい空から流れおちる光のすじ
+    s=cv2.resize(o,(W//8,H//8),interpolation=cv2.INTER_AREA) if M is None else M; l=np.minimum(np.maximum(s.mean(-1)-thr,0),4.).astype(np.float32); q=np.empty_like(l); _rays(l,px/8,py/8,q,n,dec); q=cv2.GaussianBlur(q,(0,0),sig); q=cv2.resize(q,(W,H),interpolation=cv2.INTER_CUBIC); q=q if near is None else q*(1-.65*near); addw(o,q,np.array(col,np.float32)*amt); return o
 
 from plains import vn,R256,zoom
 @njit(**FM)
@@ -32,21 +32,21 @@ def fogm(o,t,R,col,y0,y1,k,sc,drift): # ただよう霧。下ほど濃い
             m=min(max(k*v*(.35+1.5*(n-.22)),0.),.97)
             for c in range(3): o[y,x,c]=o[y,x,c]*(1-m)+col[c]*m
 class Canopy: # 123〜132秒: 朝の尾根(計算の絵)→ 雨林の中(写真)
-    def __init__(s): s.A=Out('canopy',[122.8,124.6,126.4,128.2],'qwantani_sunrise',sun=(0,2.8),gain=.62,fog=(110.,15.,-2.,.97,(1.0,.72,.48),(.16,.20,.215)),glow=1.3,rays=1.2); s.P=None
+    def __init__(s): s.A=Out('canopy',[122.8,124.6,126.4,128.2],'qwantani_sunrise',sun=(0,2.8),gain=.46,fog=(110.,15.,-2.,.97,(1.0,.60,.32),(.060,.088,.105)),glow=1.2,rays=.9); s.P=None
     def inner(s,t):
         if s.P is None: s.P=Pano(1)
-        u=(t-126.8)/5.4; e=u*u*(3-2*u); o=s.P(212+13*u,8.+24*e,58-7*u,roll=-1.5+2*u); l=o.mean(-1,keepdims=True); o=(l+(o-l)*.80)*np.array([.20,.215,.185],np.float32); o=o/(1+o*.35); fogm(o,t,R256,np.array([.30,.33,.27],np.float32),.10,1.05,.62,.0011,.05); px,py=W*(.72-.25*u),-H*(.35-.1*u); shafts(o,px,py,.18,1.0,(1.,.86,.56),dec=.982,n=90); dust(o,t,160,5,(1.,.88,.55),amp=.16,r=(1.2,8.),v=(8.,-4.)); return o
+        u=(t-126.8)/5.4; e=u*u*(3-2*u); o=s.P(212+13*u,8.+24*e,58-7*u,roll=-1.5+2*u); l=o.mean(-1,keepdims=True); o=(l+(o-l)*1.0)*np.array([.205,.205,.150],np.float32); o=o/(1+o*.35); fogm(o,t,R256,np.array([.215,.225,.150],np.float32),.25,1.10,.42,.0011,.05); px,py=W*(.72-.25*u),-H*(.35-.1*u); shafts(o,px,py,.18,1.5,(1.,.80,.46),dec=.982,n=90); dust(o,t,160,5,(1.,.88,.55),amp=.16,r=(1.2,8.),v=(8.,-4.)); return o
     def __call__(s,t):
         k=float(ss(127.2,128.1,t)); a=b=None
-        if k<1: o=s.A.frame(min(t,128.15)); a=finish(o,int(t*24),ev=.55+ev(fade(t,122.9,124.6)),con=1.25,sat=1.15,vig=.35).copy()
-        if k>0: b=finish(s.inner(t),int(t*24),ev=.95,con=1.22,sat=1.05,vig=.42,bl=.09,hal=.04,thr=.9).copy()
+        if k<1: o=s.A.frame(min(t,128.15)); a=finish(o,int(t*24),ev=.55+ev(fade(t,122.9,124.6)),con=1.32,sat=1.18,vig=.38).copy()
+        if k>0: b=finish(s.inner(t),int(t*24),ev=.80,con=1.30,sat=1.12,vig=.45,bl=.09,hal=.04,thr=.9).copy()
         return a if b is None else b if a is None else a*(1-k)+b*k
 class Climb: # 132〜141秒
     def __init__(s): s.S=Seq('climb',[131.8,133.,133.8,134.4,135.1,135.9,136.8,137.8,138.5,139.2,139.9,140.6,141.4],bg=s.bg,back=40.,margin=60); s.P=Pano(2)
     def bg(s,M,f,t):
-        Mi=np.linalg.inv(M); c=Mi[:3,3]; d=-Mi[:3,2]; yaw=np.degrees(np.arctan2(d[0],d[1])); pit=np.degrees(np.arcsin(d[2])); o=s.P(148+yaw+np.degrees(c[0]/14.),16+pit-np.degrees((c[2]-1.)/14.),2*np.degrees(np.arctan(W/2/f)),roll=4.,w=W//2,h=H//2); o=cv2.GaussianBlur(o,(0,0),7.); l=o.mean(-1,keepdims=True); o=(l+(o-l)*.75)*np.array([.23,.25,.215],np.float32); o=o/(1+o*.42); o=cv2.resize(o,(W,H),interpolation=cv2.INTER_CUBIC); fogm(o,t,R256,np.array([.34,.37,.30],np.float32),-.4,1.1,.80,.0009,.05); return o
+        Mi=np.linalg.inv(M); c=Mi[:3,3]; d=-Mi[:3,2]; yaw=np.degrees(np.arctan2(d[0],d[1])); pit=np.degrees(np.arcsin(d[2])); o=s.P(148+yaw+np.degrees(c[0]/14.),16+pit-np.degrees((c[2]-1.)/14.),2*np.degrees(np.arctan(W/2/f)),roll=4.,w=W//2,h=H//2); o=cv2.GaussianBlur(o,(0,0),7.); l=o.mean(-1,keepdims=True); o=(l+(o-l)*.80)*np.array([.165,.185,.145],np.float32); o=o/(1+o*.42); o=cv2.resize(o,(W,H),interpolation=cv2.INTER_CUBIC); fogm(o,t,R256,np.array([.165,.190,.125],np.float32),-.2,1.2,.52,.0009,.05); return o
     def __call__(s,t):
-        o=s.S.frame(t); a=s.S.o[...,3]; shafts(o,W*.80,-H*.45,0.,.85,(1.,.88,.58),dec=.984,n=100,M=cv2.resize(np.maximum(o.mean(-1)-.42,0)*(1-np.clip(a,0,1)),(W//8,H//8),interpolation=cv2.INTER_AREA)[...,None]*1.6); dust(o,t,180,6,(1.,.90,.58),amp=.20,r=(1.2,9.),v=(10.,-3.)); return finish(o,int(t*24),ev=.60,con=1.20,sat=1.05,vig=.40,bl=.08,hal=.04,thr=.9)
+        o=s.S.frame(t); a=s.S.o[...,3]; shafts(o,W*.80,-H*.45,0.,1.5,(1.,.86,.52),dec=.984,n=100,M=cv2.resize(np.maximum(o.mean(-1)-.28,0)*(1-np.clip(a,0,1)),(W//8,H//8),interpolation=cv2.INTER_AREA)[...,None]*1.6,near=np.clip(a,0,1)); dust(o,t,180,6,(1.,.90,.58),amp=.20,r=(1.2,9.),v=(10.,-3.)); return finish(o,int(t*24),ev=.62,con=1.24,sat=1.10,vig=.42,bl=.08,hal=.04,thr=.9)
 class Fur: # 141〜153秒: 母の毛をにぎる子の手
     def __init__(s): s.S=Seq('fur',[140.8,144.,147.,150.,153.4],bg=s.bg,live=s.live,back=90.,margin=64); s.P=Pano(8); r=np.random.default_rng(12); n=46; s.d=(r.uniform(-200,4200,n),r.uniform(-200,1900,n),r.uniform(45,150,n)**1.0,r.lognormal(-.2,.7,n),r.uniform(0,6.28,(n,2)),r.random(n))
     def live(s,P,t): # 息づかいと、登るときのゆれ(cm)
