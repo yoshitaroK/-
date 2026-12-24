@@ -12,7 +12,7 @@ def align(a,b): # a を b に向ける回転
     a=a/np.linalg.norm(a); b=b/np.linalg.norm(b); v=np.cross(a,b); c=a@b; s=np.linalg.norm(v); return np.eye(3) if s<1e-9 else rot(v,np.degrees(np.arctan2(s,c)))
 class Body:
     def __init__(s,k='female',lv=1): d=np.load(HB+f'rig{lv}_{k}.npz'); s.V=d['V']; s.F=d['F']; s.W=d['W']; s.J=joints(k); s.k=k; s.H=s.V[:,2].max()
-    def pose(s,A={},P={},root=None,ik={},turn=0.,scale=1.,face=None):
+    def pose(s,A={},P={},root=None,ik={},turn=0.,scale=1.,face=None,aimh={}):
         """A: 骨→(x,y,z)度 または 3x3。P: 骨→(長さの倍率, 太さの倍率)。ik: 'armL' などの手先・足先の目標(世界座標)と肘・膝の向き。root: 腰の位置"""
         S={b:P.get(b,P.get(b[:-1],(1,1)) if b[-1] in 'LR' else (1,1)) for b in BN}; R,O={},{}; R0=eul(z=turn); M={}
         def fk(b):
@@ -25,7 +25,8 @@ class Body:
         for q,(tg,pole) in ik.items(): # 2本の骨の逆運動学
             b1,b2,b3={'arm':('arm','fore','hand'),'thigh':('thigh','shin','foot')}[q[:-1]]; e=q[-1]; b1,b2,b3=b1+e,b2+e,b3+e; o=O[b1]*scale+r; T=np.array(tg,float); l1=np.linalg.norm(s.J[b1][1]-s.J[b1][0])*S[b1][0]*scale; l2=np.linalg.norm(s.J[b2][1]-s.J[b2][0])*S[b2][0]*scale; d=T-o; D=np.clip(np.linalg.norm(d),abs(l1-l2)+1e-3,(l1+l2)*.999); d=d/np.linalg.norm(d); c=(l1*l1+D*D-l2*l2)/(2*l1*D); pl=np.array(pole,float); pl=pl-d*(pl@d); pl=pl/np.linalg.norm(pl); k=o+d*l1*c+pl*l1*np.sqrt(max(0,1-c*c)); t=o+d*D; p=PAR[b1]
             for b,(x,y) in ((b1,(o,k)),(b2,(k,t))): v0=R[PAR[b]]@(s.J[b][1]-s.J[b][0]); R[b]=align(v0,y-x)@R[PAR[b]]
-            O[b2]=(k-r)/scale; O[b3]=(t-r)/scale; a=A.get(b3,(0,0,0)); R[b3]=(R0 if b3.startswith('foot') else R[b2])@(eul(*a) if np.ndim(a)==1 else a)
+            O[b2]=(k-r)/scale; O[b3]=(t-r)/scale; ah=aimh.get(b3); a=A.get(b3,(0,0,0)); R[b3]=(R0 if b3.startswith('foot') else R[b2])@(eul(*a) if np.ndim(a)==1 else a)
+            if ah is not None: v0=R[b3]@(s.J[b3][1]-s.J[b3][0]); R[b3]=align(v0,np.array(ah,float)-t)@R[b3]
         out=np.zeros_like(s.V)
         for i,b in enumerate(BN):
             k=s.W[:,i]>1e-4; out[k]+=s.W[k,i:i+1]*(sc(b,s.V[k]-s.J[b][0])@R[b].T+O[b])

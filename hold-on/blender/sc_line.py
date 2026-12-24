@@ -1,0 +1,53 @@
+"""手をつないだ列の場面(line1..5): python sc_line.py 場面 形.npz 時刻 出力 幅 高さ spp"""
+import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from bl import *; T_=HB+'ph/tex/'
+def ez(a,b,x): x=min(1,max(0,(x-a)/(b-a))); return x*x*(3-2*x)
+def cloth(): 
+    def f(nt,n,b,L): L(attr(n,'C').outputs['Color'],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.82; b.inputs['Sheen Weight'].default_value=.25; b.inputs['Sheen Roughness'].default_value=.5; T=n.new('ShaderNodeBsdfTranslucent'); L(attr(n,'C').outputs['Color'],T.inputs[0]); m=n.new('ShaderNodeMath'); m.operation='MULTIPLY'; m.inputs[1].default_value=.42; L(attr(n,'C').outputs['Alpha'],m.inputs[0]); x=n.new('ShaderNodeMixShader'); L(m.outputs[0],x.inputs[0]); L(b.outputs[0],x.inputs[1]); L(T.outputs[0],x.inputs[2]); L(x.outputs[0],n['Material Output'].inputs[0]) # 逆光で透ける布
+    return mat('cloth',f)
+def tex(nt,L,path,vec=None,nonc=False,scale=1.): 
+    e=nt.nodes.new('ShaderNodeTexImage'); e.image=bpy.data.images.load(path,check_existing=True)
+    if nonc: e.image.colorspace_settings.name='Non-Color'
+    if vec is not None: L(vec,e.inputs['Vector'])
+    return e
+def pbr(name,tid,scale,tint=(1,1,1),bump=.02,rough=(0,1),wet=0.,sub=0.): # Poly Haven の素材を世界座標(XY)で貼る
+    def f(nt,n,b,L):
+        g=n.new('ShaderNodeTexCoord'); m=n.new('ShaderNodeMapping'); m.inputs['Scale'].default_value=(scale,)*3; L(g.outputs['Object'],m.inputs[0]); v=m.outputs[0]; d=T_+tid+'/'; ex=lambda k: next((d+k+e for e in ('.jpg','.png','.exr') if os.path.exists(d+k+e)),None); c=tex(nt,L,ex('Diffuse'),v); x=n.new('ShaderNodeMix'); x.data_type='RGBA'; x.blend_type='MULTIPLY'; x.inputs[0].default_value=1; x.inputs[7].default_value=(*tint,1); L(c.outputs[0],x.inputs[6]); L(x.outputs[2],b.inputs['Base Color'])
+        r=tex(nt,L,ex('Rough'),v,True); q=n.new('ShaderNodeMapRange'); q.inputs[3].default_value,q.inputs[4].default_value=rough; L(r.outputs[0],q.inputs[0]); L(q.outputs[0],b.inputs['Roughness'])
+        if ex('Displacement'): h=tex(nt,L,ex('Displacement'),v,True); bp=n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=1.; bp.inputs['Distance'].default_value=bump; L(h.outputs[0],bp.inputs['Height']); L(bp.outputs[0],b.inputs['Normal'])
+    return mat(name,f)
+def sky(name,st=1.,az=0.): hdri(HB+f'sky/{name}_2k.hdr',st,rot=np.radians(270+az),cam=True) # 太陽の方位を +Y に
+def strands(name,V,F,T,C,V0,dn,dp,den,rad=.00022,seed=0,gray=None): # 髪と毛皮。T: 1 短い 2 ちぢれ 3 長い 4 毛皮
+    r=np.random.default_rng(seed); nz=lambda v: v/(np.linalg.norm(v,axis=-1,keepdims=True)+1e-12); t=T[F].min(1); a0=V0[F]; ar=np.linalg.norm(np.cross(a0[:,2]-a0[:,0],a0[:,3]-a0[:,1]),axis=1)*.5; w=ar*np.array([0,1.,1.5,.28,.26])[np.clip(t,0,4).astype(int)]; n=int(w.sum()*den); fi=r.choice(len(F),n,p=w/w.sum()); u,v=r.random(n),r.random(n); bw=np.stack([(1-u)*(1-v),u*(1-v),u*v,(1-u)*v],1); a=V[F[fi]]; P=(a*bw[...,None]).sum(1); N=nz(np.cross(a[:,2]-a[:,0],a[:,3]-a[:,1])); ty=t[fi].astype(int); down=np.array([0,-.12,-1.]); d=down-N*(N@down)[:,None]; d=nz(d+r.normal(0,1,(n,3))*np.array([0,.30,1.5,.10,.35])[ty][:,None]); l=np.array([0,.013,.024,.055,.015])[ty]*r.uniform(.55,1.35,n); lay=np.array([0,.80,.25,.97,.62])[ty]; K=8; s=np.linspace(0,1,K); wind=np.array([-.25,-.1,0])*np.array([0,.2,.05,.55,.25])[ty][:,None]; Q=P[:,None]+N[:,None]*(l[:,None]*s*(1-lay[:,None]*s*.6))[...,None]+(d+wind)[:,None]*(l[:,None]*lay[:,None]*s**1.4)[...,None]; q=r.uniform(0,6.28,n)[:,None]+s*r.uniform(5,11,n)[:,None]; e1=nz(np.cross(d,N)); cu=np.where(ty==2,.0045,0)[:,None]*np.minimum(1,s*3); Q=Q+e1[:,None]*(cu*np.cos(q))[...,None]+N[:,None]*(cu*np.sin(q))[...,None]
+    c=bpy.data.hair_curves.new(name); c.add_curves([K]*n); c.points.foreach_set('position',Q.astype(np.float32).ravel()); ra=c.attributes.get('radius') or c.attributes.new('radius','FLOAT','POINT'); ra.data.foreach_set('value',(np.array([0,1,1,1,1.7])[ty][:,None]*rad*(1-.7*s)).astype(np.float32).ravel()); o=bpy.data.objects.new(name,c); bpy.context.scene.collection.objects.link(o); cc=(C[F[fi],:3]*bw[...,None]).sum(1)
+    for nm,D in (('dn',dn),('dp',dp)): q_=c.attributes.new(nm,'FLOAT_VECTOR','CURVE'); q_.data.foreach_set('vector',(D[F[fi]].astype(np.float32)*bw[...,None]).sum(1).astype(np.float32).ravel())
+    q_=c.attributes.new('hc','FLOAT_COLOR','CURVE'); q_.data.foreach_set('color',np.c_[np.clip(cc*r.uniform(.6,1.2,n)[:,None]*.8,0,1),np.ones(n)].astype(np.float32).ravel())
+    def f(nt,nn,b,L): h=nn.new('ShaderNodeBsdfHairPrincipled'); h.parametrization='COLOR'; L(attr(nn,'hc').outputs['Color'],h.inputs['Color']); h.inputs['Roughness'].default_value=.32; L(h.outputs[0],nn['Material Output'].inputs[0])
+    c.materials.append(mat(name,f)); return o
+def hairs(g,n,den=60000,**k): return strands('hair_'+n,g[n+'_V'],g[n+'_F'],g[n+'_T'],g[n+'_C'],g[n+'_V0'],g[n+'_dn'],g[n+'_dp'],den,**k)
+def people(g,names='a',m=None):
+    m=m or cloth(); return {n:mesh('p_'+n,g[n+'_V'],g[n+'_F'],m,attrs=dict(C=g[n+'_C'],dn=g[n+'_dn'],dp=g[n+'_dp'])) for n in names}
+def inst(o,x,y=0.,z=0.,rz=0.): q=o.copy(); bpy.context.scene.collection.objects.link(q); q.location=(x,y,z); q.rotation_euler=(0,0,rz); return q
+def scene(sc,npz,t,w,h,spp):
+    s=reset(w,h,spp,4); s.unit_settings.scale_length=1.; s.render.film_transparent=True; g=np.load(npz); V3=Vector
+    def rim(p=9.,el=11,az=34,c=(1,.62,.34)): [sun((np.sin(np.radians(a)),-np.cos(np.radians(a)),-np.tan(np.radians(el))),p,c,2.) for a in (az,-az)] # 左右の後ろから縁を光らせる
+    if sc=='line1': # 握った手から引いていく
+        sky('rocky_ridge',.10); rim(); sun((.0,-1,-np.tan(np.radians(5.2))),7.,(1,.66,.36),.9); people(g); hairs(g,'a',90000); mesh('g',g['g_V'],g['g_F'],pbr('sand','dry_ground_01',.35,(.34,.29,.25),.02)); M=V3(g['a_M'][0]); k=ez(179.4,186.4,t); D=1.05+3.5*k**1.15; T=M.lerp(V3((float(g['a_x'][2])+.1,0,.80)),k); p=T+V3((-.10+.55*k,-D,-.09*D+.02)); camera(p,T+V3((0,0,.015*D)),50,2.0+1.5*k,D,up=(0,0,1))
+    if sc=='line2': # 列にそって進む
+        sky('industrial_sunset_02',.12); rim(); sun((.0,-1,-np.tan(np.radians(4.))),7.,(1,.60,.30),.9); people(g); hairs(g,'a',60000,rad=.0003); mesh('g',g['g_V'],g['g_F'],pbr('sand','dry_ground_01',.35,(.34,.29,.25),.02)); x=g['a_x']; u=(t-186)/6; X=float(x.min())+2.6+u*5.2; D=4.1-.35*u; camera(V3((X-.35,-D,.62)),V3((X+.15,0,.97)),42,2.4,D,up=(0,0,1))
+    if sc=='line3': # 水鏡の上の長い列
+        sky('belfast_sunset',.45); rim(5.); sun((.12,-1,-np.tan(np.radians(4.))),3.,(1,.62,.42),1.5); P=people(g,'abc'); X=0; order='cabcabca'; L={n:(float(g[n+'_x'].min()),float(g[n+'_x'].max())) for n in 'abc'}; X=-46.
+        for i,n in enumerate(order): lo,hi=L[n]; q=inst(P[n],X-lo); X+=hi-lo+.72
+        for n in P: P[n].location=(0,-900,-50)
+        def f(nt,n,b,L_): b.inputs['Base Color'].default_value=(.035,.03,.032,1); b.inputs['Roughness'].default_value=.045; b.inputs['IOR'].default_value=1.6; b.inputs['Specular IOR Level'].default_value=1.; c=n.new('ShaderNodeTexCoord'); m=n.new('ShaderNodeMapping'); m.inputs['Scale'].default_value=(.5,1.6,1); L_(c.outputs['Object'],m.inputs[0]); z=n.new('ShaderNodeTexNoise'); z.inputs['Scale'].default_value=1.4; z.inputs['Detail'].default_value=5; L_(m.outputs[0],z.inputs['Vector']); bp=n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.12; bp.inputs['Distance'].default_value=.02; L_(z.outputs[0],bp.inputs['Height']); L_(bp.outputs[0],b.inputs['Normal'])
+        mesh('w',[[-3000,-200,0],[3000,-200,0],[3000,9000,0],[-3000,9000,0]],[[0,1,2,3]],mat('water',f)); u=(t-192)/6; camera(V3((-14+3.2*u,-21+2.*u,1.05+.25*u)),V3((-13.2+3.6*u,0,.86)),42,5.6,21-2.*u,up=(0,0,1))
+    if sc in ('line4','line5'): # 砂丘の稜線をどこまでも続く列
+        sky({'line4':'rocky_ridge','line5':'kloppenheim_06'}[sc],{'line4':.42,'line5':.35}[sc],{'line4':-62.,'line5':0.}[sc]); el={'line4':9.,'line5':6.}[sc]; az=np.radians({'line4':-62.,'line5':0.}[sc]); sun((-np.sin(az),-np.cos(az),-np.tan(np.radians(el))),{'line4':13.,'line5':10.}[sc],(1,.62,.36),.7); P=people(g,'abc'); [setattr(P[n],'location',(0,-9000,-500)) for n in P]
+        for i,(x,y,z,rz,n) in enumerate(g['inst']): inst(P['abc'[int(n)]],x,y,z,rz)
+        mesh('g',g['g_V'],g['g_F'],pbr('dune','aerial_sand',.11,(.86,.62,.44),.05,(.6,1))); 
+        if sc=='line5': mesh('g2',g['h_V'],g['h_F'],pbr('dune2','aerial_sand',.02,(.80,.58,.42),.2,(.6,1)))
+        c=g['cam']; tt=c[:,0]; q=[float(np.interp(t,tt,c[:,k])) for k in range(1,8)]; camera(V3(q[:3]),V3(q[3:6]),q[6],None,up=(0,0,1))
+    return s
+if __name__=='__main__':
+    sc,npz,t,out,w,h,spp=sys.argv[1],sys.argv[2],float(sys.argv[3]),sys.argv[4],*[int(x) for x in sys.argv[5:8]]; s=scene(sc,npz,t,w,h,spp)
+    if out.endswith('.png'): s.render.film_transparent=False; print('%.1f 秒'%go(out))
+    else: keypass(); print(out,'%.1f 秒'%gokey(out))
