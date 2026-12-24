@@ -9,7 +9,13 @@ class Plate:
         D=[np.load(f'{KF_()}{n}_{q}.npz') for q in st]; c=D[0]['cam']; k=W/c[17]; s.M=c[:16].reshape(4,4); s.f=float(c[16]*k); g=lambda a: a if a.shape[1]==W else np.maximum(cv2.resize(a,(W,H),interpolation=cv2.INTER_CUBIC),0); s.I=[np.ascontiguousarray(g(d['rgb'].astype(np.float32))) for d in D]
         s.a=np.clip(g(D[0]['a'].astype(np.float32)/255),0,1) if 'a' in D[0].files else np.ones((H,W),np.float32); z=D[0]['z'].copy(); z[~(z<1e6)]=9e3; z=cv2.resize(z,(W,H),interpolation=cv2.INTER_LINEAR); Mi=np.linalg.inv(s.M); s.C=Mi[:3,3]; R=Mi[:3,:3].astype(np.float32); u=((np.arange(W,dtype=np.float32)+.5-W/2)/s.f)[None]; v=(-(np.arange(H,dtype=np.float32)+.5-H/2)/s.f)[:,None]; s.X,s.Y,s.Z=[((R[i,0]*u+R[i,1]*v-R[i,2])*z+np.float32(s.C[i])).astype(np.float32) for i in range(3)]; s.z=z
     def px(s,x,y,h=0.): q=s.M[:3,:3]@np.array([x,y,h])+s.M[:3,3]; return q[0]/-q[2]*s.f+W/2,-q[1]/-q[2]*s.f+H/2,-q[2]
+    def walkway(s,x,y,sm=.22): # 歩く道すじ(x,y の並び)の地面の高さ。足あとのくぼみはならす
+        h=np.zeros(len(x))
+        for _ in range(3): q=np.array([s.px(a,b,c)[:2] for a,b,c in zip(x,y,h)]); i=np.clip(q[:,0],0,W-1).astype(int); j=np.clip(q[:,1],0,H-1).astype(int); h=s.Z[j,i].astype(float)
+        ok=(q[:,0]>0)&(q[:,0]<W-1)&(q[:,1]>0)&(q[:,1]<H-1); d=np.r_[0,np.cumsum(np.hypot(np.diff(x),np.diff(y)))]; h=np.interp(d,d[ok],h[ok]); K=np.exp(-.5*((d[:,None]-d[None])/sm)**2); return K@h/K.sum(1)
 def KF_(): import keys; return keys.KF
+def anchor(c,l,f): # 小さな画のカメラで、原点が写る位置(幅を1とする)と奥行き
+    c,l=np.array(c,float),np.array(l,float); w=(l-c)/np.linalg.norm(l-c); r=np.cross(w,(0,0,1.)); r/=np.linalg.norm(r); u=np.cross(r,w); z=-c@w; return .5+(-c@r)/z*f,.5-(-c@u)/z*f,z
 @njit(**FM)
 def reveal(A,B,T,t,o,d,w): # T: その場所に足がつく時刻
     for y in prange(o.shape[0]):
@@ -59,10 +65,10 @@ GR={'mud':dict(ev=.20,con=1.55,sat=1.35,vig=.32),'print':dict(ev=.0,con=1.15,sat
 class Mud:
     OFF=.50
     def __init__(s): # 夕暮れの湖のほとり。子を抱いた人が、向こうへ歩いていく
-        s.p=Plate('mud'); p=s.p; d=np.array(MUD['d']); a=(p.X-MUD['P'][0])*d[0]+(p.Y-MUD['P'][1])*d[1]; s.T=(MUD['t0']+MUD['dt']*np.round(a/MUD['step'])).astype(np.float32); sk=Sky('kloppenheim_06',.55,(1.12,.93,.84),rot=-14.,flip=True); s.sky=sk(p.M,p.f); s.hc=sk.at(0,1.5).astype(np.float32); s.o=np.empty((H,W,3),np.float32); s.d=d; s.f=190/36*1400; s.dp=11.053; k=np.arange(-9,14); lf=np.array([-d[1],d[0]]); s.S=np.array([np.array(MUD['P'])+d*q*MUD['step']+lf*(1 if q%2==0 else -1)*.065 for q in k]); s.St=MUD['t0']+MUD['dt']*k
+        s.p=Plate('mud'); p=s.p; d=np.array(MUD['d']); a=(p.X-MUD['P'][0])*d[0]+(p.Y-MUD['P'][1])*d[1]; s.T=(MUD['t0']+MUD['dt']*np.round(a/MUD['step'])).astype(np.float32); sk=Sky('kloppenheim_06',.55,(1.12,.93,.84),rot=-14.,flip=True); s.sky=sk(p.M,p.f); s.hc=sk.at(0,1.5).astype(np.float32); s.o=np.empty((H,W,3),np.float32); s.d=d; s.f=190/36*1400; s.dp=11.053; k=np.arange(-9,14); lf=np.array([-d[1],d[0]]); s.S=np.array([np.array(MUD['P'])+d*q*MUD['step']+lf*(1 if q%2==0 else -1)*.065 for q in k]); s.St=MUD['t0']+MUD['dt']*k; s.ga=np.linspace(-2.5,16,420); s.gz=p.walkway(MUD['P'][0]+d[0]*s.ga,MUD['P'][1]+d[1]*s.ga)
         s.stars=None
     def frame(s,t):
-        p=s.p; o=s.o; reveal(p.I[0],p.I[1],s.T,t,o,.16,.22); r=np.array(MUD['P'])+s.d*(MUD['v']*(t-MUD['t0'])-s.OFF); X,Y,z=p.px(*r); S=sprite(f'{KF_()}wmud/{int(round((t-MUD["t0"])*24))%36:03d}.npz'); q=S.shape[0]/1400; cx,cy=700*q,1234*q; k=(p.f/z)/(s.f*q/s.dp); hh=int(1.75*p.f/z); w=int(.75*p.f/z)
+        p=s.p; o=s.o; reveal(p.I[0],p.I[1],s.T,t,o,.16,.22); a_=MUD['v']*(t-MUD['t0'])-s.OFF; r=np.array(MUD['P'])+s.d*a_; X,Y,z=p.px(*r,float(np.interp(a_,s.ga,s.gz))); S=sprite(f'{KF_()}wmud/{int(round((t-MUD["t0"])*24))%36:03d}.npz'); q=S.shape[0]/1400; cx,cy=700*q,1234*q; k=(p.f/z)/(s.f*q/s.dp); hh=int(1.75*p.f/z); w=int(.75*p.f/z)
         j=(s.St<t)&(s.St>t-4.1); mirror(o,p.X,p.Y,p.Z,-.004,S,cx,cy,k,X,Y,max(0,int(Y-.08*hh)),min(H,int(Y+hh*1.1)),max(0,int(X-w*3)),min(W,int(X+w*3)),2.05,s.St[j].astype(np.float32),s.S[j,0].astype(np.float32),s.S[j,1].astype(np.float32),t,R256,1.)
         o=o.copy(); haze(o,p.a,p.z,s.sky,1500.,s.hc); q_,x0,y0=place(S,cx,cy,X,Y,k); put(o,q_,x0,y0); return zoom(o,1+.05*(t-66)/9,W*.60,H*.42)
 class Print:
@@ -112,10 +118,10 @@ def mount(o,S,hx,hy,s,hc): # 立体で描いた火山を、遠くの空気ごし
     h,w=S.shape[:2]; k=s/1000./(w/5600.); q,x0,y0=place(S,w/2,h/2+w*500/5600.,hx,hy,k); v=((hy-(np.arange(q.shape[0])+y0))/s)[:,None,None].astype(np.float32); f=np.clip(.40+.34*np.exp(-np.clip(v,0,2)/.22),0,.97).astype(np.float32); q[...,:3]=q[...,:3]*(1-f)+q[...,3:]*hc*f; put(o,q,x0,y0)
 class Ash:
     def __init__(s): # 火山灰の原。背の高い影と小さな影が、手をつないで横切る
-        s.p=p=Plate('ash'); A=ASH; tall=A['t0']+A['dt']*np.round((p.X-A['x0'])/A['step']); small=A['t2']+A['dt2']*np.round((p.X-A['x0']-.28)/A['step2']); s.T=np.where(p.Y>9.19,tall,small).astype(np.float32); sk=Sky('overcast_soil',.40); s.sky=sk(p.M,p.f); s.hc=sk.at(0,2.).astype(np.float32); s.o=np.empty((H,W,3),np.float32); d=np.load(f'{KF_()}wash_shadow.npz'); s.sh=d['s'].astype(np.float32); s.bx=d['box']; s.S=float(d['S']); g=np.random.default_rng(3); n=7500; s.fl=(g.uniform(-9,9,n),1.2+15*g.random(n)**1.25,g.uniform(0,6,n),g.uniform(.38,.62,n),g.uniform(0,6.28,(n,2)),g.uniform(.0030,.0080,n)); s.hy=p.px(0,9e3,0)[1]; s.v=sprite(f'{KF_()}volcano.npz')
+        s.p=p=Plate('ash'); A=ASH; tall=A['t0']+A['dt']*np.round((p.X-A['x0'])/A['step']); small=A['t2']+A['dt2']*np.round((p.X-A['x0']-.28)/A['step2']); s.T=np.where(p.Y>9.19,tall,small).astype(np.float32); sk=Sky('overcast_soil',.40); s.sky=sk(p.M,p.f); s.hc=sk.at(0,2.).astype(np.float32); s.o=np.empty((H,W,3),np.float32); d=np.load(f'{KF_()}wash_shadow.npz'); s.sh=d['s'].astype(np.float32); s.bx=d['box']; s.S=float(d['S']); g=np.random.default_rng(3); n=7500; s.fl=(g.uniform(-9,9,n),1.2+15*g.random(n)**1.25,g.uniform(0,6,n),g.uniform(.38,.62,n),g.uniform(0,6.28,(n,2)),g.uniform(.0030,.0080,n)); s.hy=p.px(0,9e3,0)[1]; s.gx=np.linspace(-5.2,4.2,260); s.gz=(p.walkway(s.gx,s.gx*0+A['y'])+p.walkway(s.gx,s.gx*0+A['y']-.42))/2; s.an=anchor((-.4,-10.,1.86),(.12,0,.74),190/36); s.v=sprite(f'{KF_()}volcano.npz')
     def frame(s,t):
         p=s.p; A=ASH; o=s.o; reveal(p.I[0],p.I[1],s.T,t,o,.30,.35); x=A['x0']+A['v']*(t-A['t0'])-.27; i=int(round((t-A['t0'])*24))%96; o=o.copy(); shade(o,p.X,p.Y,p.z,s.sh[i],x+s.bx[0],A['y']+s.bx[2],s.S,.92,np.array([.34,.40,.52],np.float32)); sky=s.sky.copy(); plume(sky,W*.70,s.hy+6,H*.205,t,R256,s.hc*np.array([1.05,.95,.86],np.float32),s.hc*np.array([.33,.33,.37],np.float32),.97); mount(sky,s.v,W*.70,s.hy+4,H*.205,s.hc*np.array([.86,.88,.95],np.float32)); haze(o,p.a,p.z,sky,420.,s.hc*np.array([.93,.93,.96],np.float32))
-        X,Y,z=p.px(x,A['y']); S=sprite(f'{KF_()}wash/{i:03d}.npz'); w=S.shape[0]; k=(p.f/z)/(5.2778*w/10.); q,x0,y0=place(S,.4367*w,.8905*w,X,Y,k); q[...,:3]=q[...,:3]*.97+q[...,3:]*s.hc*.03; put(o,q,x0,y0)
+        X,Y,z=p.px(x,A['y'],float(np.interp(x,s.gx,s.gz))); S=sprite(f'{KF_()}wash/{i:03d}.npz'); w=S.shape[0]; k=(p.f/z)/(190/36*w/s.an[2]); q,x0,y0=place(S,s.an[0]*w,s.an[1]*w,X,Y,k); q[...,:3]=q[...,:3]*.97+q[...,3:]*s.hc*.03; put(o,q,x0,y0)
         a,b,c,v,ph,r=s.fl; dt=t-100.; Zf=(c-v*dt)%6.; Xf=(a+.22*dt+.10*np.sin(dt*1.3+ph[:,0])+9)%18-9; Yf=b; q_=p.M[:3,:3]@np.stack([Xf,Yf+.05*np.sin(dt+ph[:,1]),Zf])+p.M[:3,3:4]; D=-q_[2]; ok=D>.6; X_=(q_[0]/D*p.f+W/2)[ok]; Y_=(-q_[1]/D*p.f+H/2)[ok]; D=D[ok]; R=r[ok]*p.f/D; bl=np.abs(1-9.4/D)*2.2; R2=np.sqrt(R*R+bl*bl+.6); al=np.clip((R/R2)**2*.95,.05,.52)*fade_(t); C=np.tile((s.hc*np.array([.66,.64,.64],np.float32)),(len(D),1)).astype(np.float32); discs(o,X_.astype(np.float32),Y_.astype(np.float32),R2.astype(np.float32),C,al.astype(np.float32),np.full(len(D),.6,np.float32),False)
         return zoom(o,1+.045*(t-105)/12,W*.5,H*.60)
 def fade_(t): return .35+.65*float(ss(105,111,t))

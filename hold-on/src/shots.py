@@ -62,13 +62,14 @@ class Text:
                 continue
             if end: k=dict(size=190 if a<240 else 96,font='cormorant-garamond-500-normal',y=.50 if a<240 else .52,cx=.315 if a<240 else .5)
             if 66<a<75 or 93<a<105: k=dict(y=.112 if a<75 else .135) # 湖とたき火では、人をよけて空へ
+            if 105<a<117: k=dict(y=.884) # 灰の原では、足もとにかからないよう少し下へ
             s.L.append((a,b,Line(x,**k)))
         Y=[]; 
         for a,b,x,l in TL.TEXT:
             if not l: continue
             if Y and Y[-1][2]==l and a-Y[-1][1]<1.2: Y[-1][1]=b
             else: Y.append([a,b,l])
-        s.Y=[(a+(.5 if b-a>2 else .14),b,Line(l.upper(),size=60,track=.18,y=.174 if 66<a<75 else .197 if 93<a<105 else .912)) for a,b,l in Y]
+        s.Y=[(a+(.5 if b-a>2 else .14),b,Line(l.upper(),size=60,track=.18,y=.174 if 66<a<75 else .197 if 93<a<105 else .945 if 105<a<117 else .912)) for a,b,l in Y]
     def dim(s,o,t): # 写真の上の文字は、うしろをやわらかく暗くして読みやすく
         for a,b,l in s.L:
             q=.56 if 42<a<57 else .36 if 178<a<200 else 0 # 写真と、明るい空
