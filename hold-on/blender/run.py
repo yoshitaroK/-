@@ -9,6 +9,18 @@ S={ # 動く場面: (下ごしらえ, 描画, 大きさ, spp, 時刻)
 }
 PL={'mud':(['1','0'],16),'ash':(['1','0'],16),'print':(['wet','d0','d1','d2','d3','d4','d5','d6','d7','d8','d9','d10','d11'],12)} # 足あとの地面
 WK={'wmud':('mud',range(36),1400,14),'wash':('ash',range(96),1100,14)} # 歩く人の画
+def tm(T,p,r): return [(f'{t:g}',lambda f,t=t,i=i: p(f,f'{t:g}',*[f'{T[j]:g}' if 0<=j<len(T) else '-' for j in (i-1,i+1)]),lambda f,o,t=t: r(f,f'{t:g}',o)) for i,t in enumerate(T)]
+def ap(n,T,fl=lambda t:1.): return tm(T,lambda f,t,p,q: ['apes.py',n,f,2,p,t,q],lambda f,t,o: ['sc_apes.py',n,f,t,o,*HI,14,fl(float(t))])
+furl=lambda t: 1.-.93*min(1,max(0,(t-158.9)/2.4))**1.2
+X={ # ほかの場面: (名前, 下ごしらえ, 描画) の並び。下ごしらえが同じなら使い回す
+ 'names':[(a+b,lambda f:['tablet.py',f,1],lambda f,o,a=a,b=b:['sc_tablet.py',f,a,b,o,4608,2592,12]) for a in ('on','off') for b in '12'],
+ 'rest':tm([80.8,84.2,86.4,88.6,90.6,92.,93.4],lambda f,t,p,q:['rest.py',f,2,t,p,q],lambda f,t,o:['sc_rest.py',f,t,o,*HI,12]),
+ 'fire':[(a,lambda f:['camp.py',f,1],lambda f,o,a=a:['sc_camp.py',f,a,o,4096,1456,24]) for a in ('f1','f2','n')],
+ 'fur':tm([140.8,144.,147.,150.,153.4],lambda f,t,p,q:['fur.py',f,3],lambda f,t,o:['sc_fur.py',f,t,o,*HI,16]),
+ 'climb':ap('climb',[131.8,133.,133.8,134.4,135.1,135.9,136.8,137.8,138.5,139.2,139.9,140.6,141.4]),
+ 'stand':ap('stand',[152.8,154.4,155.2,155.8,156.4,157.,157.7,158.5,159.4,160.3,161.2,162.2],furl),
+ 'canopy':[(f'{t:g}',lambda f:None,lambda f,o,t=t:['sc_canopy.py',f'{t:g}',o,*HI,10]) for t in (122.8,124.6,126.4,128.2)],
+}
 def sh(*a): return subprocess.run([str(x) for x in a],capture_output=True,text=True)
 def done(n,t0,o,*r): print(n,'%.0f秒'%(time.time()-t0),'OK' if os.path.exists(o) else 'NG '+' '.join(x.stderr[-400:] for x in r),flush=True)
 if __name__=='__main__':
@@ -28,6 +40,13 @@ if __name__=='__main__':
                 o=f'{O}{sc}_{x}'
                 if os.path.exists(o+'.npz'): continue
                 t0=time.time(); a=sh(sys.executable,f'{D}/plain.py',sc,f,1) if not os.path.exists(f) else sh('true'); q=sh(*PY,f'{D}/sc_plain.py',sc,f,x,o,3840,2160,spp); done(f'{sc} {x}',t0,o+'.npz',a,q)
+            if os.path.exists(f): os.remove(f)
+        elif sc in X:
+            f=f'{HB}k/{sc}.npz'; last=None
+            for st,p,r in X[sc]:
+                o=f'{O}{sc}_{st}'
+                if os.path.exists(o+'.npz'): continue
+                t0=time.time(); c=p(f); a=sh(sys.executable,f'{D}/{c[0]}',*c[1:]) if c and c!=last else sh('true'); last=c; c=r(f,o); q=sh(*PY,f'{D}/{c[0]}',*c[1:]); done(f'{sc} {st}',t0,o+'.npz',a,q)
             if os.path.exists(f): os.remove(f)
         elif sc in WK:
             n,R,w,spp=WK[sc]; os.makedirs(O+sc,exist_ok=True); R=[i for i in R if not os.path.exists(f'{O}{sc}/{i:03d}.npz')]

@@ -10,11 +10,11 @@ SHOT=[ # 名前, 始まりの小節, 終わりの小節(その頭まで)
  ('line1',61,63),('line2',63,65),('line3',65,67),('line4',67,69),('line5',69,72),('earth',72,75),
  ('home',75,80),('end',80,85)]
 TEXT=[ # 始まり(秒), 終わり(秒), 文, 小さな年の表示
- (7.2,12.2,'You were born with your hands closed.',''),
- (22.6,27.0,'Touch a newborn’s palm, and it holds on.',''),
+ (7.2,12.2,'You were born|with your hands closed.',''),
+ (22.6,27.0,'Touch a newborn’s palm,|and it holds on.',''),
  (28.2,31.6,'No one teaches it.',''),
- (33.2,38.2,'So who is it holding on to?',''),
- (39.3,41.7,'Your mother.','2000'),(42.3,44.7,'Her mother.','1975'),(45.1,46.4,'Hers.','1950'),(46.6,47.9,'Hers.','1925'),
+ (33.2,38.2,'So who is it|holding on to?',''),
+ (39.3,41.7,'Your mother.',''),(42.3,44.7,'Her mother.','1940'),(45.05,46.45,'Hers.','1923'),(46.55,47.95,'Hers.','1906'),
  (51.0,56.4,'8 mothers ago, the photographs stop.','200 years'),
  (59.0,65.2,'200 mothers ago, the names stop.','5,000 years'),
  (67.2,72.4,'400 mothers ago, someone carried a child','10,000 years'),(72.4,75.0,'across a mile of mud.','10,000 years'),

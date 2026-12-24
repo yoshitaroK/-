@@ -8,15 +8,27 @@
 - 史実は出典を確かめたものだけ使う。MakeHuman のデータは使わない。実在の人物に似せない
 - 12/25 3:51 JST に再開の予約ずみ(ユーザーの希望)
 
-## いまの状態(12/25 0:20)
-- ユーザーは「20時間かけよう」と了承ずみ。朝までに急がず、最高画質で全編を仕上げる
-- 音楽 v1 と効果音ができている(`music/`)。仕上げプログラム `src/core.py` も動く(4K 1コマ約1.7秒)
-- 手: Blender Studio の人体モデルから左手を取り出し、関節・新生児への変形・指をにぎる計算・肌と産毛まで動いた(`blender/hand.py, grip.py, skin.py`)。爪とシワを直している最中
-- 使うサイトの許可はすべてもらった(Poly Haven, Blender, NASA, Wikimedia Commons, The Met, Cleveland Museum, 米議会図書館 など)。追加の申請はしない約束
+## いまの状態(12/25 3:00 JST)
+- ユーザーは「20時間かけよう」と了承ずみ。目標は 12/25 19:40 JST(10:40 UTC)までに全編を完成・検品・納品
+- 手(閉じた手〜にぎる)の4K静止画は 24.6秒の分までできた。続きは裏の列で描いている。間のコマづくり・写真・文字まで通しで確かめ、見た目は合格
+- 本物の写真は 1940, 1923, 1906, 約1867, 約1862, 約1855, 約1855年の7枚(`src/photos.py`)。人には手を加えない
+- 試し描きで合格: 5つの列、歩く人、泥と灰の地面、森の尾根、毛皮、登る母、立ち上がる姿、洞窟、粘土板、たき火(炎は `src/flame.py` で作り直した)。最後の手(`blender/home.py`)は形ができ、カメラを直しているところ
+- 音楽 v1 と効果音ずみ(`music/`)。史実でまだ確かめていないもの: 最初の写真(1826〜27年)、いちばん古い名前(クシム、約5000年前)、火(約100万年前、Wonderwerk)、ラエトリ(366万年前)
+
+## 描画の列(止まっていたら、これを裏で動かす。できた分は飛ばす。1回2時間まで)
+```
+cd $H; for i in 1 2; do nice -n 12 python3 blender/run_hand.py; done
+nice -n 12 python3 blender/run.py names rest fire line1 line2 line3 line4 line5 mud ash print wmud wash
+for i in 1 2; do nice -n 12 python3 blender/run_embrace.py; done
+nice -n 12 python3 blender/run.py fur climb stand canopy home
+```
+(`blender/` は `/home/user/-/hold-on/blender/`。同時に重い試し描きをするとメモリ不足で落ちる)
 
 ## 次にやること
-1. 手の仕上げ(爪・シワ)→ `closed` `grip` `home` の静止画を本番画質で描く(裏で長く回す)
-2. 森と毛皮 → 3. 風景(白い湖・洞窟・火・灰・草原・列・地球)→ 4. 写真(1825〜2000年の本物の写真、パブリックドメイン)と粘土板 → 5. `src/shots.py` で全編をつなぐ → 6. 本番・検品・納品(4Kファイル+ページ)
+1. たき火・最後の手・登る母の明るさを小さく試し描きして、列に入れる
+2. `src/shots.py`(全場面の組み立て)を、場面ごとに仕上げる: hand, photo, names ができた。mud, print, ash は `src/plains.py`、fire は `src/fire.py`。残り: rest, canopy, climb, fur, stand, reach/held, line1〜5, earth, home, end
+3. 12/25 15:00 JST(06:00 UTC)ごろまでに本番の書き出しを始める: `python3 src/shots.py render 区間...` → `$H/seg/*.mkv` → つないで音をのせる
+4. 検品 → 4Kファイルとページで納品
 
 ## 作業フォルダの作り直し方($H が消えたとき)
 1. `python3.13 -m venv $H/bl && $H/bl/bin/pip install bpy==5.3.1 --extra-index-url https://download.blender.org/pypi/ numpy scipy pillow`
@@ -26,6 +38,8 @@
 
 ## 素材と権利
 - Human Base Meshes(Blender Studio)CC0 / Poly Haven(HDRI・質感・草木)CC0 / NASA の地球と星空(パブリックドメイン)
+- 写真: 米国議会図書館(Dorothea Lange 1940年ごろ / Keystone View Co. 1923年 / ノームの母子 1906年ごろ、いずれも No known restrictions)、クリーブランド美術館 CC0(2003.293, 2002.31, 2001.5 Frénet, 1999.23)
+- 楔形文字の字形: Noto Sans Cuneiform(OFL)/ 天の川: Poly Haven「rogland_clear_night」CC0 / 地球の画像: NASA Blue Marble ほか(npm three-globe に入っているもの)
 - Salamander Grand Piano(CC-BY 3.0、要表示)/ VSCO 2 CE・VCSL CC0 / MuseScore General MIT / EB Garamond・Cormorant OFL
 
 ## 仕組み

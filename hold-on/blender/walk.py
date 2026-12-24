@@ -20,7 +20,7 @@ def frame(name,i):
         c=root+rt*.215+fw*.02+np.array([0,0,.130]); face=np.degrees(np.arctan2(-rt[1],-rt[0]))+90; g=Fig(**TOT); A=dict(spine=(8,0,0),chest=(10,0,0),neck=(6,0,0),head=(16,10,30),thighL=(-74,-34,0),thighR=(-74,34,0),shinL=(66,0,0),shinR=(66,0,0),footL=(24,0,0),footR=(24,0,0),armL=(-96,14,0),armR=(-62,-16,0),foreL=(-30,0,0),foreR=(-46,0,0)); K=g.build(0,0,0,turn=face,A=A,at=c,t=0.)
         sup=c-np.array([0,0,.075])+rt*.105-fw*.055; M=walker(dict(MUM),ph,1.9,turn,lean=6.,arm=20.,hipw=.6,wind=(.02,.0),t=.3,ikx=dict(armR=(sup,rt*.75-fw*.45-np.array([0,0,.35]))))[1]; Z=[(v,f,np.c_[q[:,:4],np.where(q[:,4]==4,0,q[:,4])]) for v,f,q in (M,K)]; return Z
     if name=='ash':
-        s=i/24.; p1=s/2.; p2=s/1.3333; v=.50
+        s=i/24.; p1=s/2.; p2=(s-.25)/1.3333; v=.50
         x2=.30+.02*np.sin(2*np.pi*p1); y2=-.42; f1=Fig(**TALL); S1,S2=shoulder(f1),shoulder(Fig(**SMALL)); M=np.array([.17+.015*np.sin(2*np.pi*p1),-.235,.60+.010*np.sin(4*np.pi*p1)])
         A1=walker(dict(TALL),p1,v*2.,90.,0.,0.,crouch=.020,lean=8.,arm=16.,hipw=.6,hands=(None,M))[1]; A2=walker(dict(SMALL),p2,v*1.3333,90.,x2,y2,crouch=.012,lean=7.,arm=18.,hipw=.6,hands=(M,None))[1]; return [A1,A2]
 if __name__=='__main__':
