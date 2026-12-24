@@ -26,7 +26,7 @@ if __name__=='__main__':
     for q,p in zip(('uhd','hd'),sys.argv[1:3]):
         init,fr=read(p); at={round(f[0][1]*FPS/12288):i for i,f in enumerate(fr)}; ix=[at[c] for c in CUTS]+[len(fr)]; audio.append([fr[i][0][2] for i in ix[:-1]]); os.makedirs(f'{out}/{q}',exist_ok=True); [os.remove(f) for f in glob.glob(f'{out}/{q}/*')]
         for n,(i,j) in enumerate(zip(ix,ix[1:])): d=init+b''.join(f[1] for f in fr[i:j]); open(f'{out}/{q}/{n:02d}.mp4','wb').write(d); T[n].append(len(d)//1000)
-    assert audio[0]==audio[1],'音の切れ目がそろっていない'
+    assert all(abs(x-c*2000)<=6144 for q in audio for x,c in zip(q,CUTS)),'音の切れ目が、絵の切れ目から離れすぎている' # 画質を変えるときは開き直すので、2つの画質の間でそろっていなくてよい
     s=open(D+'/../page/index.html',encoding='utf-8').read(); s=s.replace('__KEYS__',keys).replace('__AV1__',av1).replace('__CUT__',json.dumps(T,separators=(',',':'))); assert '__' not in re.sub(r'\w+__\w+','',s); open(out+'/index.html','w',encoding='utf-8').write(s)
     for k,q in ((1,'uhd'),(2,'hd')): z=[t[k]/1000 for t in T]; print(f'{q}: {len(z)}個、合計{sum(z):.0f}MB、最大{max(z):.1f}MB')
     n=sum(os.path.getsize(os.path.join(a,f)) for a,_,b in os.walk(out) for f in b); print(f'ページ全体 {n} バイト(上限 {2**28}、残り {(2**28-n)/1e6:.1f}MB)')

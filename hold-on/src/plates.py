@@ -35,7 +35,7 @@ def _lerp(A,B,k,o):
         for x in range(A.shape[1]):
             for c in range(4): o[y,x,c]=A[y,x,c]*(1-k)+B[y,x,c]*k
 class Plates:
-    def __init__(s,folder,fog=None,blur={},amp=.055): # fog: (距離, 色)
+    def __init__(s,folder,fog=None,blur={},amp=.07): # fog: (距離, 色)
         s.L={}; s.amp=amp; s.tmp={}
         for k in range(9):
             for e in ('','A','B'):
