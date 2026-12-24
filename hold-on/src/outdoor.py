@@ -12,6 +12,10 @@ def _rays(M,x0,y0,o,n,dec): # 太陽から放射状に流す
                 tot+=k; k*=dec
             o[y,x]=s/tot
 def sunpos(M,f,az,el): a,e=np.radians(az),np.radians(el); d=np.array([np.sin(a)*np.cos(e),np.cos(a)*np.cos(e),np.sin(e)]); c=M[:3,:3]@d; return (c[0]/-c[2]*f+W/2,-c[1]/-c[2]*f+H/2) if c[2]<-.02 else None,d
+def patchy(P,t): # もやの濃い所とうすい所。ゆっくり流れる
+    r=np.random.default_rng(4); n=0; X=(P[...,0]-t*1.6).astype(np.float32); Y=P[...,1].astype(np.float32)
+    for k,(sc,am) in enumerate(((150.,.55),(62.,.30),(27.,.15))): a=r.random((64,64)).astype(np.float32); u=(X/sc)%64; v=(Y/(sc*1.7))%64; b=np.pad(a,((2,3),(2,3)),mode='wrap'); n=n+am*cv2.remap(b,u+2,v+2,cv2.INTER_CUBIC)
+    return np.clip((n-.5)*3.2+.85,.12,2.4)
 class Out(Seq):
     def __init__(s,name,times,sky,gain=1.,sun=(0.,5.),suncol=(1.,.62,.34),glow=1.,disc=0.,fog=None,rays=.0,skytint=(1,1,1),skyrot=0.,water=False,haze=.0,**k): # fog: (距離, 高さ, 底, 濃さ, 色)
         super().__init__(name,times,back=2e4,**k); s.sky=Sky(sky,gain,skytint,rot=skyrot); s.sun=sun; s.sc=np.array(suncol,np.float32); s.gl=glow; s.disc=disc; s.fog=fog; s.ry=rays; s.water=water; s.bg=s.back; s.hz=haze
@@ -21,7 +25,9 @@ class Out(Seq):
             P=world(K); c=-np.linalg.inv(K.M)[:3,:3]@K.M[:3,3]*1.; C=np.linalg.inv(K.M)[:3,3]; m=(np.abs(P[...,2])<.03)&(K.z<1e4); d=P-C.astype(np.float32); u=(s.water-C[1])/np.maximum(d[...,1],1e-3); zz=C[2]+d[...,2]*u; hit=m&(zz<0)&(zz>-2.1); K.z=np.where(hit,K.z*u,np.where(m,2e4,K.z)).astype(np.float32)
         if new: np.minimum(K.im,9.,out=K.im) # 太陽の照り返しで人がかき消えないように
         if new and s.fog:
-            D,Hh,z0,am,col,amb=(tuple(s.fog)+((0,0,0),))[:6]; P=world(K); C=np.linalg.inv(K.M)[:3,3].astype(np.float32); d=P-C; L=np.linalg.norm(d,axis=-1); dz=np.where(np.abs(d[...,2])<1e-2,1e-2,d[...,2]); e=lambda q: np.exp(-np.clip((q-z0)/Hh,-4,30)); tau=L/D*np.where(np.abs(d[...,2])<2e-2,e(C[2]),np.clip((e(C[2])-e(P[...,2]))/(dz/Hh),0,60)); f=(am*(1-np.exp(-tau))).astype(np.float32); sd=sunpos(K.M,K.f,*s.sun)[1]; ct=np.clip((d@sd.astype(np.float32))/L,-1,1); ph=(0. if len(s.fog)>5 else .35)+(.22 if len(s.fog)>5 else 0.)*np.clip(ct*.5+.5,0,1)+1.1*np.clip(ct,0,1)**6+2.2*np.clip(ct,0,1)**60; F=cv2.resize(f,(W,H),interpolation=cv2.INTER_LINEAR); G=cv2.resize(ph.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); fogmix(K.im,F,G,np.array(col,np.float32),np.array(amb,np.float32))
+            D,Hh,z0,am,col,amb=(tuple(s.fog)+((0,0,0),))[:6]; P=world(K); C=np.linalg.inv(K.M)[:3,3].astype(np.float32); d=P-C; L=np.linalg.norm(d,axis=-1); dz=np.where(np.abs(d[...,2])<1e-2,1e-2,d[...,2]); e=lambda q: np.exp(-np.clip((q-z0)/Hh,-4,30)); tau=L/D*np.where(np.abs(d[...,2])<2e-2,e(C[2]),np.clip((e(C[2])-e(P[...,2]))/(dz/Hh),0,60)); tau=tau*patchy(P,s.t[i]) if s.hz else tau; f=(am*(1-np.exp(-tau))).astype(np.float32); f=1-(1-f)*np.exp(-L/s.hz) if s.hz else f; sd=sunpos(K.M,K.f,*s.sun)[1]; ct=np.clip((d@sd.astype(np.float32))/L,-1,1); ph=(0. if len(s.fog)>5 else .35)+(.22 if len(s.fog)>5 else 0.)*np.clip(ct*.5+.5,0,1)+1.1*np.clip(ct,0,1)**6+2.2*np.clip(ct,0,1)**60; 
+            if len(s.fog)>6: q=s.fog[6]; ct=np.clip(ct,0,1); ph=q[0]*(ct*.5+.5)+q[1]*ct**q[2]+q[3]*ct**q[4] # 光のまとまり方を場面ごとに決める
+            F=cv2.resize(f,(W,H),interpolation=cv2.INTER_LINEAR); G=cv2.resize(ph.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); fogmix(K.im,F,G,np.array(col,np.float32),np.array(amb,np.float32))
         return K
     def back(s,M,f,t):
         o=s.sky(M,f); p,_=sunpos(M,f,*s.sun)
