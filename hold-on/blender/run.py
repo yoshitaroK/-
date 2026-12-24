@@ -43,7 +43,7 @@ if __name__=='__main__':
             for x in st:
                 o=f'{O}{sc}_{x}'
                 if os.path.exists(o+'.npz'): continue
-                t0=time.time(); a=sh(sys.executable,f'{D}/plain.py',sc,f,1) if not os.path.exists(f) else sh('true'); q=sh(*PY,f'{D}/sc_plain.py',sc,f,x,o,3840,2160,spp); done(f'{sc} {x}',t0,o+'.npz',a,q)
+                t0=time.time(); a=sh(sys.executable,f'{D}/plain.py',sc,f,1) if not os.path.exists(f) else sh('true'); q=sh(*PY,f'{D}/sc_plain.py',sc,f,x,o,*(ME if x[0]=='d' else HI),spp); done(f'{sc} {x}',t0,o+'.npz',a,q)
             if os.path.exists(f): os.remove(f)
         elif sc in X:
             f=f'{HB}k/{sc}.npz'; last=None
