@@ -9,11 +9,12 @@ def baby_state(t):
     for i,f in enumerate(FN): d=[.05,0,.05,.1,.16][i]; k=max(ez(164.5+d,165.3+d,t)*(1-ez(166.3+d,167.0+d,t)),ez(168.0+d,168.9+d,t)*(1-ez(170.4+d,172.0+d,t))); a,b,e=[np.array(q[f],float) for q in (FLAT,CURL,REST)]; P[f]=tuple((a*(1-r)+e*r)*(1-k)+b*k)
     y=-9.5*(1-ez(161.6,163.9,t))-1.5*ez(165.1,166.5,t)+2.3*ez(166.6,167.8,t)-3.6*ez(168.7,171.8,t)+.9*ez(174.3,175.6,t); x=-.6*ez(165,167,t)+.5*ez(168.5,171.5,t); z=-1.6*(1-ez(163.0,164.1,t))-.35*ez(166.5,167.,t)*(1-ez(167.3,167.9,t)); br=.05*np.sin(t*1.9); return P,np.array([x,y,z+0*br]),4.*np.sin(t*.5)+6*ez(168.7,171.8,t)
 @lru_cache(maxsize=2)
-def kid(): return G.chubby(Hand('female'),S=.365,fl=(1.02,.98,1.0),kr=1.40,palm=(1.10,1.0,1.28),puff=.13,smooth_it=20,dimple=.05,wrist=.30)
+def kid(): # ふっくらした小さな手。前腕も太く短く見えるように
+    H=G.chubby(Hand('female'),S=.365,fl=(.98,.94,.99),kr=1.52,palm=(1.15,.98,1.36),puff=.18,smooth_it=22,dimple=.055); V=H.V; k=1+.30*sm(.2,-3.2,V[:,1])[:,None]*np.array([1.,1.]); c=np.array([0.,0.]); V[:,[0,2]]=(V[:,[0,2]]-c)*k+c; H.V=V; return H
 @lru_cache(maxsize=12)
 def baby(t):
     H=kid(); P,o,a=baby_state(t); V=G.relax(H,H.pose(P,r=G.RB),20)*KS; R=np.array([[np.cos(np.radians(a)),-np.sin(np.radians(a)),0],[np.sin(np.radians(a)),np.cos(np.radians(a)),0],[0,0,1]]); V=V@R.T; tilt=np.radians(-9); V=V@np.array([[1,0,0],[0,np.cos(tilt),-np.sin(tilt)],[0,np.sin(tilt),np.cos(tilt)]]).T; k=H.V[:,1]>-.5; V=V+o; g=chest(V[k][:,0],V[k][:,1])-V[k][:,2]; V[:,2]+=np.percentile(g,.6)*(1 if t>163.9 else ez(163.0,163.9,t)); return V
-CUP=dict(index=(9,-9,22,11),middle=(10,-2,25,13),ring=(11,1,27,14),pinky=(12,7,27,14),thumb=(14,24,10,8,10)); MIR=np.diag([-1.,1,1]) # 右手にするため左右を返す
+CUP=dict(index=(13,-9,12,6),middle=(14,-3,14,7),ring=(15,4,15,7),pinky=(15,12,16,8),thumb=(14,24,10,8,10)); MIR=np.diag([-1.,1,1]) # 右手にするため左右を返す
 @lru_cache(maxsize=2)
 def adult_base():
     A=Hand('female'); unnail(A,A.V.copy(),FN); q=.93; A.V=A.V*q; A.J={k:v*q for k,v in A.J.items()}; A.prep(A.V); A.sc=q; return A
@@ -39,14 +40,14 @@ def adult_local(t): # 左手の座標での形
 def move(t): # 左手の座標 → 場面(左右を返して右手になる)
     P,R,base=hold_pose(); e=ez(172.9,174.6,t); return R,base+np.array([17.,-10.,-7.])*(1-e)+np.array([0,0,-1.6])*(1-ez(173.8,174.8,t))
 def adult(t): R,b=move(t); return adult_local(t)@R.T+b
-def patch(t,nx=1500,ny=1000): # 胸の肌。触れた所は少しへこむ
-    x=np.linspace(-15,19,nx); y=np.linspace(-11,13,ny); X,Y=np.meshgrid(x,y); Z=chest(X,Y); P=np.stack([X,Y,Z],-1).reshape(-1,3); d=np.zeros(nx*ny); from scipy.ndimage import gaussian_filter,maximum_filter
-    for V in [baby(t)]+([adult(t)] if t>173.8 else []): i=((V[:,0]+15)/34*(nx-1)); j=((V[:,1]+11)/24*(ny-1)); ii,jj=i.round().astype(int),j.round().astype(int); k=(ii>=0)&(jj>=0)&(ii<nx)&(jj<ny); g=np.full((ny,nx),-9.); np.maximum.at(g,(jj[k],ii[k]),V[k,2]); g=maximum_filter(g,9); e=np.clip(g-Z,0,.35); d+=(gaussian_filter(e,7)*1.0).ravel()
+def patch(t,nx=1760,ny=1300): # 胸の肌。触れた所は少しへこむ
+    x=np.linspace(-20,20,nx); y=np.linspace(-13,18,ny); X,Y=np.meshgrid(x,y); Z=chest(X,Y); P=np.stack([X,Y,Z],-1).reshape(-1,3); d=np.zeros(nx*ny); from scipy.ndimage import gaussian_filter,maximum_filter
+    for V in [baby(t)]+([adult(t)] if t>173.8 else []): i=((V[:,0]+20)/40*(nx-1)); j=((V[:,1]+13)/31*(ny-1)); ii,jj=i.round().astype(int),j.round().astype(int); k=(ii>=0)&(jj>=0)&(ii<nx)&(jj<ny); g=np.full((ny,nx),-9.); np.maximum.at(g,(jj[k],ii[k]),V[k,2]); g=maximum_filter(g,9); e=np.clip(g-Z,0,.35); d+=(gaussian_filter(e,7)*1.0).ravel()
     q=np.arange(nx*ny).reshape(ny,nx); F=np.stack([q[:-1,:-1],q[1:,:-1],q[1:,1:],q[:-1,1:]],-1).reshape(-1,4); return P,d,F
 class Maker:
     def __init__(s,lv,st,full=True):
-        H=kid(); A=adult_base(); s.full=full; S=s.b=Dense(H,lv,H.V[:,1]>-6.2 if lv<3 else H.V[:,1]>-4.2); S.wrinkles(1.1,1.,3); S.fine(.008,5.,.8); S.nails(.40,free=.03,wl=.92,ln=.84,fold_=.8); cb=paint(S,**KD); D={'b_F':S.F.astype(np.int32),'b_V0':S.V,**{'b_'+k:v for k,v in cb.items()}}
-        if full: S=s.a=Dense(A,lv,A.V[:,1]>-9.5 if lv<3 else A.V[:,1]>-6); S.wrinkles(.55,.6,5); S.fine(.006,4.,.6); S.nails(1.,FN,free=.04,wl=.82,ln=.92,fold_=.42); ca=paint(S,**SK); D.update({'a_F':S.F[:,::-1].astype(np.int32),'a_V0':S.V,**{'a_'+k:v for k,v in ca.items()}})
+        H=kid(); A=adult_base(); s.full=full; S=s.b=Dense(H,lv,H.V[:,1]>-6.2); S.wrinkles(1.1,1.,3); S.fine(.008,5.,.8); S.nails(.40,free=.03,wl=.92,ln=.84,fold_=.8); cb=paint(S,**KD); D={'b_F':S.F.astype(np.int32),'b_V0':S.V,**{'b_'+k:v for k,v in cb.items()}}
+        if full: S=s.a=Dense(A,lv,A.V[:,1]>-8.5); S.wrinkles(.55,.6,5); S.fine(.006,4.,.6); S.nails(1.,FN,free=.04,wl=.82,ln=.92,fold_=.42); ca=paint(S,**SK); D.update({'a_F':S.F[:,::-1].astype(np.int32),'a_V0':S.V,**{'a_'+k:v for k,v in ca.items()}})
         P,_,F=patch(160.); sc=1.5; W=P+np.stack([noise3(P,3./sc,91+k) for k in range(3)],1)*.05*sc; c1=np.minimum(1,cell(W*np.array([1,.7,1]),8.5/sc,5)/.16); c2=np.minimum(1,cell(W,22./sc,9)/.2); c1=np.minimum(1,cell(W*np.array([1,.7,1]),11./sc,5)/.20); s.pd=(.0021*(c1-1)+.0012*(c2-1)+.0028*fbm(P,3.,3,4)+.03*fbm(P,.5,3,8)).astype(np.float32); big=fbm(P,.35,4,11)[:,None]; mid=fbm(P,1.6,4,12)[:,None]; fin=fbm(P,7.,3,13)[:,None]; C=lambda c:np.array(c)[None]; r=np.clip(.25+.55*big+.3*mid,0,1); c=C(SK['tone'])*(1-r)+C(SK['red'])*r; c=c*(1+.14*fin+.09*mid)*(1-.12*(1-c1))[:,None] if c1.ndim==1 else c; mo=cell(P,.42,77); sp_=sm(.62,.95,noise3(P,2.6,78))*sm(.25,.7,noise3(P,.6,79)); c=c*(1-.35*sp_[:,None]); D.update(c_F=F.astype(np.int32),c_col=np.c_[np.clip(c,0,.9),np.ones(len(c))].astype(np.float32),c_ro=np.clip(.43+.09*fin[:,0]+.06*mid[:,0]+.05*(1-c1),.25,.8).astype(np.float32),c_V0=P.astype(np.float32)); np.savez(st,**D); s.N=None
     def make(s,out,t,tp=None,tn=None):
         D={}

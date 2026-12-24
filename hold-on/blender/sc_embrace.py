@@ -1,8 +1,9 @@
 """reach, held: python sc_embrace.py 固定.npz 形.npz 時刻 出力 幅 高さ spp"""
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from bl import *; import skin as K
 def ez(a,b,x): x=min(1,max(0,(x-a)/(b-a))); return x*x*(3-2*x)
-def cam(t):
-    k=ez(161.5,173,t); m=ez(173.2,181,t); d=Vector((.30-.10*k-.05*m,-.62+.14*k+.12*m,-1.)).normalized(); T=Vector((.2+.6*m,.6+.5*k+.2*m,.1)); L=40-6*k+15*m; f=Vector((-.4,2.0-1.2*ez(168.7,171.8,t),-.9)).lerp(Vector((.2,1.5,-3.)),ez(173.6,175.,t)); return T+d*L,T,85,2.6,f,(0,1,0)
+def cam(t): # 小さな手がのぼってくるのを低い所から見て、包む手が来るあいだに、上からの眺めへゆっくり回りこむ
+    k=ez(161.5,173,t); m=ez(168.5,176,t); n=ez(175,181.8,t); v=lambda a,b,u: Vector(a).lerp(Vector(b),u); d=v(v((.26,-.44,-1.),(.16,-.34,-1.),k).normalized(),Vector((-.25,0.,-1.)).normalized(),m).normalized(); T=v(v((.1,3.3,.0),(-.1,2.7,0.),k),(-1.2,1.9,0.),m); L=(54-7*k)*(1-m)+45*m+3.5*n; f=v((-.4,2.0-1.2*ez(168.7,171.8,t),-.9),(.2,1.5,-3.),ez(173.6,175.,t))
+    return T+d*L,T,85,2.6,f,(0,1,0)
 def scene(st,npz,t,w,h,spp):
     s=reset(w,h,spp,6); s.render.film_transparent=True; world((.10,.12,.17),.55); g={**np.load(st),**np.load(npz)}; A=lambda p,z=('col','ro','nm','dn','dp'):{k:g[p+'_'+k] for k in z if p+'_'+k in g}
     ms=K.skin('sk',.22,.12); mesh('b',g['b_V'],g['b_F'],ms,attrs=A('b')); mesh('c',g['c_V'],g['c_F'],ms,attrs=A('c'))
