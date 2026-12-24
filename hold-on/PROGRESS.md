@@ -8,15 +8,29 @@
 - 史実は出典を確かめたものだけ使う。MakeHuman のデータは使わない。実在の人物に似せない
 - 12/25 3:51 JST に再開の予約ずみ(ユーザーの希望)
 
-## いまの状態
-- 12/24 23:45 道具の用意と、手の画質の試験中
+## いまの状態(12/25 0:20)
+- ユーザーは「20時間かけよう」と了承ずみ。朝までに急がず、最高画質で全編を仕上げる
+- 音楽 v1 と効果音ができている(`music/`)。仕上げプログラム `src/core.py` も動く(4K 1コマ約1.7秒)
+- 手: Blender Studio の人体モデルから左手を取り出し、関節・新生児への変形・指をにぎる計算・肌と産毛まで動いた(`blender/hand.py, grip.py, skin.py`)。爪とシワを直している最中
+- 使うサイトの許可はすべてもらった(Poly Haven, Blender, NASA, Wikimedia Commons, The Met, Cleveland Museum, 米議会図書館 など)。追加の申請はしない約束
 
 ## 次にやること
-1. 手(新生児・大人)の写真画質の確認 → 2. 森と毛皮 → 3. 風景 → 4. 4K合成プログラム → 5. 音楽 → 6. 本番・検品・納品
+1. 手の仕上げ(爪・シワ)→ `closed` `grip` `home` の静止画を本番画質で描く(裏で長く回す)
+2. 森と毛皮 → 3. 風景(白い湖・洞窟・火・灰・草原・列・地球)→ 4. 写真(1825〜2000年の本物の写真、パブリックドメイン)と粘土板 → 5. `src/shots.py` で全編をつなぐ → 6. 本番・検品・納品(4Kファイル+ページ)
+
+## 作業フォルダの作り直し方($H が消えたとき)
+1. `python3.13 -m venv $H/bl && $H/bl/bin/pip install bpy==5.3.1 --extra-index-url https://download.blender.org/pypi/ numpy scipy pillow`
+2. 人体モデル: download.blender.org の Human Base Meshes v1.4.1(CC0)を `$H/hbm.blend` に。全身の頂点を書き出し、`blender/arm_extract.py` で腕を切り出す(`arm_female.npz` `arm_male.npz`)
+3. 音: `export JB=$H/mus; cd music; python3 score.py & python3 sfx.py & wait; python3 mix.py` → `$H/mus/music.wav`
+4. 文字: `$H/fonts/` に EB Garamond 400 と Cormorant Garamond 500(OFL、npm の @fontsource から)
+
+## 素材と権利
+- Human Base Meshes(Blender Studio)CC0 / Poly Haven(HDRI・質感・草木)CC0 / NASA の地球と星空(パブリックドメイン)
+- Salamander Grand Piano(CC-BY 3.0、要表示)/ VSCO 2 CE・VCSL CC0 / MuseScore General MIT / EB Garamond・Cormorant OFL
 
 ## 仕組み
 - 絵: Blender 5.3 の Cycles(`pip install bpy==5.3.1`、Python 3.13)で、本物の光の計算をした高精細の画像を描く。光源ごと・奥行きごとに分けて書き出す
-- 動き: 自作の合成プログラム(C++/ISPC)が、その画像を立体のまま 4K・24コマで動かす(カメラ、火のゆらぎ、灰・火の粉・ちり、文字、フィルムの粒)
+- 動き: 自作の合成プログラム(`src/core.py`)が、静止画のあいだを画素ごとの動きの向きで補間して 4K・24コマで動かす(カメラ、火のゆらぎ、灰・火の粉・ちり、文字、フィルムの粒)
 - 音: 前作 `jingai/music` のしくみを使って作曲・合成
 - 作業フォルダ(gitには入れない): `/tmp/claude-0/s/475846330181/scratchpad/h`(以下 `$H`)。Blender の Python は `$H/bl/bin/python`
 

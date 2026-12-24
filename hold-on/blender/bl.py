@@ -1,0 +1,42 @@
+"""Blender(Cycles)の共通の道具"""
+import bpy,numpy as np,time,os,sys,warnings; from mathutils import Vector,Matrix; warnings.filterwarnings('ignore')
+HB=os.environ.get('HB','/tmp/claude-0/s/475846330181/scratchpad/h')+'/'
+def reset(w=960,h=540,spp=16,bounces=4,view='AgX'):
+    bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene; r=s.render; r.engine='CYCLES'; r.resolution_x,r.resolution_y=w,h; r.resolution_percentage=100; c=s.cycles; c.samples=spp; c.use_adaptive_sampling=True; c.adaptive_threshold=.02; c.use_denoising=True; c.denoiser='OPENIMAGEDENOISE'; c.denoising_input_passes='RGB_ALBEDO_NORMAL'; c.denoising_prefilter='ACCURATE'; c.max_bounces=bounces; c.diffuse_bounces=min(3,bounces); c.glossy_bounces=min(3,bounces); c.transmission_bounces=6; c.transparent_max_bounces=24; c.caustics_reflective=c.caustics_refractive=False; c.sample_clamp_indirect=6.; c.use_light_tree=True; r.use_persistent_data=True; r.threads_mode='AUTO'; s.view_settings.view_transform=view; s.unit_settings.scale_length=.01; w_=bpy.data.worlds.new('w'); s.world=w_; w_.use_nodes=True; w_.node_tree.nodes['Background'].inputs[0].default_value=(0,0,0,1); return s
+def world(col,st=1.): b=bpy.context.scene.world.node_tree.nodes['Background']; b.inputs[0].default_value=(*col,1); b.inputs[1].default_value=st
+def hdri(path,st=1.,rot=0.,sat=1.,tint=(1,1,1),cam=True):
+    nt=bpy.context.scene.world.node_tree; n=nt.nodes; e=n.new('ShaderNodeTexEnvironment'); e.image=bpy.data.images.load(path); m=n.new('ShaderNodeMapping'); t=n.new('ShaderNodeTexCoord'); m.inputs['Rotation'].default_value[2]=rot; nt.links.new(t.outputs['Generated'],m.inputs[0]); nt.links.new(m.outputs[0],e.inputs[0]); h=n.new('ShaderNodeHueSaturation'); h.inputs['Saturation'].default_value=sat; nt.links.new(e.outputs[0],h.inputs['Color']); x=n.new('ShaderNodeMix'); x.data_type='RGBA'; x.blend_type='MULTIPLY'; x.inputs[0].default_value=1; x.inputs[7].default_value=(*tint,1); nt.links.new(h.outputs[0],x.inputs[6]); b=n['Background']; nt.links.new(x.outputs[2],b.inputs[0]); b.inputs[1].default_value=st
+    if not cam: lp=n.new('ShaderNodeLightPath'); q=n.new('ShaderNodeBackground'); q.inputs[0].default_value=(0,0,0,1); mx=n.new('ShaderNodeMixShader'); nt.links.new(lp.outputs['Is Camera Ray'],mx.inputs[0]); nt.links.new(b.outputs[0],mx.inputs[1]); nt.links.new(q.outputs[0],mx.inputs[2]); nt.links.new(mx.outputs[0],n['World Output'].inputs[0])
+def mesh(name,V,F,mat=None,smooth=True,attrs={}):
+    V=np.asarray(V,np.float32); F=np.asarray(F,np.int32); me=bpy.data.meshes.new(name); n,k=F.shape; me.vertices.add(len(V)); me.vertices.foreach_set('co',V.ravel()); me.loops.add(n*k); me.loops.foreach_set('vertex_index',F.ravel()); me.polygons.add(n); me.polygons.foreach_set('loop_start',np.arange(n,dtype=np.int32)*k); me.update(calc_edges=True); 
+    if smooth: me.shade_smooth()
+    for a,v in attrs.items():
+        v=np.asarray(v,np.float32); t='FLOAT' if v.ndim==1 else ('FLOAT_VECTOR' if v.shape[1]==3 else 'FLOAT_COLOR'); q=me.attributes.new(a,t,'POINT'); q.data.foreach_set('value' if v.ndim==1 else ('vector' if v.shape[1]==3 else 'color'),v.ravel())
+    o=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(o); 
+    if mat: me.materials.append(mat)
+    return o
+def aim(o,l,t,roll=0.,up=(0,0,1)):
+    o.location=l; z=(Vector(l)-Vector(t)).normalized(); x=Vector(up).cross(z); x=x.normalized() if x.length>1e-4 else Vector((1,0,0)); y=z.cross(x); o.rotation_euler=(Matrix((x,y,z)).transposed()@Matrix.Rotation(roll,3,'Z')).to_euler(); return o
+def area(l,t,size,power,col=(1,1,1),size_y=None,cam=False,group=None,spread=None):
+    d=bpy.data.lights.new('L','AREA'); d.size=size; d.energy=power; d.color=col
+    if size_y: d.shape='RECTANGLE'; d.size_y=size_y
+    if spread: d.spread=spread
+    o=bpy.data.objects.new('L',d); bpy.context.scene.collection.objects.link(o); o.visible_camera=cam
+    if group: o.lightgroup=group
+    return aim(o,l,t)
+def sun(dirn,power,col=(1,1,1),ang=.53,group=None): d=bpy.data.lights.new('S','SUN'); d.energy=power; d.color=col; d.angle=np.radians(ang); o=bpy.data.objects.new('S',d); bpy.context.scene.collection.objects.link(o); aim(o,(0,0,0),dirn); o.lightgroup=group or ''; return o
+def camera(l,t,lens=85,fstop=None,focus=None,roll=0.,sensor=36.,up=(0,0,1)):
+    s=bpy.context.scene; c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); s.collection.objects.link(o); aim(o,l,t,roll,up); c.lens=lens; c.sensor_width=sensor; c.clip_start=.05; c.clip_end=1e6; s.camera=o
+    if fstop: c.dof.use_dof=True; c.dof.aperture_fstop=fstop; c.dof.focus_distance=focus if focus else (Vector(t)-Vector(l)).length; c.dof.aperture_blades=0
+    return o
+def mat(name,f=None): m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; f and f(nt,nt.nodes,nt.nodes['Principled BSDF'],lambda a,b: nt.links.new(a,b)); return m
+def clay(col=(.62,.5,.44),r=.42): return mat('clay',lambda nt,n,b,l:(setattr(b.inputs['Base Color'],'default_value',(*col,1)),setattr(b.inputs['Roughness'],'default_value',r)))
+def go(path,quiet=True):
+    s=bpy.context.scene; s.render.filepath=path; t=time.time()
+    if quiet: fd=os.dup(1); nul=os.open(os.devnull,os.O_WRONLY); sys.stdout.flush(); os.dup2(nul,1)
+    try: bpy.ops.render.render(write_still=True)
+    finally:
+        if quiet: os.dup2(fd,1); os.close(fd); os.close(nul)
+    return time.time()-t
+def sheet(files,out,cols=3,w=None):
+    from PIL import Image; a=[Image.open(f).convert('RGB') for f in files]; W,H=a[0].size; r=(w/W) if w else 1; W,H=int(W*r),int(H*r); m=Image.new('RGB',(W*min(cols,len(a)),H*((len(a)+cols-1)//cols))); [m.paste(x.resize((W,H),Image.LANCZOS),((i%cols)*W,(i//cols)*H)) for i,x in enumerate(a)]; m.save(out,quality=90)
