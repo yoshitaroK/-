@@ -35,7 +35,7 @@ hd.normals=nrm
 def ccop(n,F): # Catmull-Clark を疎行列に
     m=len(F); e=np.sort(np.stack([F,np.roll(F,-1,1)],2).reshape(-1,2),1); key=e[:,0].astype(np.int64)*n+e[:,1]; uk,inv,cnt=np.unique(key,return_inverse=True,return_counts=True); inv=inv.reshape(-1); E=np.stack([uk//n,uk%n],1).astype(np.int64); k=len(E); fi=np.repeat(np.arange(m),4); o=np.ones
     Fm=sp.csr_matrix((o(4*m)/4,(fi,F.ravel())),(m,n)); Em=sp.csr_matrix((o(2*k)/2,(np.tile(np.arange(k),2),E.T.ravel())),(k,n)); bn=cnt==1; ef=sp.csr_matrix((o(4*m),(inv,fi)),(k,m)); In=sp.diags((~bn).astype(float)); Ep=In@(.5*Em+.25*(ef@Fm))+sp.diags(bn.astype(float))@Em
-    vf=sp.csr_matrix((o(4*m),(F.ravel(),fi)),(n,m)); N=np.maximum(np.asarray(vf.sum(1)).ravel(),1); ve=sp.csr_matrix((o(2*k),(E.T.ravel(),np.tile(np.arange(k),2))),(n,k)); ne=np.maximum(np.asarray(ve.sum(1)).ravel(),1); Vp=sp.diags(1/N)@(sp.diags(1/N)@(vf@Fm)+sp.diags(2/ne)@(ve@Em)+sp.diags(N-3.))
+    vf=sp.csr_matrix((o(4*m),(F.ravel(),fi)),(n,m)); n0=np.asarray(vf.sum(1)).ravel(); N=np.maximum(n0,1); ve=sp.csr_matrix((o(2*k),(E.T.ravel(),np.tile(np.arange(k),2))),(n,k)); ne=np.maximum(np.asarray(ve.sum(1)).ravel(),1); Vp=sp.diags(1/N)@(sp.diags(1/N)@(vf@Fm)+sp.diags(2/ne)@(ve@Em)+sp.diags(np.where(n0==0,1.,N-3.))) # 面のない点は動かさない(前は細かくするたびに−2倍へ飛んでいた)
     Eb=E[bn]
     if len(Eb): A=sp.csr_matrix((o(2*len(Eb)),(np.r_[Eb[:,0],Eb[:,1]],np.r_[Eb[:,1],Eb[:,0]])),(n,n)); kb=np.asarray(A.sum(1)).ravel()>0; Vp=sp.diags((~kb).astype(float))@Vp+sp.diags(kb.astype(float))@(.75*sp.eye(n)+.125*A)
     ei=inv.reshape(m,4); G=np.stack([F,n+ei,np.repeat((n+k+np.arange(m))[:,None],4,1),n+np.roll(ei,1,1)],2).reshape(-1,4); M=sp.vstack([Vp,Ep,Fm]).tocsr().astype(np.float32); M.eliminate_zeros(); return M,G

@@ -20,7 +20,10 @@ def acacia(seed): # 傘のような形の木
     for e,s in D: # 葉の小さなかたまり
         n=int(5200*s); a=r.uniform(0,6.283,n); q=s*np.sqrt(r.random(n)); p=e+np.c_[q*np.cos(a),q*np.sin(a),r.normal(0,.10,n)*s+.16*(1-(q/s)**2)]; p=p[r.random(n)<.55+.45*np.sin(p[:,0]*5)*np.sin(p[:,1]*5+1)]; n=len(p); w=r.uniform(.022,.06,n); t=r.normal(0,1,(n,3)); t/=np.linalg.norm(t,axis=1,keepdims=True); b=np.cross(t,r.normal(0,1,(n,3))); b/=np.linalg.norm(b,axis=1,keepdims=True); v=np.stack([p-t*w[:,None]-b*w[:,None]*.5,p+t*w[:,None]-b*w[:,None]*.5,p+t*w[:,None]+b*w[:,None]*.5,p-t*w[:,None]+b*w[:,None]*.5],1).reshape(-1,3); V.append(v); F.append(np.arange(n*4).reshape(n,4)+k); k+=n*4
     return np.concatenate(V),np.concatenate(F)
-def savanna(clear=.62,cy=-5.2,seed=2): # 足もとだけ低い草にする
+TAG=[]; TREE=[] # 草の株と奥行き、木(層に分けて描くとき用)
+def soil(name,y0=-7.,y1=893.): # 地面(奥行き y0〜y1 の帯)
+    u=np.linspace(0,1,300)**2.4*900-7; u=np.unique(np.clip(u,y0,y1)); X=np.linspace(-1,1,240); P=np.array([[a*(18+.75*(b+7)),b,.035*np.sin(b*.8+a*9)*np.sin(b*.31+2)*(1 if b<60 else .5)] for b in u for a in X]); q=np.arange(len(u)*240).reshape(len(u),240); return mesh(name,P,np.stack([q[:-1,:-1],q[:-1,1:],q[1:,1:],q[1:,:-1]],-1).reshape(-1,4),pbr('soil2','dry_ground_01',.5,(.30,.24,.16),.02))
+def savanna(clear=.62,cy=-5.2,seed=2,ground=True): # 足もとだけ低い草にする
     r=np.random.default_rng(seed); m=straw(); A=[]; lo=[]
     for i in range(6): V,F,C=blade(620,seed*10+i); A.append(mesh(f'gr{i}',V,F,m,attrs=dict(C=C)))
     for i in range(3): V,F,C=blade(900,90+i,.13,.045,.0026); lo.append(mesh(f'gl{i}',V,F,m,attrs=dict(C=C)))
@@ -31,10 +34,10 @@ def savanna(clear=.62,cy=-5.2,seed=2): # 足もとだけ低い草にする
             px,py=x+r.normal(0,.12*st),y+r.normal(0,.14*st); d=np.hypot((px-.05)/1.25,(py+.05)); near=py<-.7; s=st/.46
             if d<clear or (near and abs(px)<1.6): o=lo[k%3]; z=1.
             else: o=A[k%6]; z=min(1.25,.62+.5*r.random()+.02*py)*(.55 if near else 1.)*min(1.,(d-clear)/.8+.45)
-            inst(o,(px,py,-.02),r.uniform(-.5,.5) if o in A else r.uniform(0,6.28),(s*1.05,s*1.05,z*(1+.10*(s-1)))); k+=1; x+=st
+            q_=inst(o,(px,py,-.02),r.uniform(-.5,.5) if o in A else r.uniform(0,6.28),(s*1.05,s*1.05,z*(1+.10*(s-1)))); TAG.append((q_,py)); k+=1; x+=st
         y+=st*.92
     for o in A+lo: o.location=(0,-500,-50)
-    u=np.linspace(0,1,300)**2.4*900-7; X=np.linspace(-1,1,240); P=np.array([[a*(18+.75*(b+7)),b,.035*np.sin(b*.8+a*9)*np.sin(b*.31+2)*(1 if b<60 else .5)-.012*np.hypot(a*18,b)*0] for b in u for a in X]); q=np.arange(300*240).reshape(300,240); mesh('gd',P,np.stack([q[:-1,:-1],q[:-1,1:],q[1:,1:],q[1:,:-1]],-1).reshape(-1,4),pbr('soil2','dry_ground_01',.5,(.30,.24,.16),.02))
+    if ground: soil('gd')
     tm=mat('leaf',lambda nt,n,b,L:(setattr(b.inputs['Base Color'],'default_value',(.035,.032,.016,1)),setattr(b.inputs['Roughness'],'default_value',.9)))
-    for i,(x,yy,s) in enumerate(((-34,118,1.),(-62,190,1.15),(30,150,.92),(74,235,1.2),(-9,330,1.05),(52,420,1.1),(-120,380,1.2))): V,F=acacia(20+i%4); o=mesh(f'ac{i}',V*s,F,tm); o.location=(x,yy,0); o.rotation_euler=(0,0,i*1.7)
+    for i,(x,yy,s) in enumerate(((-34,118,1.),(-62,190,1.15),(30,150,.92),(74,235,1.2),(-9,330,1.05),(52,420,1.1),(-120,380,1.2))): V,F=acacia(20+i%4); o=mesh(f'ac{i}',V*s,F,tm); TREE.append(o); o.location=(x,yy,0); o.rotation_euler=(0,0,i*1.7)
     return k

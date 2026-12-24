@@ -61,7 +61,7 @@ def haze(o,a,z,sky,D,col):
             f=1-np.exp(-z[y,x]/D)
             for c in range(3): o[y,x,c]=(o[y,x,c]*(1-f)+a[y,x]*f*col[c])+(1-a[y,x])*sky[y,x,c]
 def zoom(o,k,cx=W/2,cy=H/2): return o if k<=1.0001 else cv2.warpAffine(o,np.array([[1/k,0,cx-cx/k],[0,1/k,cy-cy/k]],np.float32),(W,H),flags=cv2.INTER_CUBIC|cv2.WARP_INVERSE_MAP,borderMode=cv2.BORDER_REPLICATE)
-GR={'mud':dict(ev=.20,con=1.55,sat=1.35,vig=.32),'print':dict(ev=.0,con=1.15,sat=1.05,vig=.42),'ash':dict(ev=.20,con=1.42,sat=1.15,vig=.36,gr=.014)}
+GR={'mud':dict(ev=.20,con=1.55,sat=1.35,vig=.32),'print':dict(ev=.50,con=1.45,sat=1.30,vig=.42,tint=(1.14,.99,.84)),'ash':dict(ev=.20,con=1.42,sat=1.15,vig=.36,gr=.014)}
 class Mud:
     OFF=.50
     def __init__(s): # 夕暮れの湖のほとり。子を抱いた人が、向こうへ歩いていく

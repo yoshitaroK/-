@@ -1,5 +1,5 @@
 """洞窟(rest)・立ち上がる(stand)・肌の上の手(reach, held)・手をつなぐ列(line1〜5)・最後の手(home)・終わり(end)"""
-from outdoor import *; from fx import *; from plains import zoom,vn,R256; from forest import fogm
+from outdoor import *; from fx import *; from plates import Plates; from plains import zoom,vn,R256; from forest import fogm
 class Rest: # 81〜93秒
     def __init__(s): s.S=Seq('rest',[80.8,84.2,90.6,92.,93.4],back=300.); yy,xx=np.mgrid[0:H//8,0:W//8].astype(np.float32); x,y=xx/(W/8),yy/(H/8); d=((x+.05)*.52-(y+.12)*.60); l=(x+.05)*.75+(y+.12)*.66; s.m=(np.exp(-(d/(.13+.24*l))**2)*np.exp(-l*.9)*ss(-.05,.25,l)).astype(np.float32)
     def __call__(s,t):
@@ -9,19 +9,23 @@ class Fire_: # 93〜105秒
     def __init__(s): import fire; s.g=fire.grade; s.F=fire.Fire(KF_())
     def __call__(s,t): o=s.F.frame(t); return s.g(o*np.float32(fade(t,93.,94.2,104.3,105.)),t,int(t*24))
 def KF_(): import keys; return keys.KF
+class Savanna(Out): # 空 → 奥の草と木の層 →(人)
+    def __init__(s,*a,**k): super().__init__(*a,**k); s.pl=Plates(KF_(),(360.,(.95,.56,.29)),{0:6.,1:1.6})
+    def back(s,M,f,t):
+        o=super().back(M,f,t)
+        for k in range(8,2,-1): s.pl.draw(o,k,M,f,t)
+        return o
 class Stand: # 153〜162秒: 草原で立ち上がる
     T=[152.8,154.4,155.2,155.8,156.4,157.,157.7,158.5,159.4,160.3,161.2,162.2]
-    def __init__(s): s.S=Out('stand',s.T,'qwantani_sunset',gain=.40,skytint=(1.12,.95,.78),sun=(-3.,7.2),glow=.55,fog=(360.,6.,0.,.95,(.92,.55,.28),(.03,.03,.035)),rays=.08,live=s.live); r=np.random.default_rng(9); n=1500; s.p=(r.uniform(157.2,161.6,n),r.normal(.02,.20,n),r.uniform(.25,1.32,n),r.normal(0,.10,n),r.uniform(0,6.28,(n,3)),r.uniform(.5,1.5,n),r.uniform(1.6,3.6,n))
-    def live(s,P,t): # 草だけが風にゆれる
-        d=np.hypot(P[...,0]-.05,P[...,1]); k=np.clip((d-.75)/.8,0,1)*np.clip(P[...,2]/.45,0,1.6)**2*(P[...,2]<1.4)*(P[...,1]<80); w=np.sin(t*2.3-P[...,0]*.9-P[...,1]*.35)*.6+np.sin(t*3.9-P[...,0]*2.1+P[...,1]*.8)*.4; D=np.zeros_like(P); D[...,0]=(.050*w+.03*np.sin(t*.8-P[...,0]*.15))*k; D[...,2]=-.010*np.abs(w)*k; return D.astype(np.float32)
+    def __init__(s): s.S=Savanna('stand',s.T,'qwantani_sunset',gain=.40,skytint=(1.12,.95,.78),sun=(-3.,7.2),glow=.55,fog=(360.,6.,0.,.95,(.92,.55,.28),(.03,.03,.035)),rays=.08); r=np.random.default_rng(9); n=1500; s.p=(r.uniform(157.2,161.6,n),r.normal(.02,.20,n),r.uniform(.25,1.32,n),r.normal(0,.10,n),r.uniform(0,6.28,(n,3)),r.uniform(.5,1.5,n),r.uniform(1.6,3.6,n))
     def __call__(s,t):
-        o=s.S.frame(t); M,f=s.S.cam; a,x,z,y,p,b,l=s.p; d=t-a; m=(d>0)&(d<l); # 抜けた毛が、金色の光の粒になって風に流れる
+        o=s.S.frame(t); M,f=s.S.cam; [s.S.pl.draw(o,k,M,f,t,float(ss(154.6,158.2,t))) for k in (2,1,0)]; a,x,z,y,p,b,l=s.p; d=t-a; m=(d>0)&(d<l); # 抜けた毛が、金色の光の粒になって風に流れる
         if m.any():
             d=d[m]; X=x[m]+.30*d**1.4+.05*np.sin(d*2.2+p[m,0]); Z=z[m]+.10*d+.05*np.sin(d*1.7+p[m,1]); Y=y[m]+.06*np.sin(d*1.4+p[m,2]); q=M[:3,:3]@np.stack([X,Y,Z])+M[:3,3:4]; D=-q[2]; u=d/l[m]; A=(np.sin(np.pi*u)**.8*b[m]*(.5+.5*np.sin(d*9+p[m,1]*3))).astype(np.float32); discs(o,(q[0]/D*f+W/2).astype(np.float32),(-q[1]/D*f+H/2).astype(np.float32),(f*.0011/D*b[m]+.8).astype(np.float32),np.tile(np.array([[3.2,1.75,.62]],np.float32),(len(d),1)),np.maximum(A,0)*.55,np.full(len(d),.6,np.float32),True)
         return finish(o,int(t*24),ev=-.08,con=1.40,sat=1.25,vig=.38,bl=.08,hal=.04,thr=1.2)
 class Embrace: # 162〜180秒
     def __init__(s): s.S=Seq('embr_A',[161.9,162.6,163.3,163.9,164.45,164.85,165.2,165.7,166.25,166.65,167.05,167.45,167.95,168.4,168.85,169.4,170.1,170.8,171.5,172.2,172.85,173.2,173.5,173.8,174.1,174.4,174.7,175.05,175.6,176.5,178.5,181.],back=60.)
-    def __call__(s,t): w=float(ss(172.8,177.5,t)); o=s.S.frame(t,1.+.001*np.sin(t*.5),.0006*np.sin(t*.8),.0007*np.sin(t*.65+1)); dust(o,t,60,14,(1.,.70,.40),amp=.05+.06*w,r=(1.5,8.)); return finish(o,int(t*24),ev=.30+.28*w,con=1.06,sat=1.02,vig=.36,gr=.016,tint=(1.,.985+.0*w,.96+.02*w),bl=.05+.03*w,hal=.03,thr=1.2)
+    def __call__(s,t): w=float(ss(172.8,177.5,t)); o=s.S.frame(t,1.+.001*np.sin(t*.5),.0006*np.sin(t*.8),.0007*np.sin(t*.65+1)); dust(o,t,60,14,(1.,.70,.40),amp=.05+.06*w,r=(1.5,8.)); yy,xx=np.mgrid[0:H//8,0:W//8].astype(np.float32); d=(((xx/(W/8)-.52-.10*w)/.42)**2+((yy/(H/8)-.47+.05*w)/.58)**2)**1.2; o*=cv2.resize((.12+.88*np.exp(-d)).astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR)[...,None]; return finish(o,int(t*24),ev=.44+.28*w,con=1.15,sat=1.02,vig=.36,gr=.016,tint=(1.,.985+.0*w,.96+.02*w),bl=.05+.03*w,hal=.03,thr=1.2)
 LN={ # 列の仕上げ: 時刻, 空, 引数, 仕上げ
  'line1':([179.9,180.7,181.5,182.4,183.4,184.6,186.1],'rocky_ridge',dict(gain=.36,skytint=(1.22,.86,.58),sun=(0,5.2),glow=1.15,fog=(120.,6.,0.,.70,(1.0,.55,.26),(.02,.022,.03)),rays=.55),dict(ev=-.25,con=1.42,sat=1.42,vig=.38)),
  'line2':([185.9,186.6,187.35,188.1,188.85,189.6,190.35,191.1,192.1],'industrial_sunset_02',dict(gain=.30,skytint=(1.20,.90,.73),sun=(0,4.),glow=.7,fog=(500.,7.,0.,.70,(1.0,.50,.24),(.02,.022,.03)),rays=.16),dict(ev=.05,con=1.48,sat=1.35,vig=.38)),
