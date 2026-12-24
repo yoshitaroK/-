@@ -36,11 +36,12 @@ class Fig: # spec: kind, h(身長), kid, dress(種類), col, skin, hair, pose �
     def frame(s): # 肩の位置など(立ち姿)
         k=s.k; b=body(k['kind'],k['lv'],k.get('clasp',True)); P={}
         if k['kid']>0: P={a:tuple(1+(np.array(v)-1)*k['kid']) for a,v in KID.items()}
+        if k.get('aus'): P={a:tuple(1+(np.array(v)-1)*k['aus']) for a,v in AUS.items()}; P=P if k['kid']==0 else {a:tuple(np.array(P.get(a,(1,1)))*np.array(tuple(1+(np.array(KID.get(a,(1,1)))-1)*k['kid']))) for a in set(P)|set(KID)}
         if k['thick']!=1: P={a:(P.get(a,(1,1))[0],P.get(a,(1,1))[1]*k['thick']) for a in ('spine','chest','pelvis','arm','thigh')}|{a:v for a,v in P.items() if a not in ('spine','chest','pelvis','arm','thigh')}
         return b,P
     def scale(s): b,P=s.frame(); V=b.pose({},P); return s.k['h']/(V[:,2].max()-V[:,2].min()),V[:,2].min()
-    def build(s,x,y=0.,z=0.,hands=(None,None),turn=0.,t=0.,wind=(0,0),A={},ik={}): # hands: (左手, 右手)のつなぐ点(世界)
-        k=s.k; b,P=s.frame(); q,zm=s.scale(); w=np.sin(t*.8+s.seed*1.7); bd=k['bend']; A0=dict(pelvis=(0,.6*w,0),spine=(bd*.45+.5*w,0,0),chest=(bd*.55,0,0),neck=(-bd*.35,0,k['look']*.4),head=(-bd*.35+k['nod'],0,k['look']*.6),clavL=(0,0,0),clavR=(0,0,0)); A0.update(A); root=np.array([0,0,0.])+b.J['pelvis'][0]*np.array([q,q,q]); root[2]=(b.J['pelvis'][0][2]-zm)*q; root=root+np.array([x+.006*w,y,z]); IK=dict(ik); AH={}
+    def build(s,x,y=0.,z=0.,hands=(None,None),turn=0.,t=0.,wind=(0,0),A={},ik={},at=None): # hands: (左手, 右手)のつなぐ点(世界)
+        k=s.k; b,P=s.frame(); q,zm=s.scale(); w=np.sin(t*.8+s.seed*1.7); bd=k['bend']; A0=dict(pelvis=(0,.6*w,0),spine=(bd*.45+.5*w,0,0),chest=(bd*.55,0,0),neck=(-bd*.35,0,k['look']*.4),head=(-bd*.35+k['nod'],0,k['look']*.6),clavL=(0,0,0),clavR=(0,0,0)); A0.update(A); root=np.array([0,0,0.])+b.J['pelvis'][0]*np.array([q,q,q]); root[2]=(b.J['pelvis'][0][2]-zm)*q; root=root+np.array([x+.006*w,y,z]) if at is None else np.array(at,float); IK=dict(ik); AH={}
         for sd,M,sg in (('L',hands[0],1),('R',hands[1],-1)):
             if M is not None: M=np.array(M,float); sh_=np.array([x+sg*b.J['arm'+sd][0][0]*sg*q,y,z+(b.J['arm'+sd][0][2]*.97-zm)*q*(1 if k['kid']==0 else .80)]); dr=M-sh_-np.array([0,0,.05]); dr/=np.linalg.norm(dr); hq=q*P.get('hand',(1,1))[0]; IK['arm'+sd]=(M-dr*.080*hq+np.array([0,sg*.010,0]),(sg*.12,.95,-.25)); AH['hand'+sd]=M+dr*.06+np.array([0,sg*.010,0])
             else: A0.setdefault('arm'+sd,(4,-sg*3.,0))
@@ -53,7 +54,8 @@ class Fig: # spec: kind, h(身長), kid, dress(種類), col, skin, hair, pose �
         # 髪
         O=s.b.O['head']; R=s.b.R['head']; J=s.b.J['head']; L=b.V-J[0]; hr=k['hair']; hl=np.linalg.norm(J[1]-J[0]); up=L[:,2]/hl; bk=L[:,1]/hl; cap=hd*sm(.22,.42,up*.72+bk*.95)*sm(.05,.35,up+bk*.8) if hr!='hood' else hd*sm(-.62,-.30,L[:,1]/hl+.25*(up<.1)); cap=np.clip(cap,0,1); hv=dict(short=.014,bun=.016,long=.020,curly=.055,braid=.015,hood=.045,scarf=.022,shaved=.004,old=.014,cap=.02).get(hr,.015)
         for _ in range(4): cap=.5*cap+.5*(b.D@cap)
-        U=U+N*(cap*(hv+(.012*nf if hr=='curly' else .004*nf)))[:,None]*q/.95; hc=np.array(k['hc'] if hr not in ('hood','scarf') else k['col']); C=C*(1-cap[:,None])+hc*cap[:,None]; HT=np.where(cap>.45,dict(short=1,bun=1,braid=1,old=1,hat=1,curly=2,long=3).get(hr,0),0).astype(float); HT=np.where(((d=='hide')&(tor>.7))|((d=='parka')&(cl>.5))|((hr=='hood')&(cap>.4)),4.,HT); M=[(U,b.F,C)]; hs=q*k_(P)
+        U=U+N*(cap*(hv+(.012*nf if hr=='curly' else .004*nf)))[:,None]*q/.95; hc=np.array(k['hc'] if hr not in ('hood','scarf') else k['col']); C=C*(1-cap[:,None])+hc*cap[:,None]; HT=np.where(cap>.45,dict(short=1,bun=1,braid=1,old=1,hat=1,curly=2,long=3).get(hr,0),0).astype(float); HT=np.where((d=='fur')&(ha<.4)&(ft<.4)&~((hd+nk>.35)&(bk<-.02)&(up<.62)),4.,HT); HT=np.where(((d=='hide')&(tor>.7))|((d=='parka')&(cl>.5))|((hr=='hood')&(cap>.4)),4.,HT); M=[(U,b.F,C)]; hs=q*k_(P)
+        if d=='fur': fr=sm(-.16,-.42,bk)*hd; U=U+((fr*np.exp(-((up-.13)/.25)**2)*.030-fr*sm(.52,.80,up)*.016)*hs)[:,None]*(R@np.array([0,-1.,0]))[None]; M[0]=(U,b.F,C); hs=q*k_(P)
         G=lambda p: O+R@(np.array(p)*hs)
         if hr=='bun': v,f=ball(G((0,.115,.155)),.052*hs); M.append((v,f,np.tile(hc,(len(v),1))))
         if hr in ('long','scarf'):
