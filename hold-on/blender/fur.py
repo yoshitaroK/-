@@ -1,10 +1,10 @@
 """毛皮の場面の下ごしらえ: 祖先の子の手、母の体の毛、にぎった毛の束。単位 cm(手の座標)"""
 import sys,os,pickle; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import grip as G,hands as hs; from detail import *
-HB=hd.B; CA=HB+'fur_base.pkl'; TA=dict(tone=(.085,.058,.047),red=(.115,.062,.048),palm=(.17,.108,.085),nail=(.12,.088,.07),mottle=.7,spots=.3,edge=.25,rough=.44)
+HB=hd.B; CA=HB+os.environ.get('FB','fur_base')+'.pkl'; TA=dict(tone=(.085,.058,.047),red=(.115,.062,.048),palm=(.17,.108,.085),nail=(.12,.088,.07),mottle=.7,spots=.3,edge=.25,rough=.44)
 from fur_const import EC,ER # 母の胸〜脇(だ円体)
 def base():
     if os.path.exists(CA): return pickle.load(open(CA,'rb'))
-    H=G.chubby(Hand('female'),S=.36,fl=(1.16,1.14,1.05),kr=1.16,palm=(1.0,1.08,1.18),puff=.06,smooth_it=9,dimple=0.); M=np.array([H.J[f][0] for f in FN[1:]]); ax=nz(M[3]-M[0]); mid=M.mean(0); c=mid+np.array([0,-.02,1.02]); s=np.linspace(-4,4,33)[:,None]; C=np.c_[c+ax*s,np.full(33,.50)]; P=G.wrap(H,C,dict(index=(66,2,70,40),middle=(68,0,72,42),ring=(68,-2,72,42),pinky=(66,-4,68,40),thumb=(18,52,30,16,24)),squeeze=.06); i=np.argmin(np.abs(C[:,0]+.9)); tg=C[i,:3]+nz(np.array([0,-.5,.85]))*.92; P['thumb']=G.thumb(H,tg,C,a0=(38,42,10,40,10)); pickle.dump((H,P,c,ax),open(CA,'wb')); return H,P,c,ax
+    H=G.chubby(Hand('female'),S=.36,fl=(1.16,1.14,1.05),kr=1.16,palm=(1.0,1.08,1.18),puff=.06,smooth_it=9,dimple=0.); M=np.array([H.J[f][0] for f in FN[1:]]); ax=nz(M[3]-M[0]); mid=M.mean(0); c=mid+np.array([0,-.02,1.02]); s=np.linspace(-4,4,33)[:,None]; C=np.c_[c+ax*s,np.full(33,.50)]; P=G.wrap(H,C,dict(index=(66,float(os.environ.get('S1',-6)),70,40),middle=(68,float(os.environ.get('S2',-1)),72,42),ring=(68,float(os.environ.get('S3',4)),72,42),pinky=(66,float(os.environ.get('S4',10)),68,40),thumb=(18,52,30,16,24)),squeeze=.06); i=np.argmin(np.abs(C[:,0]+.9)); tg=C[i,:3]+nz(np.array([0,-.5,.85]))*.92; P['thumb']=G.thumb(H,tg,C,a0=(38,42,10,40,10)); pickle.dump((H,P,c,ax),open(CA,'wb')); return H,P,c,ax
 def surf(d): d=nz(d); return EC+d/np.linalg.norm(d/ER,axis=-1,keepdims=True)
 def nrmE(p): return nz((p-EC)/ER**2)
 def fur(seed=1,n=95000,K=15,pull=1.,T=0.): # 母の毛。pull: にぎった所へ引かれる強さ、T: 風の位相

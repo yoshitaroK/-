@@ -20,7 +20,7 @@ class Out(Seq):
         if new and s.water: # 水面に映ったものは、映った先の奥行きで動かす
             P=world(K); c=-np.linalg.inv(K.M)[:3,:3]@K.M[:3,3]*1.; C=np.linalg.inv(K.M)[:3,3]; m=(np.abs(P[...,2])<.03)&(K.z<1e4); d=P-C.astype(np.float32); u=(s.water-C[1])/np.maximum(d[...,1],1e-3); zz=C[2]+d[...,2]*u; hit=m&(zz<0)&(zz>-2.1); K.z=np.where(hit,K.z*u,np.where(m,2e4,K.z)).astype(np.float32)
         if new and s.fog:
-            D,Hh,z0,am,col=s.fog; P=world(K); C=np.linalg.inv(K.M)[:3,3].astype(np.float32); d=P-C; L=np.linalg.norm(d,axis=-1); dz=np.where(np.abs(d[...,2])<1e-2,1e-2,d[...,2]); e=lambda q: np.exp(-np.clip((q-z0)/Hh,-4,30)); tau=L/D*np.clip((e(C[2])-e(P[...,2]))/(dz/Hh),0,60); f=(am*(1-np.exp(-tau))).astype(np.float32); sd=sunpos(K.M,K.f,*s.sun)[1]; ct=np.clip((d@sd.astype(np.float32))/L,-1,1); ph=.35+1.1*np.clip(ct,0,1)**6+2.2*np.clip(ct,0,1)**60; F=cv2.resize(f,(W,H),interpolation=cv2.INTER_LINEAR); G=cv2.resize(ph.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); fogmix(K.im,F,G,np.array(col,np.float32))
+            D,Hh,z0,am,col,amb=(tuple(s.fog)+((0,0,0),))[:6]; P=world(K); C=np.linalg.inv(K.M)[:3,3].astype(np.float32); d=P-C; L=np.linalg.norm(d,axis=-1); dz=np.where(np.abs(d[...,2])<1e-2,1e-2,d[...,2]); e=lambda q: np.exp(-np.clip((q-z0)/Hh,-4,30)); tau=L/D*np.clip((e(C[2])-e(P[...,2]))/(dz/Hh),0,60); f=(am*(1-np.exp(-tau))).astype(np.float32); sd=sunpos(K.M,K.f,*s.sun)[1]; ct=np.clip((d@sd.astype(np.float32))/L,-1,1); ph=(0. if len(s.fog)>5 else .35)+(.22 if len(s.fog)>5 else 0.)*np.clip(ct*.5+.5,0,1)+1.1*np.clip(ct,0,1)**6+2.2*np.clip(ct,0,1)**60; F=cv2.resize(f,(W,H),interpolation=cv2.INTER_LINEAR); G=cv2.resize(ph.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); fogmix(K.im,F,G,np.array(col,np.float32),np.array(amb,np.float32))
         return K
     def back(s,M,f,t):
         o=s.sky(M,f); p,_=sunpos(M,f,*s.sun)
@@ -34,11 +34,11 @@ class Out(Seq):
                 w,h=W//8,H//8; a=cv2.resize(s.o[...,3],(w,h),interpolation=cv2.INTER_AREA) if s.o.shape[2]==4 else 0; yy,xx=np.mgrid[0:h,0:w].astype(np.float32); r=np.hypot(xx-p[0]/8,yy-p[1]/8); m=((1-np.clip(a,0,1))*np.exp(-(r/(w*.085))**2)).astype(np.float32); q=np.empty_like(m); _rays(m,p[0]/8,p[1]/8,q,56,.985); q=cv2.GaussianBlur(q,(0,0),1.2); addw(o,cv2.resize(q,(W,H),interpolation=cv2.INTER_CUBIC),s.sc*s.ry)
         return o
 @njit(**FM)
-def fogmix(I,F,G,c):
+def fogmix(I,F,G,c,b):
     for y in prange(I.shape[0]):
         for x in range(I.shape[1]):
-            f=F[y,x]; a=I[y,x,3]*G[y,x]*f
-            for k in range(3): I[y,x,k]=I[y,x,k]*(1-f)+a*c[k]
+            f=F[y,x]; a=I[y,x,3]*f; g=G[y,x]
+            for k in range(3): I[y,x,k]=I[y,x,k]*(1-f)+a*(c[k]*g+b[k])
 @njit(**FM)
 def glow(o,px,py,c,s,disc): # 太陽のまわりの光
     for y in prange(o.shape[0]):

@@ -37,6 +37,7 @@ class Fig: # spec: kind, h(身長), kid, dress(種類), col, skin, hair, pose �
         k=s.k; b=body(k['kind'],k['lv'],k.get('clasp',True)); P={}
         if k['kid']>0: P={a:tuple(1+(np.array(v)-1)*k['kid']) for a,v in KID.items()}
         if k.get('aus'): P={a:tuple(1+(np.array(v)-1)*k['aus']) for a,v in AUS.items()}; P=P if k['kid']==0 else {a:tuple(np.array(P.get(a,(1,1)))*np.array(tuple(1+(np.array(KID.get(a,(1,1)))-1)*k['kid']))) for a in set(P)|set(KID)}
+        if k.get('P'): P=dict(k['P'])
         if k['thick']!=1: P={a:(P.get(a,(1,1))[0],P.get(a,(1,1))[1]*k['thick']) for a in ('spine','chest','pelvis','arm','thigh')}|{a:v for a,v in P.items() if a not in ('spine','chest','pelvis','arm','thigh')}
         return b,P
     def scale(s): b,P=s.frame(); V=b.pose({},P); return s.k['h']/(V[:,2].max()-V[:,2].min()),V[:,2].min()
@@ -55,7 +56,7 @@ class Fig: # spec: kind, h(身長), kid, dress(種類), col, skin, hair, pose �
         O=s.b.O['head']; R=s.b.R['head']; J=s.b.J['head']; L=b.V-J[0]; hr=k['hair']; hl=np.linalg.norm(J[1]-J[0]); up=L[:,2]/hl; bk=L[:,1]/hl; cap=hd*sm(.22,.42,up*.72+bk*.95)*sm(.05,.35,up+bk*.8) if hr!='hood' else hd*sm(-.62,-.30,L[:,1]/hl+.25*(up<.1)); cap=np.clip(cap,0,1); hv=dict(short=.014,bun=.016,long=.020,curly=.055,braid=.015,hood=.045,scarf=.022,shaved=.004,old=.014,cap=.02).get(hr,.015)
         for _ in range(4): cap=.5*cap+.5*(b.D@cap)
         U=U+N*(cap*(hv+(.012*nf if hr=='curly' else .004*nf)))[:,None]*q/.95; hc=np.array(k['hc'] if hr not in ('hood','scarf') else k['col']); C=C*(1-cap[:,None])+hc*cap[:,None]; HT=np.where(cap>.45,dict(short=1,bun=1,braid=1,old=1,hat=1,curly=2,long=3).get(hr,0),0).astype(float); HT=np.where((d=='fur')&(ha<.4)&(ft<.4)&~((hd+nk>.35)&(bk<-.02)&(up<.62)),4.,HT); HT=np.where(((d=='hide')&(tor>.7))|((d=='parka')&(cl>.5))|((hr=='hood')&(cap>.4)),4.,HT); M=[(U,b.F,C)]; hs=q*k_(P)
-        if d=='fur': fr=sm(-.16,-.42,bk)*hd; U=U+((fr*np.exp(-((up-.13)/.25)**2)*.030-fr*sm(.52,.80,up)*.016)*hs)[:,None]*(R@np.array([0,-1.,0]))[None]; M[0]=(U,b.F,C); hs=q*k_(P)
+        if d=='fur': fr=sm(-.16,-.42,bk)*hd; U=U+((fr*np.exp(-((up-.13)/.25)**2)*.030*k.get('muz',1.)-fr*sm(.52,.80,up)*.016*k.get('muz',1.))*hs)[:,None]*(R@np.array([0,-1.,0]))[None]; M[0]=(U,b.F,C); hs=q*k_(P)
         G=lambda p: O+R@(np.array(p)*hs)
         if hr=='bun': v,f=ball(G((0,.115,.155)),.052*hs); M.append((v,f,np.tile(hc,(len(v),1))))
         if hr in ('long','scarf'):
