@@ -17,7 +17,7 @@ def wsum(W,*n): return W[:,[I[x] for q in n for x in ([q] if q in I else [q+'L',
 def tube(P,R,nu=20,sq=1.): # 中心線 P と太さ R の筒(両端をとじる)
     P=np.array(P,float); R=np.array(R,float); n=len(P); T=np.gradient(P,axis=0); T/=np.linalg.norm(T,axis=1,keepdims=True)+1e-9; ref=np.array([0,1.,.1]); X=np.cross(T,ref); X/=np.linalg.norm(X,axis=1,keepdims=True)+1e-9; Y=np.cross(T,X); a=np.linspace(0,2*np.pi,nu,endpoint=False); V=P[:,None]+R[:,None,None]*(np.cos(a)[None,:,None]*X[:,None]+np.sin(a)[None,:,None]*Y[:,None]*sq); V=V.reshape(-1,3); q=np.arange(n*nu).reshape(n,nu); F=np.stack([q[:-1],np.roll(q,-1,1)[:-1],np.roll(q,-1,1)[1:],q[1:]],-1).reshape(-1,4); return V,F
 def ball(c,r,n=14): u=np.linspace(0,np.pi,n); a=np.linspace(0,2*np.pi,2*n,endpoint=False); U,A=np.meshgrid(u,a,indexing='ij'); r=np.array(r)*np.ones(3); V=np.stack([np.sin(U)*np.cos(A)*r[0],np.sin(U)*np.sin(A)*r[1],np.cos(U)*r[2]],-1).reshape(-1,3)+c; q=np.arange(n*2*n).reshape(n,2*n); return V,np.stack([q[:-1],q[1:],np.roll(q,-1,1)[1:],np.roll(q,-1,1)[:-1]],-1).reshape(-1,4)
-def drape(P,z0,z1,ease=.02,flare=.12,fold=.02,nf=11,seed=0,wind=(0,0),t=0.,hem=.0,nz_=70,nu=140,z_c=None): # 体の断面を包む布。上から下へ、急にはすぼまらない
+def drape(P,z0,z1,ease=.02,flare=.12,fold=.02,nf=11,seed=0,wind=(0,0),t=0.,hem=.0,nz_=70,nu=140,z_c=None,tight=False): # 体の断面を包む布。上から下へ、急にはすぼまらない
     r=np.random.default_rng(seed); th=np.linspace(0,2*np.pi,nu,endpoint=False); D=np.stack([np.cos(th),np.sin(th)],1); Z=np.linspace(z0,z1,nz_); C=[]; R=[]; pr=None; pc=None; dz=abs(z1-z0)/nz_
     c_=np.cos(th[:,None]-th[None]); 
     for z in Z:
@@ -27,8 +27,10 @@ def drape(P,z0,z1,ease=.02,flare=.12,fold=.02,nf=11,seed=0,wind=(0,0),t=0.,hem=.
             c=(q.min(0)+q.max(0))/2 if pc is None else pc*.8+.2*(q.min(0)+q.max(0))/2; h=((q-c)@D.T).max(0); rr=np.where(c_>.25,h[:,None]/np.maximum(c_,.25),9.).min(0)+ease; 
             if pr is not None: rr=np.maximum(rr,pr-.10*dz+flare*dz)
         R.append(rr); C.append(c); pr,pc=rr,c
-    R=np.array(R); C=np.array(C); k=np.array([.25,.5,.25]); 
+    R=np.array(R); C=np.array(C); k=np.array([.25,.5,.25]); R0=R.copy()
     for _ in range(6): R=.5*R+.25*np.roll(R,1,1)+.25*np.roll(R,-1,1); R[1:-1]=.5*R[1:-1]+.25*R[:-2]+.25*R[2:]
+    if tight: # ももが布から突き出ないように、もう一度包み直す
+        for _ in range(4): R=np.maximum(R,R0-.002); R=.5*R+.25*np.roll(R,1,1)+.25*np.roll(R,-1,1); R[1:-1]=.5*R[1:-1]+.25*R[:-2]+.25*R[2:]
     u=np.linspace(0,1,nz_)[:,None]; R=R-(ease+.010)*(1-sm(0,.14,u)); ph=r.uniform(0,6.28,4); f=np.sin(nf*th[None]+ph[0]+1.6*np.sin(2*th[None]+ph[1])+.8*u)*(.6+.4*np.sin(3*th[None]+ph[2]))+.45*np.sin((2*nf+3)*th[None]+ph[3]-1.5*u); fl=np.sin(3*th[None]+t*2.1+5*u+ph[1])*.5+np.sin(5*th[None]-t*2.9+7*u)*.3; am=u**.9; R=R+fold*am*f+(.012+.02*np.hypot(*wind))*fl*am**1.5; W=np.array(wind)*(u**1.7)*(1+.12*np.sin(t*2.3+ph[0])); zz=Z[:,None]+hem*np.sin(th[None]*2+ph[2])*u**6+hem*.6*np.sin(th[None]*5+ph[3])*u**8; V=np.stack([C[:,:1]+R*np.cos(th)+W[:,:1],C[:,1:]+R*np.sin(th)+W[:,1:],zz],-1); q=np.arange(nz_*nu).reshape(nz_,nu); F=np.stack([q[:-1],q[1:],np.roll(q,-1,1)[1:],np.roll(q,-1,1)[:-1]],-1).reshape(-1,4); return V.reshape(-1,3),F
 SKIN=[(.36,.20,.13),(.24,.125,.075),(.13,.066,.040),(.42,.26,.18),(.075,.040,.027),(.30,.165,.10)]
 class Fig: # spec: kind, h(身長), kid, dress(種類), col, skin, hair, pose の好み
@@ -66,11 +68,11 @@ class Fig: # spec: kind, h(身長), kid, dress(種類), col, skin, hair, pose �
         if hr=='hat': # つば広の帽子
             c=G((0,.0,.185)); a=np.linspace(0,2*np.pi,48,endpoint=False); rr=np.array([.0,.05,.095,.10,.19,.215])*hs; zz=np.array([.115,.112,.085,.0,-.022,-.030])*hs; v=np.stack([c[0]+rr[:,None]*np.cos(a),c[1]+rr[:,None]*np.sin(a),c[2]+zz[:,None]*np.ones(48)],-1).reshape(-1,3); q_=np.arange(6*48).reshape(6,48); f=np.stack([q_[:-1],q_[1:],np.roll(q_,-1,1)[1:],np.roll(q_,-1,1)[:-1]],-1).reshape(-1,4); M.append((v,f,np.tile((.20,.14,.075),(len(v),1))))
         # 裾
-        kk=(tor+th+sh+ft)>.6; Pb=U[kk]; zc=lambda n: s.b.O[n][2]; hip=(zc('thighL')+zc('thighR'))/2+.06*q; gz=z
+        kk=(tor+wsum(W,'thigh')+(0 if k.get('tight') else sh+ft))>.6; Pb=U[kk]; zc=lambda n: s.b.O[n][2]; hip=(zc('thighL')+zc('thighR'))/2+.06*q; gz=z
         if d in ('robe','dress'): v,f=drape(Pb,hip+.10*q,gz+.05*q,.012*q,.16,.017*q,13,s.seed,np.array(wind)*q,t,.012*q); M.append((v,f,np.tile(c1,(len(v),1))))
         if d in ('coat',): v,f=drape(Pb,hip+.08*q,gz+.42*q,.014*q,.13,.012*q,9,s.seed,np.array(wind)*q*.6,t,.008*q); M.append((v,f,np.tile(c1,(len(v),1))))
         if d in ('tunic','parka'): v,f=drape(Pb,hip+.08*q,gz+(.62 if d=='tunic' else .60)*q,.012*q,.10,.010*q,8,s.seed,np.array(wind)*q*.4,t,.008*q); M.append((v,f,np.tile(c1,(len(v),1))))
-        if d=='hide': v,f=drape(Pb,hip+.12*q,gz+.46*q,.014*q,.14,.013*q,6,s.seed,np.array(wind)*q*.5,t,.05*q); M.append((v,f,np.tile(c1,(len(v),1))))
+        if d=='hide': v,f=drape(Pb,hip+.12*q,gz+(.40 if k.get('tight') else .46)*q,.014*q,.14,.013*q,6,s.seed,np.array(wind)*q*.5,t,.05*q,tight=bool(k.get('tight'))); M.append((v,f,np.tile(c1,(len(v),1))))
         n=0; Vo,Fo,Co=[],[],[]
         for v,f,c in M: Vo.append(v); Fo.append(f+n); Co.append(c); n+=len(v)
         return np.concatenate(Vo),np.concatenate(Fo),np.c_[np.concatenate(Co),np.concatenate([np.zeros(len(M[0][0]))]+[np.ones(len(v))*(0. if (d in ('hide','parka') or (j==0 and hr in ('bun','long','braid'))) else 1.) for j,(v,_,_) in enumerate(M[1:])]),np.concatenate([HT]+[np.full(len(v),(1. if hr in ('bun','braid') else 3. if hr=='long' else 0.) if (j==0 and hr in ('bun','long','braid')) else (4. if d in ('hide','parka') else 0.)) for j,(v,_,_) in enumerate(M[1:])])] # 4つめ: 薄い布の印、5つめ: 毛の種類

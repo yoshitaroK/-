@@ -55,11 +55,11 @@ def haze(o,a,z,sky,D,col):
             f=1-np.exp(-z[y,x]/D)
             for c in range(3): o[y,x,c]=(o[y,x,c]*(1-f)+a[y,x]*f*col[c])+(1-a[y,x])*sky[y,x,c]
 def zoom(o,k,cx=W/2,cy=H/2): return o if k<=1.0001 else cv2.warpAffine(o,np.array([[1/k,0,cx-cx/k],[0,1/k,cy-cy/k]],np.float32),(W,H),flags=cv2.INTER_CUBIC|cv2.WARP_INVERSE_MAP,borderMode=cv2.BORDER_REPLICATE)
-GR={'mud':dict(ev=-1.15,con=1.22,sat=1.22,vig=.32),'print':dict(ev=.0,con=1.15,sat=1.05,vig=.42),'ash':dict(ev=-.05,con=1.22,sat=.95,vig=.36,gr=.014)}
+GR={'mud':dict(ev=.20,con=1.55,sat=1.35,vig=.32),'print':dict(ev=.0,con=1.15,sat=1.05,vig=.42),'ash':dict(ev=-.05,con=1.22,sat=.95,vig=.36,gr=.014)}
 class Mud:
     OFF=.50
     def __init__(s): # 夕暮れの湖のほとり。子を抱いた人が、向こうへ歩いていく
-        s.p=Plate('mud'); p=s.p; d=np.array(MUD['d']); a=(p.X-MUD['P'][0])*d[0]+(p.Y-MUD['P'][1])*d[1]; s.T=(MUD['t0']+MUD['dt']*np.round(a/MUD['step'])).astype(np.float32); sk=Sky('rosendal_park_sunset',.8); s.sky=sk(p.M,p.f); s.hc=sk.at(0,1.5).astype(np.float32); s.o=np.empty((H,W,3),np.float32); s.d=d; s.f=190/36*1400; s.dp=11.053; k=np.arange(-9,14); lf=np.array([-d[1],d[0]]); s.S=np.array([np.array(MUD['P'])+d*q*MUD['step']+lf*(1 if q%2==0 else -1)*.065 for q in k]); s.St=MUD['t0']+MUD['dt']*k
+        s.p=Plate('mud'); p=s.p; d=np.array(MUD['d']); a=(p.X-MUD['P'][0])*d[0]+(p.Y-MUD['P'][1])*d[1]; s.T=(MUD['t0']+MUD['dt']*np.round(a/MUD['step'])).astype(np.float32); sk=Sky('kloppenheim_06',.55,(1.12,.93,.84),rot=-14.,flip=True); s.sky=sk(p.M,p.f); s.hc=sk.at(0,1.5).astype(np.float32); s.o=np.empty((H,W,3),np.float32); s.d=d; s.f=190/36*1400; s.dp=11.053; k=np.arange(-9,14); lf=np.array([-d[1],d[0]]); s.S=np.array([np.array(MUD['P'])+d*q*MUD['step']+lf*(1 if q%2==0 else -1)*.065 for q in k]); s.St=MUD['t0']+MUD['dt']*k
         s.stars=None
     def frame(s,t):
         p=s.p; o=s.o; reveal(p.I[0],p.I[1],s.T,t,o,.16,.22); r=np.array(MUD['P'])+s.d*(MUD['v']*(t-MUD['t0'])-s.OFF); X,Y,z=p.px(*r); S=sprite(f'{KF_()}wmud/{int(round((t-MUD["t0"])*24))%36:03d}.npz'); q=S.shape[0]/1400; cx,cy=700*q,1234*q; k=(p.f/z)/(s.f*q/s.dp); hh=int(1.75*p.f/z); w=int(.75*p.f/z)
