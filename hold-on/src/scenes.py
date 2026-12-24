@@ -1,7 +1,7 @@
 """洞窟(rest)・立ち上がる(stand)・肌の上の手(reach, held)・手をつなぐ列(line1〜5)・最後の手(home)・終わり(end)"""
 from outdoor import *; from fx import *; from plains import zoom,vn,R256; from forest import fogm
 class Rest: # 81〜93秒
-    def __init__(s): s.S=Seq('rest',[80.8,84.2,86.4,88.6,90.6,92.,93.4],back=300.); yy,xx=np.mgrid[0:H//8,0:W//8].astype(np.float32); x,y=xx/(W/8),yy/(H/8); d=((x+.05)*.52-(y+.12)*.60); l=(x+.05)*.75+(y+.12)*.66; s.m=(np.exp(-(d/(.13+.24*l))**2)*np.exp(-l*.9)*ss(-.05,.25,l)).astype(np.float32)
+    def __init__(s): s.S=Seq('rest',[80.8,84.2,90.6,92.,93.4],back=300.); yy,xx=np.mgrid[0:H//8,0:W//8].astype(np.float32); x,y=xx/(W/8),yy/(H/8); d=((x+.05)*.52-(y+.12)*.60); l=(x+.05)*.75+(y+.12)*.66; s.m=(np.exp(-(d/(.13+.24*l))**2)*np.exp(-l*.9)*ss(-.05,.25,l)).astype(np.float32)
     def __call__(s,t):
         o=s.S.frame(t); n=np.empty((H//8,W//8),np.float32); noise2(n,t*.045,t*.02,.011,.013,RN); m=s.m*(.25+1.25*np.clip(n*1.7-.35,0,1)); addw(o,cv2.resize(m.astype(np.float32),(W,H),interpolation=cv2.INTER_CUBIC),np.array([1.,.77,.50],np.float32)*.050); dust(o,t,300,11,(1.,.80,.54),amp=.30,r=(1.3,6.5),v=(5.,3.),wt=s.m*2.2,life=11.)
         return finish(o,int(t*24),ev=.42+ev(fade(t,80.9,82.6,92.2,93.)),con=1.22,sat=1.04,vig=.46,gr=.014,bl=.06,hal=.03,thr=1.)
@@ -20,7 +20,7 @@ class Stand: # 153〜162秒: 草原で立ち上がる
             d=d[m]; X=x[m]+.30*d**1.4+.05*np.sin(d*2.2+p[m,0]); Z=z[m]+.10*d+.05*np.sin(d*1.7+p[m,1]); Y=y[m]+.06*np.sin(d*1.4+p[m,2]); q=M[:3,:3]@np.stack([X,Y,Z])+M[:3,3:4]; D=-q[2]; u=d/l[m]; A=(np.sin(np.pi*u)**.8*b[m]*(.5+.5*np.sin(d*9+p[m,1]*3))).astype(np.float32); discs(o,(q[0]/D*f+W/2).astype(np.float32),(-q[1]/D*f+H/2).astype(np.float32),(f*.0011/D*b[m]+.8).astype(np.float32),np.tile(np.array([[3.2,1.75,.62]],np.float32),(len(d),1)),np.maximum(A,0)*.55,np.full(len(d),.6,np.float32),True)
         return finish(o,int(t*24),ev=.12,con=1.28,sat=1.16,vig=.38,bl=.08,hal=.04,thr=1.2)
 class Embrace: # 162〜180秒
-    def __init__(s): s.S=Seq('embr_A',[161.9,162.4,162.9,163.4,163.9,164.45,164.85,165.2,165.7,166.25,166.65,167.05,167.45,167.95,168.4,168.85,169.4,170.1,170.8,171.5,172.2,172.85,173.2,173.5,173.8,174.1,174.4,174.7,175.05,175.6,176.5,178.,179.8,182.],back=60.)
+    def __init__(s): s.S=Seq('embr_A',[161.9,162.4,162.9,163.4,163.9,164.45,164.85,165.2,165.7,166.25,166.65,167.05,167.45,167.95,168.4,168.85,169.4,170.1,170.8,171.5,172.2,172.85,173.2,173.5,173.8,174.1,174.4,174.7,175.05,175.6,176.5,178.5,181.],back=60.)
     def __call__(s,t): w=float(ss(172.8,177.5,t)); o=s.S.frame(t,1.+.001*np.sin(t*.5),.0006*np.sin(t*.8),.0007*np.sin(t*.65+1)); dust(o,t,60,14,(1.,.70,.40),amp=.05+.06*w,r=(1.5,8.)); return finish(o,int(t*24),ev=.30+.28*w,con=1.06,sat=1.02,vig=.36,gr=.016,tint=(1.,.985+.0*w,.96+.02*w),bl=.05+.03*w,hal=.03,thr=1.2)
 LN={ # 列の仕上げ: 時刻, 空, 引数, 仕上げ
  'line1':([179.9,180.7,181.5,182.4,183.4,184.6,186.1],'rocky_ridge',dict(gain=.36,skytint=(1.16,.92,.72),sun=(0,5.2),glow=1.15,fog=(120.,6.,0.,.70,(1.0,.55,.26),(.02,.022,.03)),rays=.55),dict(ev=.12,con=1.30,sat=1.16,vig=.38)),
@@ -35,7 +35,7 @@ class Line_:
         if s.n in ('line1','line2'): dust(o,t,140,31 if s.n=='line1' else 32,(1.,.70,.36),amp=.35,r=(1.2,9.),v=(16.,-6.))
         return finish(o,int(t*24),bl=.07,hal=.04,thr=1.2,**s.g)
 class Home: # 222〜239秒: いまの、新しい手
-    def __init__(s): s.S=Seq('hand_H',[221.6,224.,226.6,228.4,228.85,229.25,229.6,229.95,230.35,230.9,232.,234.,236.,238.2],bg=s.bg); r=np.random.default_rng(6); n=30; s.d=(r.normal(1650,950,n),r.normal(560,400,n),r.uniform(80,250,n),r.uniform(.02,.17,n),r.uniform(0,6.28,n))
+    def __init__(s): s.S=Seq('hand_H',[221.6,225.,228.4,228.85,229.25,229.6,229.95,230.35,230.9,232.,234.,236.,238.2],bg=s.bg); r=np.random.default_rng(6); n=30; s.d=(r.normal(1650,950,n),r.normal(560,400,n),r.uniform(80,250,n),r.uniform(.02,.17,n),r.uniform(0,6.28,n))
     def bg(s,M,f,t): # 朝の窓。やわらかい金色
         yy,xx=np.mgrid[0:H//4,0:W//4].astype(np.float32); x,y=xx/(W/4),yy/(H/4); k=float(ss(221,232,t)); l=np.exp(-(((x-.10)/.52)**2+((y-.02)/.62)**2)); g=np.exp(-(((x-.62)/.60)**2+((y-.30)/.80)**2)); o=(np.array([.016,.0085,.0055])+l[...,None]*np.array([1.,.455,.150])*(.17+.10*k)+g[...,None]*np.array([1.,.42,.13])*.050).astype(np.float32); X,Y,R,A,p=s.d; tw=1+.12*np.sin(t*.6+p); discs(o,((X-30*(t-222)*.5+18*np.sin(t*.13+p))/4).astype(np.float32),((Y+10*np.cos(t*.11+p))/4).astype(np.float32),(R/4).astype(np.float32),(np.array([[1.,.50,.17]])*(A*tw*(.55+.45*k)*1.15)[:,None]).astype(np.float32),np.ones(len(X),np.float32),np.full(len(X),.3,np.float32),True); return cv2.resize(cv2.GaussianBlur(o,(0,0),3.),(W,H),interpolation=cv2.INTER_CUBIC)
     def __call__(s,t):
