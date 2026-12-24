@@ -19,7 +19,7 @@ def chubby(H,S=S,fl=(.95,.90,.98),kr=1.56,palm=(1.17,.97,1.40),puff=.20,smooth_i
     N=normals(H.V,H.F); d=np.zeros(len(V))
     for f in FN[1:]: J=J2[f][0]; r=np.linalg.norm((H.V-J)*[1,1,.25],axis=1); d-=dimple*np.exp(-(r/.20)**2)*(N[:,2]<0) # えくぼ
     y=H.V[:,1]; d+=-.075*wrist*np.exp(-((y+.05+.10*np.sin(H.V[:,0]*2))/.10)**2)+wrist*(.05*np.exp(-((y-.45)/.35)**2)+.10*np.exp(-((y+.75)/.55)**2)); H.V=H.V+N*d[:,None]; H.prep(H.V); H.sc=S; return H
-RB=dict(thumb=(.42,.22,.18)); RB.update({f:(.34,.20,.16) for f in FN[1:]})
+RB=dict(thumb=(.85,.24,.18)); RB.update({f:(.34,.20,.16) for f in FN[1:]})
 def adult_finger(kind='female'):
     A=Hand(kind); V=A.pose(dict(index=(-4,3,10,7),middle=(62,0,82,45),ring=(74,0,88,50),pinky=(78,-4,85,48),thumb=(30,12,25,22,30))); J=A.pose_pts if 0 else None; return A,V
 def place(A,V,at,ax,roll,s0=2.6): # 人さし指の先から s0 cm の点を at に、指の向きを ax に
@@ -72,3 +72,12 @@ def contact(VA,FA,DA,VB,FB,DB,a=.62,it=3): # 触れた所をおたがいに少�
         for _ in range(4): w=.5*w+.5*(DB@w)
         VA=VA+u; VB=VB+w
     return VA,VB
+
+def relax(H,V,n=90): # 親指の付け根のたるみ: 折れこんだ所をならす
+    if not hasattr(H,'_rx'):
+        d0=H.dj['thumb'][0]; w=H.w[:,0]; m=np.maximum(sm(.0,.12,w)*sm(1.,.80,w),sm(.9,.25,np.abs(d0))*(w>.3))
+        for _ in range(4): m=.5*m+.5*(H.D@m)
+        H._rx=(np.clip(m*1.25,0,1)*.6)[:,None]
+    X=V.copy()
+    for _ in range(n): X=X+(H.D@X-X)*H._rx
+    return X

@@ -18,7 +18,7 @@ def state(t): # t: 映画の時刻(秒)→ 新生児の指の角度と、大人�
 from functools import lru_cache
 @lru_cache(maxsize=8)
 def shape(t):
-    H,A,VA,PG,ax=base(); P,d=state(t); V=H.pose(P,r=G.RB); va=VA+d
+    H,A,VA,PG,ax=base(); P,d=state(t); V=G.relax(H,H.pose(P,r=G.RB)); va=VA+d
     if t>20.2: va,V=G.contact(va,A.F,A.D,V,H.F,H.D,it=2)
     w=np.clip((1.5-H.V[:,1])/6,0,1); 
     return V,va

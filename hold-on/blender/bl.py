@@ -42,6 +42,7 @@ def gokey(out): # 1枚描いて、色(半精度)・奥行き・動き・カメ�
 def clay(col=(.62,.5,.44),r=.42): return mat('clay',lambda nt,n,b,l:(setattr(b.inputs['Base Color'],'default_value',(*col,1)),setattr(b.inputs['Roughness'],'default_value',r)))
 def go(path,quiet=True):
     s=bpy.context.scene; s.render.filepath=path; t=time.time()
+    if os.environ.get('CROP'): q=[float(x) for x in os.environ['CROP'].split(',')]; r=s.render; r.use_border=r.use_crop_to_border=True; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=q
     if quiet: fd=os.dup(1); nul=os.open(os.devnull,os.O_WRONLY); sys.stdout.flush(); os.dup2(nul,1)
     try: bpy.ops.render.render(write_still=True)
     finally:
@@ -49,3 +50,6 @@ def go(path,quiet=True):
     return time.time()-t
 def sheet(files,out,cols=3,w=None):
     from PIL import Image; a=[Image.open(f).convert('RGB') for f in files]; W,H=a[0].size; r=(w/W) if w else 1; W,H=int(W*r),int(H*r); m=Image.new('RGB',(W*min(cols,len(a)),H*((len(a)+cols-1)//cols))); [m.paste(x.resize((W,H),Image.LANCZOS),((i%cols)*W,(i//cols)*H)) for i,x in enumerate(a)]; m.save(out,quality=90)
+
+def screenray(u,v): # 画面の点(左下0,0)の先にある物までの奥行き(カメラの向きに沿った距離)
+    s=bpy.context.scene; c=s.camera; bpy.context.view_layer.update(); d=c.data; w,h=s.render.resolution_x,s.render.resolution_y; x=(u-.5)*d.sensor_width/d.lens; y=(v-.5)*d.sensor_width*h/w/d.lens; q=c.matrix_world.to_3x3()@Vector((x,y,-1)); ok,p,*_=s.ray_cast(bpy.context.evaluated_depsgraph_get(),c.matrix_world.translation,q.normalized()); return -(c.matrix_world.inverted()@p).z if ok else None

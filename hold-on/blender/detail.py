@@ -101,15 +101,15 @@ class Dense: # 細かくした手。V=もとの形。しわや爪は「法線方
                 k=np.where((s.lab==i)&(s.h<90)&(pd>0))[0]; h=s.h[k]/S; x=s.ph[k]-np.pi*np.sign(s.ph[k]); x=x*.75; w=.10*noise3(s.V[k],1.6/S,13)+.03*noise3(s.V[k],5./S,14); core=np.hypot(x*1.15,(h-.95)*.85); ph=np.where(h<1.75,core+.10*x,h*.85+.18*x*x)+w; e[k]=np.sin(ph*2*np.pi/.048)
             d=d*(1-.65*pd*(prints>0))+e*.0030*prints*pd
         s.pd=pd; s.push(d*S)
-    def nails(s,size,only=None,free=.05,wl=1.,ln=1.,lift=1.):
+    def nails(s,size,only=None,free=.05,wl=1.,ln=1.,lift=1.,fold_=1.):
         """爪。size: 指の太さの基準(cm)。mask(爪), nv(根元0→先1), nu(横) を返す"""
         n=len(s.V); mask=np.zeros(n); nv=np.zeros(n); nu=np.zeros(n); fold=np.zeros(n); G0=dict(thumb=1.25,index=1.,middle=1.04,ring=.98,pinky=.80)
         for f in (only or FN):
             i=FN.index(f); k=np.where((s.lab==i)&(s.dj[f][2]>-.1*s.sc))[0]; r=s.V[k]; J=s.J[f]; d=nz(J[3]-J[2]); sd_=s.ax[f][2]; dr=np.cross(sd_,d); ref=np.array([-.45,.1,-.9]) if f=='thumb' else np.array([0,0,-1.]); dr=dr*np.sign(dr@ref)
             g=G0[f]*size; o=J[3]; p=r-o; h=p@d; a=p@dr; b=p@sd_; top=h.max(); ph=np.arctan2(b,a); rr=np.hypot(a,b); R0=np.median(rr[(np.abs(ph)<.5)&(h<top-.5*g)&(h>top-1.3*g)]); x=ph*R0; y=h-(top-.07*g); W=.53*g*wl; L=1.10*g*ln; cr=.40*W
             qx=np.abs(x)-(W-cr); root=np.clip((-y-(L-.55*W))/(.55*W),0,1); wx=W*np.sqrt(np.clip(1-.80*root**2,0,1)); yy=np.abs(y+L/2)-L/2; s1=np.abs(x)-wx; sd=np.maximum(s1*(1-.35*root),yy); tipc=(np.abs(x)-(W-cr)>0)&(y+cr>0); sd=np.where(tipc,np.hypot(np.abs(x)-(W-cr),y+cr)-cr,sd)
-            on=(np.abs(ph)<1.75); t=sm(-.20*g,-.42*g,y); out=t*.050*np.exp(-((sd/g-.045)/.055)**2)-(1-t)*.030*np.exp(-(np.maximum(sd,0)/g/.07)**2); z=-sd/g; ins=(t*.018)*(1-sm(0,.04,z))+(-.034*t)*sm(0,.04,z)+(.034*t+.016)*sm(.05,.34,z); dz=np.where(sd>0,out,ins)*g*on
-            m=sm(.0,.022,z)*on; s.dz[k]+=dz
+            on=(np.abs(ph)<1.75); t=sm(-.20*g,-.42*g,y); out=t*.050*fold_*np.exp(-((sd/g-.045)/.055)**2)-(1-t)*.030*np.exp(-(np.maximum(sd,0)/g/.07)**2); z=-sd/g; ins=(t*.018*fold_)*(1-sm(0,.04,z))+(-.034*fold_*t)*sm(0,.04,z)+(.034*fold_*t+.016)*sm(.05,.34,z); dz=np.where(sd>0,out,ins)*g*on
+            m=sm(.0,.022,z)*on; s.dz[k]+=dz; s.d[k]*=1-.92*m
             # 先の白い部分を少し前へ伸ばす
             e=sm(-.34*g,0,y)*np.where(sd<0,1,np.exp(-(sd/(.035*g))**2))*on*(np.abs(ph)<1.2); u=e>1e-3; s.ext.append((k[u],free*g*e[u],.030*g*lift*e[u],d,dr))
             mask[k]=np.maximum(mask[k],m); nv[k]=np.where(m>0,np.clip((y+L)/L,0,1.2),nv[k]); nu[k]=np.where(m>0,x/W,nu[k]); fold[k]=np.maximum(fold[k],np.exp(-((sd/g-.05)/.07)**2)*on*t)

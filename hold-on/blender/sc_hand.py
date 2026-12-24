@@ -4,7 +4,7 @@ def ez(a,b,x): x=min(1,max(0,(x-a)/(b-a))); return x*x*(3-2*x)
 def lerp(a,b,k): return tuple(x+(y-x)*k for x,y in zip(a,b))
 def cam(t,name): # 位置・注視点・焦点距離・絞り・ピント位置・上向き(cm)
     if name=='A': k=ez(0,30,t); d=Vector(lerp((-.62,.30,1.),(-.20,.52,1.),k)).normalized(); L=44-17*ez(1,28,t); T=Vector(lerp((-.1,1.9,.6),(-.35,2.75,1.0),k)); return T+d*L,T,100,2.8,Vector((-.2,3.1,1.75)),(0,1,0)
-    if name=='B': k=ez(28,39,t); d=Vector(lerp((-.92,.74,.50),(-.80,.80,.74),k)).normalized(); T=Vector((-.35,3.15,.95)); return T+d*(26-3.5*k),T,100,2.4,Vector((-1.15,3.6,1.45)),(0,1,0)
+    if name=='B': k=ez(28,43,t); d=Vector(lerp((-.92,.74,.50),(-.80,.80,.74),k)).normalized(); T=Vector((-.35,3.15,.95)); return T+d*(26-3.5*k),T,100,2.4,Vector((-1.15,3.6,1.45)),(0,1,0)
 def cuff(): # 袖口: やわらかい綿。しわを寄せた筒
     nu,nv=720,420; u=np.linspace(0,2*np.pi,nu,endpoint=False); v=np.linspace(0,1,nv); U,W=np.meshgrid(u,v); y=-1.75-W*9; rng=np.random.default_rng(4); R=1.27+.62*W+.10*np.exp(-W*30); f=np.zeros_like(U)
     for i in range(26): a=rng.uniform(0,6.283); y0=rng.uniform(0,1)**1.3; tw=rng.uniform(-1.6,1.6); q=np.angle(np.exp(1j*(U-a-tw*(W-y0)))); f+=rng.uniform(.4,1.)*.13*np.exp(-((W-y0-.03*np.sin(3*U+i))/rng.uniform(.018,.05))**2)*np.exp(-(q/rng.uniform(.5,1.1))**2)
@@ -23,7 +23,9 @@ def scene(st,npz,t,w,h,spp,name):
     s=reset(w,h,spp,6); s.render.film_transparent=True; world((.010,.012,.018),1.); g={**np.load(st),**np.load(npz)}; A=lambda p:{k:g[p+'_'+k] for k in ('col','ro','nm','dn','dp')}
     mesh('b',g['b_V'],g['b_F'],K.skin('baby',.20,.10),attrs=A('b')); mesh('a',g['a_V'],g['a_F'],K.skin('adult',.26,.08),attrs=A('a'))
     K.fuzz('fb',g['b_V'],g['b_F'],200,.085,.0006,1,sel=g['b_fz'],lean=(0,-1,.2),melanin=.10,red=.4,V0=g['b_V0'],dn=g['b_dn'],dp=g['b_dp']); K.fuzz('fa',g['a_V'],g['a_F'],40,.17,.0009,2,sel=g['a_fz'],lean=(1,.2,0),melanin=.40,V0=g['a_V0'],dn=g['a_dn'],dp=g['a_dp']); cuff(); lights(t)
-    p,T,lens,fs,fo,up=cam(t,name); q=(p-T).normalized(); camera(p,T,lens,fs,(p-fo).dot(q),up=up); return s
+    p,T,lens,fs,fo,up=cam(t,name); q=(p-T).normalized(); c=camera(p,T,lens,fs,(p-fo).dot(q),up=up)
+    if name=='B' and t>38.9: z=screenray(.34,.24); k=ez(38.9,40.6,t); print('ピント',c.data.dof.focus_distance,z); c.data.dof.focus_distance+=((z or c.data.dof.focus_distance)-c.data.dof.focus_distance)*k # 赤ちゃんの指から、母の手へ
+    return s
 if __name__=='__main__':
     st,npz,t,out,w,h,spp=sys.argv[1],sys.argv[2],float(sys.argv[3]),sys.argv[4],*[int(x) for x in sys.argv[5:8]]; name=sys.argv[8] if len(sys.argv)>8 else 'A'; s=scene(st,npz,t,w,h,spp,name)
     if out.endswith('.png'): print('%.1f 秒'%go(out))

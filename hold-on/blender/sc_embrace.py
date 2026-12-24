@@ -8,7 +8,7 @@ def scene(st,npz,t,w,h,spp):
     ms=K.skin('sk',.22,.12); mesh('b',g['b_V'],g['b_F'],ms,attrs=A('b')); mesh('c',g['c_V'],g['c_F'],ms,attrs=A('c'))
     if 'a_V' in g: mesh('a',g['a_V'],g['a_F'],ms,attrs=A('a')); K.fuzz('fa',g['a_V'],g['a_F'],38,.22,.0009,2,sel=g['a_fz'],lean=(.6,-1,0),melanin=.8,V0=g['a_V0'],dn=g['a_dn'],dp=g['a_dp'])
     K.fuzz('fb',g['b_V'],g['b_F'],170,.10,.0006,1,sel=g['b_fz'],lean=(0,-1,.2),melanin=.6,V0=g['b_V0'],dn=g['b_dn'],dp=g['b_dp']); K.fuzz('fc',g['c_V'],g['c_F'],30,.13,.0006,4,lean=(.4,-1,0),melanin=.6,V0=g['c_V0'])
-    a=Vector((0,1.5,0)); wm=ez(173,177,t); area(a+Vector((-20,21,-9)),a,9,30000,(1,.62,.32)); area(a+Vector((-9,24,2.5)),a,8,17000,(1,.66,.36)); area(a+Vector((17,-6,-19)),a,17,3300,(.52,.66,1.)); area(a+Vector((5,17,-24)),a,14,3400,(1,.84,.66))
+    a=Vector((0,1.5,0)); wm=ez(173,177,t); area(a+Vector((-20,21,-9)),a,9,30000,(1,.62,.32)); area(a+Vector((-9,24,2.5)),a,8,17000,(1,.66,.36)); area(a+Vector((17,-6,-19)),a,17,2300,(.74,.80,1.)); area(a+Vector((5,17,-24)),a,14,5400,(1,.82,.64))
     p,T,lens,fs,fo,up=cam(t); q=(p-T).normalized(); camera(p,T,lens,fs,(p-fo).dot(q),up=up); return s
 if __name__=='__main__':
     st,npz,t,out,w,h,spp=sys.argv[1],sys.argv[2],float(sys.argv[3]),sys.argv[4],*[int(x) for x in sys.argv[5:8]]; s=scene(st,npz,t,w,h,spp)
