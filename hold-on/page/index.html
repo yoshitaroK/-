@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hold On</title>
+<meta name="claude:search" content="Watch page for Hold On, a four-minute short film with music about human origins, told backwards through mothers. Plays in 4K or HD, with optional Japanese subtitles (日本語字幕). Below the player: notes to read after watching, a to-scale timeline, how it was made, sources for the facts, and credits. In English and Japanese. 人類の誕生の短編映画。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--night:#070505;--ink:#241009;--dawn:#efb27c;--deep:#c9794a;--dusk:#2a1826;--pale:#f6e3d3;--soft:#c9a9a0;--en:"EB Garamond","Iowan Old Style",Georgia,serif;--jh:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;--jb:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--night);-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--pale);font:400 19px/1.6 var(--en);overflow-x:clip}
+[data-l=en] [lang=ja].t,[data-l=ja] [lang=en].t{display:none}
+[lang=ja]{font-family:var(--jb);font-size:16.5px;line-height:1.95;line-break:strict}
+a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--dawn);outline-offset:3px;border-radius:4px}
+button{font:inherit;cursor:pointer}
+.film{position:relative;width:100%;max-width:min(1920px,calc((100svh - 150px)*16/9));min-width:min(100%,520px);aspect-ratio:16/9;margin:0 auto;background:#000;overflow:hidden}
+.film video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.film video::cue{font-family:var(--jb);background:rgba(0,0,0,.55);color:#fff}
+.play{position:absolute;inset:auto auto clamp(14px,5%,48px) clamp(14px,4%,56px);display:flex;align-items:center;gap:16px;min-height:64px;padding:0 28px 0 8px;border:0;border-radius:99px;background:var(--dawn);color:var(--ink);font-weight:500;font-size:21px;line-height:1}
+.play:hover{background:#ffc792}
+.play svg{width:48px;height:48px;padding:14px 12px 14px 17px;border-radius:50%;background:var(--ink);fill:var(--dawn)}
+.play[hidden]{display:none}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:18px clamp(16px,4vw,56px) 30px;max-width:1920px;margin:0 auto}
+h1{margin:0 auto 0 0;font:400 46px/1.05 var(--en);letter-spacing:.005em}
+h1 small{display:block;margin-top:8px;font-size:19px;line-height:1.35;color:var(--soft)}
+h1 small[lang=ja]{font-size:16px;line-height:1.6}
+.bar button{min-height:44px;padding:0 18px;border:1px solid #6d5048;border-radius:99px;background:none;color:var(--pale);font-size:17px;line-height:1}
+.bar button:hover{border-color:var(--pale)}
+.bar button[aria-pressed=true]{background:var(--pale);border-color:var(--pale);color:var(--night)}
+.bar button[lang=ja]{font-size:15px}
+.err{margin:0;padding:0 clamp(16px,4vw,56px) 24px;color:#ffc1a8}
+.band{padding:clamp(48px,7vw,104px) max(5vw,16px)}
+.in{max-width:1160px;margin:0 auto}
+.dawn{background:var(--dawn);color:var(--ink)}
+.dawn :focus-visible{outline-color:var(--ink)}
+.dusk{background:var(--dusk)}
+h2{margin:0 0 .5em;font:500 40px/1.1 var(--en)}
+h2[lang=ja],h3[lang=ja]{font-family:var(--jh);font-weight:600}
+h2[lang=ja]{font-size:32px;line-height:1.4}
+h3{margin:0 0 .5em;font:500 25px/1.25 var(--en)}
+h3[lang=ja]{font-size:21px;line-height:1.5}
+p{margin:0 0 1em;max-width:36em}
+details summary{display:flex;align-items:center;gap:16px;min-height:56px;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary h2{margin:0}
+summary::before{content:"";flex:none;width:13px;height:13px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .2s}
+details[open] summary::before{transform:rotate(45deg)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:36px clamp(28px,5vw,80px)}
+details .two{padding-top:26px}
+.scale{margin:clamp(28px,4vw,52px) 0 0}
+.scale div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:10px 0 12px;font-size:18px;line-height:1.4}
+.scale div>span[lang=ja]{font-size:15.5px}
+.scale b{font:500 21px/1.2 var(--en);font-variant-numeric:tabular-nums}
+.scale i{grid-column:1/-1;display:block;height:14px;min-width:1px;background:var(--ink)}
+.scale div:last-child i{background:linear-gradient(90deg,var(--ink),#7c2f17)}
+.note{font-size:17px}
+.note[lang=ja]{font-size:15px}
+dl{margin:0;font-size:17px;line-height:1.5}
+dl div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:2px 18px;padding:11px 0;border-top:1px solid #573a4e}
+dt{color:var(--soft)}
+dd{margin:0}
+dl [lang=ja]{font-size:15px;line-height:1.75}
+@media(max-width:600px){h1{font-size:40px;flex-basis:100%}h2{font-size:33px}h2[lang=ja]{font-size:26px}dl div{grid-template-columns:minmax(0,1fr)}.play{font-size:18px;min-height:56px}.play svg{width:42px;height:42px;padding:12px 10px 12px 15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div class="film">
+<video playsinline preload="metadata" poster="poster.jpg" aria-label="Hold On, a short film"></video>
+<button class="play" id="play" type="button"><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M0 0 20 11 0 22z"/></svg><span class="t" lang="en">Play</span><span class="t" lang="ja">再生する</span></button>
+</div>
+<div class="bar">
+<h1>Hold On<small class="t" lang="en">A short film. 4 min 12 s, sound on, lights low.</small><small class="t" lang="ja">短編映画。4分12秒。音を出して、できれば暗い部屋で。</small></h1>
+<button id="full" type="button"><span class="t" lang="en">Full screen</span><span class="t" lang="ja">全画面</span></button>
+<button id="uhd" type="button" aria-pressed="false" hidden>4K</button>
+<button id="sub" type="button" lang="ja" aria-pressed="false">日本語字幕</button>
+<button id="lang" type="button"><span class="t" lang="en"><span lang="ja">日本語</span></span><span class="t" lang="ja"><span lang="en">English</span></span></button>
+</div>
+<p class="err" role="alert" hidden><span class="t" lang="en">The film could not be loaded here. Try a newer browser or another device.</span><span class="t" lang="ja">この環境では映像を読み込めませんでした。ブラウザを新しくするか、別の端末で開いてみてください。</span></p>
+
+<section class="band dawn"><div class="in">
+<details>
+<summary><h2 class="t" lang="en">Read this after the film</h2><h2 class="t" lang="ja">観たあとに読む(結末にふれます)</h2></summary>
+<div class="two">
+<div class="t" lang="en">
+<p>Touch a newborn’s palm and the fingers close. Nobody teaches it, and within months it fades. Many researchers read it as a remnant: the ancestors we share with other apes had babies who held on to their mother’s fur while she climbed.</p>
+<p>Somewhere on our side of the family the fur went and both hands came free. A baby still reached, and there was less and less to hold. So the one who carried did the holding instead.</p>
+</div>
+<div class="t" lang="en">
+<p>The film counts time in mothers, about 25 years each. It is an estimate. Over the past 250,000 years the average mother was about 23 when her children were born, a chimpanzee generation is close to 25, and our line parted from the chimpanzees’ somewhere around 7 million years ago, with wide margins.</p>
+<p>How fur loss, walking and carrying fit together is still debated. The film tells one reading of it, and the faces, clothes and places are imagined.</p>
+</div>
+<div class="t" lang="ja">
+<p>生まれたばかりの手のひらに触れると、指がとじます。だれも教えていないのに起こり、数か月で消えていきます。木を登る母の毛に子どもがつかまっていたころの名残ではないか、と考える研究者が多くいます。</p>
+<p>わたしたちの側の祖先は、やがて毛をなくし、両手が自由になりました。子どもはまだ手をのばすのに、つかまるものが減っていく。だから、抱く側がつかまえておくようになりました。</p>
+</div>
+<div class="t" lang="ja">
+<p>この映画は、時間を「母の人数」で数えています。1人を約25年とした見積もりです。過去25万年の母親は、平均すると23歳ほどで子を産み、チンパンジーの1世代は約25年。わたしたちの系統がチンパンジーと分かれたのは約700万年前とされ、どの数字にも幅があります。</p>
+<p>毛がなくなったこと、立って歩いたこと、抱いて運んだことの関係は、いまも議論が続いています。これはその中のひとつの読み方で、顔や服や風景は想像で描いています。</p>
+</div>
+</div>
+<div class="scale" id="scale"></div>
+</details>
+</div></section>
+
+<section class="band dusk"><div class="in two">
+<div>
+<h2 class="t" lang="en">How it was made</h2><h2 class="t" lang="ja">つくりかた</h2>
+<div class="t" lang="en">
+<p>Seven real photographs appear in the film, taken between about 1855 and 1940. The people in them are unaltered. Everything else is computed by programs that Claude wrote for this film. Skies, forest light and ground textures start from openly licensed photographs, listed below. There is no footage, and no image or video generator was used.</p>
+<p>__KEYS__ large images were calculated ray by ray in Blender, following light through skin, fur, ash and water. A second program moves the camera between them, adds flame, sparks, dust and grain, and finishes all 6,048 frames in 4K. The sound took the same route: the score was written note by note to the length of the shots.</p>
+</div>
+<div class="t" lang="ja">
+<p>映画には、1855年ごろから1940年までの本物の写真が7枚出てきます。写っている人には手を加えていません。それ以外は、Claudeがこの映画のために書いたプログラムが計算した絵です。空や森の光、地面の質感は、下に挙げた自由に使える写真をもとにしました。撮影した映像も、画像や動画の生成AIも使っていません。</p>
+<p>肌や毛、灰、水の中の光の道すじを1本ずつ追いかけて、大きな絵を__KEYS__枚計算しました。別のプログラムがその間でカメラを動かし、炎や火の粉、ちり、フィルムの粒を足して、4Kの6,048コマに仕上げています。音楽も、場面の長さに合わせて1音ずつ書いた曲です。</p>
+</div>
+</div>
+<div>
+<h2 class="t" lang="en">Where the facts come from</h2><h2 class="t" lang="ja">史実の出どころ</h2>
+<dl id="facts"></dl>
+</div>
+<div style="grid-column:1/-1">
+<h2 class="t" lang="en">Credits</h2><h2 class="t" lang="ja">借りた素材</h2>
+<dl id="credits"></dl>
+</div>
+</div></section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),root=document.documentElement,two=(e,j)=>`<span class="t" lang="en">${e}</span><span class="t" lang="ja">${j}</span>`,link=(u,s)=>`<a href="${u}" target="_blank" rel="noopener">${s}</a>`;
+$('scale').innerHTML=[[8,'photographs begin','写真が残っている'],[200,'written names begin','名前が残っている'],[400,'a child is carried across the mud','子どもを抱いて泥を渡る'],[3000,'a child is buried with a pillow','枕をして眠る子'],[40000,'fires in a cave','洞窟の火'],[146000,'two people walk side by side','並んで歩く二人'],[280000,'the forest','森']].map(([n,e,j])=>`<div>${two(e,j)}<b>${n.toLocaleString('en')}</b><i style="width:${n/2800}%"></i></div>`).join('')+`<p class="note t" lang="en" style="margin-top:14px">Mothers ago, drawn to scale. All of written history is the thin line at the top.</p><p class="note t" lang="ja" style="margin-top:14px">何人前の母のころか。長さは正しい比率です。文字の歴史のすべてが、上のほうの細い線に入っています。</p>`;
+$('facts').innerHTML=[
+['The grip','にぎる手',link('https://pmc.ncbi.nlm.nih.gov/articles/PMC3384944/','Futagi, Toribe and Suzuki, 2012')],
+['Generation length','1世代の長さ','Wang et al., Science Advances, 2023. Langergraber et al., PNAS, 2012'],
+['First photograph','最初の写真',link('https://www.hrc.utexas.edu/niepce-heliograph/','Niépce, 1826–27, Harry Ransom Center')],
+['First names','最古の名前',two('Uruk clay tablets, about 5,000 years old. “Kushim” may be a person or an office','約5,000年前のウルクの粘土板。「クシム」は人名とも役職名とも')],
+['Carried across mud','泥を渡る','Bennett et al., Quaternary Science Reviews, 2020 (White Sands)'],
+['The pillow','枕','Martinón-Torres et al., Nature, 2021 (Panga ya Saidi)'],
+['Fire','火',link('https://pubmed.ncbi.nlm.nih.gov/22474385/','Berna et al., PNAS, 2012 (Wonderwerk)')],
+['Ash footprints','灰の足あと',link('https://elifesciences.org/articles/19568','Masao et al., eLife, 2016 (Laetoli)')]
+].map(([e,j,d])=>`<div><dt>${two(e,j)}</dt><dd>${d}</dd></div>`).join('');
+$('credits').innerHTML=[
+['Photographs','写真',two('Library of Congress: Dorothea Lange, about 1940; Keystone View Company, 1923; a mother and child in Nome, about 1906. Cleveland Museum of Art, CC0, about 1855 to 1867: 1999.23, 2001.5 (Jean-Baptiste Frénet), 2002.31, 2003.293','米国議会図書館: ドロシア・ラング 1940年ごろ、Keystone View Company 1923年、ノームの母子 1906年ごろ。クリーブランド美術館(CC0、1855〜1867年ごろ): 1999.23、2001.5(ジャン・バティスト・フレネ)、2002.31、2003.293')],
+['Bodies and hands','人の形',`${link('https://www.blender.org/download/demo-files/','Human Base Meshes')}, Blender Studio, CC0`],
+['Skies, ground, plants','空、地面、草木',`${link('https://polyhaven.com','Poly Haven')}, CC0`],
+['Earth','地球',two('NASA Blue Marble and night lights, public domain','NASA の Blue Marble と夜の灯り(パブリックドメイン)')],
+['Piano','ピアノ',`${link('https://archive.org/details/SalamanderGrandPianoV3','Salamander Grand Piano')}, Alexander Holm, ${link('https://creativecommons.org/licenses/by/3.0/','CC BY 3.0')}. ${two('Length and tone adjusted','長さと響きを調整')}`],
+['Orchestra','弦、管、打楽器',`${link('https://github.com/sgossner/vsco-2-ce','VSCO 2 Community Edition')}, VCSL, Versilian Studios, CC0`],
+['Choir','合唱',two('MuseScore General SoundFont (MIT), blended with synthesized voices','MuseScore General SoundFont(MIT)と、合成した歌声')],
+['Lettering','文字','EB Garamond, Cormorant Garamond, Noto Sans Cuneiform (SIL Open Font License)'],
+['Rendering','描画',`${link('https://www.blender.org','Blender')} Cycles`]
+].map(([e,j,d])=>`<div><dt>${two(e,j)}</dt><dd>${d}</dd></div>`).join('');
+
+const v=document.querySelector('video'),b=$('play'),err=document.querySelector('.err');
+// 映像は5秒ほどずつのファイルに分けてあり、順に読み込んでつなぐ。uhd/(4K、AV1)、hd/(1080p、H.264)。回線が間に合わないときや分割再生できない環境では small.mp4
+const CUT=__CUT__; // [開始コマ, uhd の大きさKB, hd の大きさKB]
+const N=CUT.length,LEN=6048/24,at=k=>k<N?CUT[k][0]/24:LEN,TYPE={uhd:'video/mp4; codecs="__AV1__, mp4a.40.2"',hd:'video/mp4; codecs="avc1.640028, mp4a.40.2"'},COL={uhd:1,hd:2},MS=self.ManagedMediaSource||self.MediaSource,can=q=>MS&&MS.isTypeSupported(TYPE[q]);
+let Q=null,ms,sb,busy=false,simple=false,again=0,speed=0,begun=false,room=26,held=null,gen=0;
+const keep=(t,on)=>{if(t>.3)v.addEventListener('loadedmetadata',()=>{v.currentTime=t},{once:true});if(on)v.play().catch(()=>{})};
+const useSmall=()=>{if(simple)return;simple=true;gen++;const t=v.currentTime,on=!v.paused;ms=sb=held=null;v.src='small.mp4';keep(t,on)};
+const wait=t=>new Promise(r=>setTimeout(r,t));
+const has=(k,t)=>{const z=at(k+1)-.15,a=Math.min(z,Math.max(at(k)+.1,t)),r=sb.buffered;for(let i=0;i<r.length;i++)if(r.start(i)<=a+.05&&r.end(i)>=z)return true;return false};
+const op=f=>new Promise((ok,no)=>{const s=sb,off=()=>{s.removeEventListener('updateend',y);s.removeEventListener('error',n)},y=()=>{off();ok()},n=()=>{off();no(new Error('buffer'))};s.addEventListener('updateend',y);s.addEventListener('error',n);try{f(s)}catch(e){off();no(e)}});
+const load=async(q,k)=>{for(let n=0;;n++)try{
+  const t0=performance.now(),r=await fetch(`${q}/${String(k).padStart(2,'0')}.mp4`);if(!r.ok)throw new Error('fetch '+r.status);
+  const d=await r.arrayBuffer(),m=d.byteLength*.008/Math.max(1,performance.now()-t0); // Mbps
+  if(d.byteLength>9e5)speed=speed?(speed+m)/2:m;else if(speed&&m>speed)speed=m;return d}catch(x){if(n>1)throw x;await wait(600*(n+1))}};
+const pump=async()=>{
+  if(busy||simple||!sb)return;busy=true;const g=gen;
+  try{
+    for(let last=-1,same=0;sb&&g===gen;){
+      const t=v.currentTime,far=Math.min(LEN,t+Math.min(room,begun?26:9));let now=0;while(now<N-1&&at(now+1)<=t)now++;
+      let k=now;while(k<N&&at(k)<far&&has(k,t))k++;
+      if(k>=N||at(k)>=far){if(k>=N&&ms.readyState==='open')ms.endOfStream();break}
+      const ahead=Math.max(0,at(k)-t);if(ms.streaming===false&&ahead>10)break;
+      same=k===last?same+1:0;last=k;if(same>2)throw new Error('loop');
+      const time=speed?CUT[k][COL[Q]]*.008/speed:0; // 読み込みにかかる見込みの秒数
+      if(begun&&time>ahead+1.2&&time>(at(k+1)-at(k))*1.1){if(Q==='uhd'&&can('hd')){busy=false;return open('hd')}throw new Error('slow')}
+      if(!held||held.k!==k){const d=await load(Q,k);if(g!==gen)break;held={k,d}}if(!sb)break;
+      try{await op(s=>s.appendBuffer(held.d));held=null}
+      catch(x){ // 入りきらないときは、いまの場所から離れたぶんを捨て、先読みを短くして、少し待ってから続ける
+        if(x.name!=='QuotaExceededError')throw x;const t=v.currentTime,z=Math.max(t+8,at(k+1));room=Math.max(6,ahead);same=0;last=-1;
+        if(t>6)await op(s=>s.remove(0,t-4));if(sb&&z<LEN)await op(s=>s.remove(z,Infinity));
+        clearTimeout(again);again=setTimeout(pump,1000);break}
+    }
+  }catch(x){if(g===gen){console.warn(x);busy=false;return Q==='uhd'&&can('hd')?open('hd'):useSmall()}}
+  if(g===gen)busy=false;
+};
+const open=q=>{ // q の画質で、いまの場所から開き直す
+  const t=v.currentTime,on=!v.paused&&!v.ended,g=++gen;Q=q;busy=false;held=null;sb=null;room=26;$('uhd').setAttribute('aria-pressed',q==='uhd');
+  const m=ms=new MS();v.disableRemotePlayback=true;v.src=URL.createObjectURL(m);keep(t,on);
+  m.addEventListener('sourceopen',()=>{if(g!==gen||sb||simple)return;try{sb=m.addSourceBuffer(TYPE[q]);m.duration=LEN;pump()}catch(x){q==='uhd'&&can('hd')?open('hd'):useSmall()}});
+  m.addEventListener('startstreaming',pump);setTimeout(()=>{if(g===gen&&!sb)useSmall()},4000)};
+(async()=>{
+  let q=can('hd')?'hd':can('uhd')?'uhd':null;
+  if(can('uhd')){$('uhd').hidden=!can('hd');
+    if(Math.max(screen.width,screen.height)*devicePixelRatio>=2400)try{const i=await navigator.mediaCapabilities.decodingInfo({type:'media-source',video:{contentType:TYPE.uhd.replace(', mp4a.40.2',''),width:3840,height:2160,bitrate:5e6,framerate:24}});if(i.supported&&i.smooth&&i.powerEfficient)q='uhd'}catch(x){}}
+  q?open(q):useSmall();
+})();
+for(const n of['timeupdate','seeking','waiting','playing'])v.addEventListener(n,pump);
+v.addEventListener('error',()=>{if(simple)err.hidden=false;else if(Q==='uhd'&&can('hd'))open('hd');else useSmall()});
+v.addEventListener('playing',()=>{err.hidden=true});
+$('uhd').addEventListener('click',()=>{if(!simple)open(Q==='uhd'?'hd':'uhd')});
+
+const JA=[[7.2,12.2,'あなたは、手をにぎって生まれてきた。'],[22.6,27,'生まれたばかりの手のひらに触れると、\nぎゅっと、にぎり返してくる。'],[28.2,31.6,'だれも教えていないのに。'],[33.2,38.2,'その手は、\nだれにつかまっているのだろう。'],[39.3,41.7,'あなたの母。'],[42.3,44.7,'その母。'],[45.05,46.45,'そのまた母。'],[46.55,47.95,'そのまた母。'],[51,56.4,'8人さかのぼると、写真がなくなる。(200年前)'],[59,65.2,'200人さかのぼると、名前がなくなる。(5,000年前)'],[67.2,72.4,'400人前の母のころ、だれかが子どもを抱いて(1万年前)'],[72.4,75,'ぬかるみを1マイル歩いた。'],[76.6,80.4,'足あとは、いまも残っている。'],[82.6,87.6,'3,000人前の母のころ、ひとりの子が葬られた。(7万8千年前)'],[87.6,92.2,'頭の下に、枕をして。'],[96,102.4,'4万人さかのぼると、火が消える。(100万年前)'],[106.4,112,'14万6千人前の母のころ、小さな人と大きな人が(366万年前)'],[112,116.4,'火山灰の上を、並んで歩いた。'],[118.2,122.4,'28万人前の母。(700万年前)'],[133,136.6,'木を登る母は、両手がふさがっていた。'],[137.2,140.8,'だから、子どものほうがつかまった。'],[146,151.6,'あなたの手がおぼえているのは、このこと。'],[153.4,155.6,'わたしたちは、木を下りた。'],[156.2,158.4,'立ち上がった。'],[159,161.6,'毛をなくした。'],[163.2,167.4,'子どもは母に手をのばし、'],[168.2,172.4,'つかまるものは、もうなかった。'],[174.6,178,'だから、母が抱いた。'],[178.6,181.8,'それが、わたしたちの始まり。'],[187.2,191.4,'産んだ人とは、かぎらない。'],[192.6,196.8,'けれどいつも、だれかがいた。'],[204.6,209.6,'28万回、だれかが離さずにいた。'],[213.2,218.6,'だれも、手を離さなかった。'],[234.4,239.4,'つかまっていて。'],[243.4,248.6,'あなたを抱いてくれた、だれかへ。']];
+const tr=v.addTextTrack('subtitles','日本語','ja');for(const[a,z,x]of JA){const c=new VTTCue(a,z,x);c.line=6;c.snapToLines=false;tr.addCue(c)}
+const subs=on=>{tr.mode=on?'showing':'hidden';$('sub').setAttribute('aria-pressed',on)},say=l=>{root.dataset.l=l;root.lang=l};
+const ja=/^ja/i.test(navigator.language||'');say(ja?'ja':'en');subs(ja);
+$('sub').addEventListener('click',()=>subs(tr.mode!=='showing'));$('lang').addEventListener('click',()=>say(root.dataset.l==='ja'?'en':'ja'));
+const start=()=>{begun=true;pump();b.hidden=true;v.controls=true;if(v.ended)v.currentTime=0;const p=v.play();if(p)p.catch(x=>{if(x.name==='NotAllowedError'){b.hidden=false;v.controls=false}})};
+b.addEventListener('click',()=>{start();v.focus({preventScroll:true})});
+v.addEventListener('click',()=>{if(!v.controls)start()});
+$('full').addEventListener('click',()=>{if(v.paused)start();const q=v.requestFullscreen?v.requestFullscreen():v.webkitRequestFullscreen?v.webkitRequestFullscreen():v.webkitEnterFullscreen&&v.webkitEnterFullscreen();if(q&&q.catch)q.catch(()=>{})});
+v.addEventListener('ended',()=>{b.hidden=false;v.controls=false});
+}
+</script>
+</body>
+</html>
