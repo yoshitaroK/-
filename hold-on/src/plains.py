@@ -25,7 +25,7 @@ def mirror(o,X,Y,Z,lv,S,cx,cy,k,PX,PY,y0,y1,x0,x1,ch,RT,RX,RY,t,R,amp): # 水に
     sh,sw=S.shape[:2]
     for y in prange(y0,y1):
         for x in range(x0,x1):
-            w=np.exp(-((Z[y,x]-lv)/.0016)**2)
+            w=min(max((lv-Z[y,x])/.0014+.35,0.),1.)
             if w<.02: continue
             wx=X[y,x]; wy=Y[y,x]; dist=np.sqrt(wx*wx+wy*wy+ch*ch); co=ch/dist; fr=.0233+.9767*(1-co)**5; sx=0.; sy=0.
             for j in range(len(RT)):
@@ -55,6 +55,7 @@ def haze(o,a,z,sky,D,col):
             f=1-np.exp(-z[y,x]/D)
             for c in range(3): o[y,x,c]=(o[y,x,c]*(1-f)+a[y,x]*f*col[c])+(1-a[y,x])*sky[y,x,c]
 def zoom(o,k,cx=W/2,cy=H/2): return o if k<=1.0001 else cv2.warpAffine(o,np.array([[1/k,0,cx-cx/k],[0,1/k,cy-cy/k]],np.float32),(W,H),flags=cv2.INTER_CUBIC|cv2.WARP_INVERSE_MAP,borderMode=cv2.BORDER_REPLICATE)
+GR={'mud':dict(ev=-1.15,con=1.22,sat=1.22,vig=.32),'print':dict(ev=.0,con=1.15,sat=1.05,vig=.42),'ash':dict(ev=-.05,con=1.22,sat=.95,vig=.36,gr=.014)}
 class Mud:
     OFF=.50
     def __init__(s): # 夕暮れの湖のほとり。子を抱いた人が、向こうへ歩いていく
@@ -98,7 +99,7 @@ def volcano(o,hx,hy,s,t,R,col,lit,pl,pd): # 遠くの火山と噴煙。(hx,hy)=�
             if v<-.05: continue
             # 噴煙
             if v>.86:
-                q=v-.95; cx=.10+.55*max(q,0.)**1.25+.05*np.sin(q*5-t*.12); wd=.055+.34*max(q,0.)**.85; e=(u-cx)/wd
+                q=v-.95; cx=.02+.42*max(q,0.)**1.35+.05*np.sin(q*4-t*.10); wd=.085+.50*max(q,0.)**.80; e=(u-cx)/wd
                 if abs(e)<1.9 and q>-.09:
                     n=0.; a=.5; fu=(u-cx)*3.4/(.35+wd*2.0)+40.; fv=q*3.2-t*.055+20.
                     for k in range(5): n+=a*vn(R,fu,fv); a*=.5; fu=fu*2.05+7.3; fv=fv*2.05+3.1
@@ -109,20 +110,20 @@ def volcano(o,hx,hy,s,t,R,col,lit,pl,pd): # 遠くの火山と噴煙。(hx,hy)=�
             # 山
             r=abs(u+.03); top=1.0-.0*r; pr=.085+1.55*max(0.,(1.-v))**1.55*1.0; n=.018*(vn(R,u*30.+9,v*5.+3.)-.5)+.030*(vn(R,u*9.+9,v*3.+8.)-.5); a=min(max((pr+n*(1.3-v)*3.-r)*s*.35+.5,0.),1.)*(1. if v<.965+.02*vn(R,u*60.,5.) else 0.)
             if a>0:
-                rg=(vn(R,(u+.03)/(.35+1.5*(1-v))*22.+50.,v*1.7+7.)-.5)*.16*min(1.,v*1.6); f=min(1.,.42+.58*max(0.,v))
+                wq=.10*(vn(R,u*7.+3.,v*6.+1.)-.5); rg=(.6*vn(R,(u+.03+wq)/(.30+1.5*(1-v))*17.+50.,v*2.3+7.4)+.4*vn(R,(u+wq*2)*41.+9.,v*17.+3.)-.5)*.13*min(1.,v*2.); f=min(1.,.30+.62*max(0.,v)**.8)
                 for c in range(3): o[y,x,c]=o[y,x,c]*(1-a*f)+a*f*(col[c]*(1+rg*2.+.25*u))
 class Ash:
     def __init__(s): # 火山灰の原。背の高い影と小さな影が、手をつないで横切る
-        s.p=p=Plate('ash'); A=ASH; tall=A['t0']+A['dt']*np.round((p.X-A['x0'])/A['step']); small=A['t2']+A['dt2']*np.round((p.X-A['x0']-.28)/A['step2']); s.T=np.where(p.Y>9.19,tall,small).astype(np.float32); sk=Sky('overcast_soil',.40); s.sky=sk(p.M,p.f); s.hc=sk.at(0,2.).astype(np.float32); s.o=np.empty((H,W,3),np.float32); d=np.load(f'{KF_()}wash_shadow.npz'); s.sh=d['s'].astype(np.float32); s.bx=d['box']; s.S=float(d['S']); g=np.random.default_rng(3); n=2600; s.fl=(g.uniform(-9,9,n),1.2+14*g.random(n)**1.4,g.uniform(0,6,n),g.uniform(.38,.62,n),g.uniform(0,6.28,(n,2)),g.uniform(.0020,.0050,n)); s.hy=p.px(0,9e3,0)[1]
+        s.p=p=Plate('ash'); A=ASH; tall=A['t0']+A['dt']*np.round((p.X-A['x0'])/A['step']); small=A['t2']+A['dt2']*np.round((p.X-A['x0']-.28)/A['step2']); s.T=np.where(p.Y>9.19,tall,small).astype(np.float32); sk=Sky('overcast_soil',.40); s.sky=sk(p.M,p.f); s.hc=sk.at(0,2.).astype(np.float32); s.o=np.empty((H,W,3),np.float32); d=np.load(f'{KF_()}wash_shadow.npz'); s.sh=d['s'].astype(np.float32); s.bx=d['box']; s.S=float(d['S']); g=np.random.default_rng(3); n=7500; s.fl=(g.uniform(-9,9,n),1.2+15*g.random(n)**1.25,g.uniform(0,6,n),g.uniform(.38,.62,n),g.uniform(0,6.28,(n,2)),g.uniform(.0030,.0080,n)); s.hy=p.px(0,9e3,0)[1]
     def frame(s,t):
-        p=s.p; A=ASH; o=s.o; reveal(p.I[0],p.I[1],s.T,t,o,.30,.35); x=A['x0']+A['v']*(t-A['t0'])-.27; i=int(round((t-A['t0'])*24))%96; o=o.copy(); shade(o,p.X,p.Y,p.z,s.sh[i],x+s.bx[0],A['y']+s.bx[2],s.S,.92,np.array([.34,.40,.52],np.float32)); sky=s.sky.copy(); volcano(sky,W*.70,s.hy+6,H*.185,t,R256,s.hc*np.array([.50,.53,.60],np.float32),s.hc*np.array([1.02,.92,.82],np.float32),s.hc*np.array([.34,.34,.37],np.float32),.93); haze(o,p.a,p.z,sky,420.,s.hc*np.array([.93,.93,.96],np.float32))
+        p=s.p; A=ASH; o=s.o; reveal(p.I[0],p.I[1],s.T,t,o,.30,.35); x=A['x0']+A['v']*(t-A['t0'])-.27; i=int(round((t-A['t0'])*24))%96; o=o.copy(); shade(o,p.X,p.Y,p.z,s.sh[i],x+s.bx[0],A['y']+s.bx[2],s.S,.92,np.array([.34,.40,.52],np.float32)); sky=s.sky.copy(); volcano(sky,W*.70,s.hy+6,H*.185,t,R256,s.hc*np.array([.60,.62,.68],np.float32),s.hc*np.array([1.05,.95,.86],np.float32),s.hc*np.array([.36,.36,.40],np.float32),.95); haze(o,p.a,p.z,sky,420.,s.hc*np.array([.93,.93,.96],np.float32))
         X,Y,z=p.px(x,A['y']); S=sprite(f'{KF_()}wash/{i:03d}.npz'); w=S.shape[0]; k=(p.f/z)/(5.2778*w/10.); q,x0,y0=place(S,.4367*w,.8905*w,X,Y,k); q[...,:3]=q[...,:3]*.97+q[...,3:]*s.hc*.03; put(o,q,x0,y0)
-        a,b,c,v,ph,r=s.fl; dt=t-100.; Zf=(c-v*dt)%6.; Xf=(a+.22*dt+.10*np.sin(dt*1.3+ph[:,0])+9)%18-9; Yf=b; q_=p.M[:3,:3]@np.stack([Xf,Yf+.05*np.sin(dt+ph[:,1]),Zf])+p.M[:3,3:4]; D=-q_[2]; ok=D>.6; X_=(q_[0]/D*p.f+W/2)[ok]; Y_=(-q_[1]/D*p.f+H/2)[ok]; D=D[ok]; R=r[ok]*p.f/D; bl=np.abs(1-9.4/D)*2.2; R2=np.sqrt(R*R+bl*bl+.6); al=np.clip((R/R2)**2*1.0,.05,.85)*fade_(t); C=np.tile((s.hc*np.array([.80,.79,.80],np.float32)),(len(D),1)).astype(np.float32); discs(o,X_.astype(np.float32),Y_.astype(np.float32),R2.astype(np.float32),C,al.astype(np.float32),np.full(len(D),.6,np.float32),False)
+        a,b,c,v,ph,r=s.fl; dt=t-100.; Zf=(c-v*dt)%6.; Xf=(a+.22*dt+.10*np.sin(dt*1.3+ph[:,0])+9)%18-9; Yf=b; q_=p.M[:3,:3]@np.stack([Xf,Yf+.05*np.sin(dt+ph[:,1]),Zf])+p.M[:3,3:4]; D=-q_[2]; ok=D>.6; X_=(q_[0]/D*p.f+W/2)[ok]; Y_=(-q_[1]/D*p.f+H/2)[ok]; D=D[ok]; R=r[ok]*p.f/D; bl=np.abs(1-9.4/D)*2.2; R2=np.sqrt(R*R+bl*bl+.6); al=np.clip((R/R2)**2*1.15,.06,.85)*fade_(t); C=np.tile((s.hc*np.array([.66,.64,.64],np.float32)),(len(D),1)).astype(np.float32); discs(o,X_.astype(np.float32),Y_.astype(np.float32),R2.astype(np.float32),C,al.astype(np.float32),np.full(len(D),.6,np.float32),False)
         return zoom(o,1+.045*(t-105)/12,W*.5,H*.60)
 def fade_(t): return .35+.65*float(ss(105,111,t))
 if __name__=='__main__':
     import keys,time; keys.KF=sys.argv[2]; S={'mud':Mud,'print':Print,'ash':Ash}; R=[]; C={}
     for a in sys.argv[3:]:
-        n,t=a.split('@'); t=float(t); C.setdefault(n,None); C[n]=C[n] or S[n](); t0=time.time(); o=C[n].frame(t); q=finish(o,int(t*24),ev=.35,con=1.15,sat=1.1,vig=.3); print(a,'%.1f秒'%(time.time()-t0)); R.append(cv2.resize((np.clip(q,0,1)*255).astype(np.uint8)[...,::-1],(960,540),interpolation=cv2.INTER_AREA))
+        n,t=a.split('@'); t=float(t); C.setdefault(n,None); C[n]=C[n] or S[n](); t0=time.time(); o=C[n].frame(t); q=finish(o,int(t*24),**GR[n]); print(a,'%.1f秒'%(time.time()-t0)); R.append(cv2.resize((np.clip(q,0,1)*255).astype(np.uint8)[...,::-1],(960,540),interpolation=cv2.INTER_AREA))
     if len(R)%2: R.append(R[-1]*0)
     cv2.imwrite(sys.argv[1],np.vstack([np.hstack(R[i:i+2]) for i in range(0,len(R),2)]),[1,90])

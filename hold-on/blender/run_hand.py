@@ -9,3 +9,4 @@ if __name__=='__main__':
         M_=h.Maker(3,3,HB+'k/st3.npz'); print('準備ずみ',flush=True)
         for i in order:
             t,c,w,hh,spp=JOB[i]; p,n=neighbors(i); f=f'{HB}k/h{c}{t:g}.npz'; o=f'{O}hand_{c}_{t:g}'; t0=time.time(); M_.make(f,t,p,n); r=subprocess.run(['nice','-n','12',HB+'bl/bin/python',D+'/sc_hand.py',HB+'k/st3.npz',f,str(t),o,str(w),str(hh),str(spp),c],capture_output=True,text=True); os.remove(f); print(c,t,'%.0f秒'%(time.time()-t0),'OK' if os.path.exists(o+'.npz') else 'NG '+r.stderr[-300:],flush=True)
+            if os.environ.get('ONE'): from queue_ import hold; hold()

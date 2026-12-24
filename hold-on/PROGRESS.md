@@ -8,26 +8,27 @@
 - 史実は出典を確かめたものだけ使う。MakeHuman のデータは使わない。実在の人物に似せない
 - 12/25 3:51 JST に再開の予約ずみ(ユーザーの希望)
 
-## いまの状態(12/25 3:00 JST)
+## いまの状態(12/25 3:20 JST)
 - ユーザーは「20時間かけよう」と了承ずみ。目標は 12/25 19:40 JST(10:40 UTC)までに全編を完成・検品・納品
-- 手(閉じた手〜にぎる)の4K静止画は 24.6秒の分までできた。続きは裏の列で描いている。間のコマづくり・写真・文字まで通しで確かめ、見た目は合格
+- 手(閉じた手〜にぎる)の4K静止画は 24.6秒の分までできた。続き(28秒〜)は裏の列で描いている。間のコマづくり・写真・文字まで通しで確かめ、見た目は合格
 - 本物の写真は 1940, 1923, 1906, 約1867, 約1862, 約1855, 約1855年の7枚(`src/photos.py`)。人には手を加えない
+- 全場面の組み立ては `src/shots.py`(時間割 `SC`)、`src/scenes.py`、`src/forest.py`、`src/plains.py`、`src/fire.py`、`src/earth.py` に書いた。実物の静止画で確かめながら調整中
 - 試し描きで合格: 5つの列、歩く人、泥と灰の地面、森の尾根、毛皮、登る母、立ち上がる姿、洞窟、粘土板、たき火(炎は `src/flame.py` で作り直した)。最後の手(`blender/home.py`)は形ができ、カメラを直しているところ
 - 音楽 v1 と効果音ずみ(`music/`)。史実でまだ確かめていないもの: 最初の写真(1826〜27年)、いちばん古い名前(クシム、約5000年前)、火(約100万年前、Wonderwerk)、ラエトリ(366万年前)
 
 ## 描画の列(止まっていたら、これを裏で動かす。できた分は飛ばす。1回2時間まで)
 ```
-cd $H; for i in 1 2; do nice -n 12 python3 blender/run_hand.py; done
-nice -n 12 python3 blender/run.py names rest fire line1 line2 line3 line4 line5 mud ash print wmud wash
-for i in 1 2; do nice -n 12 python3 blender/run_embrace.py; done
-nice -n 12 python3 blender/run.py fur climb stand canopy home
+cd $H && nice -n 12 python3 /home/user/-/hold-on/blender/queue_.py
 ```
-(`blender/` は `/home/user/-/hold-on/blender/`。同時に重い試し描きをするとメモリ不足で落ちる)
+- 順番は `$H/order.txt`(空白区切り)。全部入りの例: `hand names rest embrace line5 line1 line2 line3 line4 fur canopy mud ash print wmud wash fire climb stand home`
+- `$H/pause` を作ると止まって待つ。`$H/yield` を作ると、いまの1枚のあとで順番を読み直す。記録は `$H/queue.log`
+- 歩く影 `$H/kf/wash_shadow.npz` は `python3 blender/shadow.py $H/kf/wash_shadow.npz`(1回だけ)
+- 同時に重い試し描きをするとメモリ不足で落ちる
 
 ## 次にやること
-1. たき火・最後の手・登る母の明るさを小さく試し描きして、列に入れる
-2. `src/shots.py`(全場面の組み立て)を、場面ごとに仕上げる: hand, photo, names ができた。mud, print, ash は `src/plains.py`、fire は `src/fire.py`。残り: rest, canopy, climb, fur, stand, reach/held, line1〜5, earth, home, end
-3. 12/25 15:00 JST(06:00 UTC)ごろまでに本番の書き出しを始める: `python3 src/shots.py render 区間...` → `$H/seg/*.mkv` → つないで音をのせる
+1. 小さな試し描き(`$H/pv2.sh` → `$H/kt/`)で全場面の組み立てを確かめる: `KF=$H/kt/ python3 src/shots.py 出力.jpg 秒 秒 ...`
+2. 合格した場面を `order.txt` に足す
+3. 本番の書き出し(12/25 15:00 JST = 06:00 UTC ごろまでに始める。できた場面からでよい): `python3 src/shots.py render [始めの区間 終わりの区間]` → `$H/seg/*.mkv` → つないで音をのせる。区間の区切りは `src/shots.py` の `CUT`
 4. 検品 → 4Kファイルとページで納品
 
 ## 作業フォルダの作り直し方($H が消えたとき)

@@ -61,7 +61,7 @@ def flowt(K,M,f,D,r=2): P=world(K); P=P+D(P); x,y,_=proj(M,f,P); h,w=H//2,W//2; 
 def mixcam(A,B,u):
     from scipy.spatial.transform import Rotation as Ro,Slerp; Ra,Rb=A.M[:3,:3],B.M[:3,:3]; ca,cb=-Ra.T@A.M[:3,3],-Rb.T@B.M[:3,3]; R=Slerp([0,1],Ro.from_matrix(np.stack([Ra,Rb])))([u]).as_matrix()[0]; c=ca*(1-u)+cb*u; M=np.eye(4); M[:3,:3]=R; M[:3,3]=-R@c; return M,A.f*(1-u)+B.f*u
 class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景
-    def __init__(s,name,times,bg=None,live=None,exact=False,ease=None,**k): s.live=live; s.exact=exact or live is not None; s.ease=ease or (lambda u:u); s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')]; s.k=k; s.c={}; s.fl={}; s.bg=bg; s.o=None
+    def __init__(s,name,times,bg=None,live=None,exact=False,ease=None,**k): s.live=live; s.exact=exact or live is not None; s.ease=ease or (lambda u:u); s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in __import__('glob').glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.fl={}; s.bg=bg; s.o=None
     def key(s,i):
         if i not in s.c:
             for j in list(s.c):

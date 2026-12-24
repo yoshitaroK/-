@@ -1,24 +1,7 @@
 """全場面の組み立て。python3 shots.py 見本.jpg 時刻... で確認、python3 shots.py render 区間名... で書き出し"""
 from outdoor import *; import timeline as TL,time
 KT=KF
-def ez(a,b,x): x=np.clip((x-a)/(b-a),0,1); return x*x*x*(x*(6*x-15)+10)
-def fade(t,a,b,c=None,d=None): k=float(ss(a,b,t)); return k*(1-float(ss(c,d,t))) if c is not None else k
-def ev(k): return float(np.log2(max(k,1e-5))) # 明るさの倍率 → 露出
-@njit(**FM)
-def noise2(o,x0,y0,sx,sy,R): # 広がるもや用のなめらかな乱れ(足し合わせ 4 段)
-    h,w=o.shape
-    for y in prange(h):
-        for x in range(w):
-            u=x0+x*sx; v=y0+y*sy; s=0.; a=.5
-            for k in range(4):
-                i=int(np.floor(u)); j=int(np.floor(v)); p=u-i; q=v-j; p=p*p*(3-2*p); q=q*q*(3-2*q); i0=(i+37*k)&255; i1=(i0+1)&255; j0=(j+91*k)&255; j1=(j0+1)&255; s+=a*((R[j0,i0]*(1-p)+R[j0,i1]*p)*(1-q)+(R[j1,i0]*(1-p)+R[j1,i1]*p)*q); a*=.5; u*=2.03; v*=2.03
-            o[y,x]=s/.9375
-RN=np.random.default_rng(21).random((256,256)).astype(np.float32)
-def mist(x0,y0,sx,sy,k=4): o=np.empty((H//k,W//k),np.float32); noise2(o,x0,y0,sx*k,sy*k,RN); return cv2.resize(o,(W,H),interpolation=cv2.INTER_LINEAR)
-def dust(im,t,n,seed,col,box=(0,W,0,H),r=(1.2,5.),v=(6.,-9.),amp=1.,wt=None,life=9.,soft=.9): # ただよう小さなちり
-    g=np.random.default_rng(seed); x=g.uniform(box[0],box[1],n); y=g.uniform(box[2],box[3],n); z=g.uniform(.35,1.6,n); p=g.uniform(0,1,n); f=(p+t/life)%1.; c=np.floor(p+t/life); X=box[0]+(x-box[0]+c*377.7+v[0]*t*z+38*z*np.sin(t*.5*z+6.28*p))%(box[1]-box[0]); Y=box[2]+(y-box[2]+c*211.3+v[1]*t*z+30*z*np.cos(t*.43+9*p))%(box[3]-box[2]); a=np.sin(np.pi*f)**1.5*g.lognormal(0,.7,n)*amp*(.6+.4*np.sin(t*2.*z+20*p)); a=np.maximum(a,0); R=r[0]+(r[1]-r[0])*g.random(n)**2.5*z
-    if wt is not None: a=a*wt[np.clip(Y.astype(int)//8,0,wt.shape[0]-1),np.clip(X.astype(int)//8,0,wt.shape[1]-1)]
-    discs(im,X.astype(np.float32),Y.astype(np.float32),R.astype(np.float32),np.tile(np.array(col,np.float32),(n,1)),np.minimum(a,3.).astype(np.float32),np.full(n,soft,np.float32),True)
+from fx import *
 # ---- 手 ----
 class Hand:
     def __init__(s):
@@ -78,34 +61,62 @@ class Text:
                 for i,q in enumerate(x): l=Line(q,size=100,y=.615+.066*(i-(len(x)-1)/2)); l.x0=int(W*(.665 if a<28 else HX))-l.p; s.L.append((a+.45*i,b,l))
                 continue
             if end: k=dict(size=150 if a<240 else 96,font='cormorant-garamond-500-normal',y=.52 if a>240 else .84)
+            if 66<a<75: k=dict(y=.112) # 湖では、歩く人と水鏡をよけて空へ
             s.L.append((a,b,Line(x,**k)))
         Y=[]; 
         for a,b,x,l in TL.TEXT:
             if not l: continue
             if Y and Y[-1][2]==l and a-Y[-1][1]<1.2: Y[-1][1]=b
             else: Y.append([a,b,l])
-        s.Y=[(a+.5,b,Line(l.upper(),size=44,track=.20,y=.908)) for a,b,l in Y]
+        s.Y=[(a+.5,b,Line(l.upper(),size=44,track=.20,y=.170 if 66<a<75 else .908)) for a,b,l in Y]
     def __call__(s,o,t):
         for a,b,l in s.L:
             if a<=t<=b: q=b-a<2.; l.draw(o,t,a,b,fi=.32 if q else .9,spread=.12 if q else .7,fo=.18 if q else .7,shade=.75 if 42<a<57 else .55)
         for a,b,l in s.Y:
             if a<=t<=b: l.draw(o,t,a,b,col=(.80,.76,.68),shade=.4,spread=.3)
         return o
-SEG={'hand':(0,42,Hand),'photo':(42,57,Photos),'names':(57,66,Tablet)}
-_T=None
-def show(S,t):
+def _sc(mod,cls,*a): # 必要になったときに読みこむ
+    return lambda: getattr(__import__(mod),cls)(*a)
+class Fin: # plains.py の場面に仕上げをつける
+    def __init__(s,n): import plains as P; s.n=n; s.S={'mud':P.Mud,'print':P.Print,'ash':P.Ash}[n](); s.g=P.GR[n]
+    def __call__(s,t):
+        k={'mud':1.,'print':fade(t,74.9,75.05,80.0,80.8),'ash':fade(t,105.,106.3,116.,117.)}[s.n]; o=s.S.frame(t)
+        if s.n=='mud': y=np.arange(H,dtype=np.float32)/H; o=o*((1-.80*(1-ss(.05,.47,y)))[:,None,None]*(1-(1-ss(0.,.45,y))[:,None,None]*np.array([.26,.20,.0],np.float32))) # 暮れていく空
+        if s.n!='print': dust(o,t,60,17,(1.,.80,.62),amp=.05,r=(1.2,5.))
+        return finish(o,int(t*24),bl=.06,hal=.03,**{**s.g,'ev':s.g['ev']+ev(k)})
+SC=[ # 場面: 名前, 始まり, 終わり(重なった所は溶けて変わる), 作り方
+ ('hand',0,42,Hand),('photo',42,57,Photos),('names',57,66.3,Tablet),('mud',65.7,75,lambda:Fin('mud')),('print',75,80.9,lambda:Fin('print')),('rest',80.9,93,_sc('scenes','Rest')),('fire',93,105,_sc('scenes','Fire_')),('ash',105,117,lambda:Fin('ash')),('dark',117,122.9,Dark),
+ ('canopy',122.9,132,_sc('forest','Canopy')),('climb',132,141.3,_sc('forest','Climb')),('fur',140.8,153.3,_sc('forest','Fur')),('stand',152.8,162.2,_sc('scenes','Stand')),('embr',161.9,180.7,_sc('scenes','Embrace')),
+ ('line1',179.9,186,_sc('scenes','Line_','line1')),('line2',186,192,_sc('scenes','Line_','line2')),('line3',192,198,_sc('scenes','Line_','line3')),('line4',198,204,_sc('scenes','Line_','line4')),('line5',204,213.2,_sc('scenes','Line_','line5')),
+ ('earth',212.8,222.8,_sc('earth','Earth')),('home',221.6,239.6,_sc('scenes','Home')),('end',239.6,252.01,_sc('scenes','End'))]
+CUT=[0,8,17,24,33,42,50.25,57,65.5,75,81,87,93,99,105,111,117,123,128,132,141,147,153,162,168,174,180,186,192,198,204,209,213,222,230,239.5,252]
+SEG=[(a,b) for a,b in zip(CUT[:-1],CUT[1:])]; _S={}; _T=None
+def scene(n):
+    if n not in _S: _S[n]=[c for m,a,b,c in SC if m==n][0]()
+    return _S[n]
+def show(t):
     global _T
     if _T is None: _T=Text()
-    return _T(S(t).copy(),t)
+    A=[(n,a,b) for n,a,b,_ in SC if a<=t<b]
+    for n in list(_S):
+        if n not in [x[0] for x in A]: del _S[n] # 使い終わった場面を捨てる
+    o=scene(A[0][0])(t)
+    if len(A)>1: o=o.copy(); u=float(ss(A[1][1],A[0][2],t)); o=o*(1-u)+scene(A[1][0])(t)*np.float32(u)
+    return _T(o.copy(),t)
 if __name__=='__main__':
-    if sys.argv[1]=='render':
-        for n in sys.argv[2:]:
-            a,b,C=SEG[n]; S=C(); p=H_+f'/seg/{n}.mkv'; os.makedirs(H_+'/seg',exist_ok=True); w=writer(p); t0=time.time()
-            for f in range(int(a*24),int(b*24)): w.stdin.write(put16(show(S,f/24)).tobytes()); (f-int(a*24))%48==0 and print(n,f,'%.0f秒'%(time.time()-t0),flush=True)
-            w.stdin.close(); w.wait()
+    if sys.argv[1]=='render': # 区間ごとに書き出す。できた区間は飛ばす: render [始めの区間 終わりの区間]
+        os.makedirs(H_+'/seg',exist_ok=True); R=SEG[int(sys.argv[2]):int(sys.argv[3])+1] if len(sys.argv)>3 else SEG
+        for a,b in R:
+            p=H_+f'/seg/{a*24:05.0f}.mkv'
+            if os.path.exists(p): continue
+            w=writer(p+'.tmp.mkv'); t0=time.time(); F=range(round(a*24),round(b*24))
+            for f in F: w.stdin.write(put16(show(f/24)).tobytes()); (f-F[0])%48==47 and print(f'{a:g}-{b:g}',f,'%.2f秒/枚'%((time.time()-t0)/(f-F[0]+1)),flush=True)
+            w.stdin.close(); w.wait(); os.rename(p+'.tmp.mkv',p); print(f'{a:g}-{b:g} できた',flush=True)
     else:
-        R=[]; C={}
+        import keys
+        if os.environ.get('KF'): keys.KF=os.environ['KF']; KT=keys.KF
+        R=[]; full=os.environ.get('FULL')
         for a in sys.argv[2:]:
-            t=float(a); n=[k for k,v in SEG.items() if v[0]<=t<v[1]][0]; S=C.get(n) or SEG[n][2](); C[n]=S; t0=time.time(); o=show(S,t); print(n,t,'%.1f秒'%(time.time()-t0),flush=True); R.append(cv2.resize((np.clip(o,0,1)*255).astype(np.uint8)[...,::-1],(960,540),interpolation=cv2.INTER_AREA))
+            t=float(a); t0=time.time(); o=show(t); print(t,'%.1f秒'%(time.time()-t0),flush=True); q=(np.clip(o,0,1)*255).astype(np.uint8)[...,::-1]; full and cv2.imwrite(f'{full}{t:g}.png',q); R.append(cv2.resize(q,(960,540),interpolation=cv2.INTER_AREA))
         if len(R)%2: R.append(np.zeros_like(R[0]))
         cv2.imwrite(sys.argv[1],np.vstack([np.hstack(R[i:i+2]) for i in range(0,len(R),2)]),[1,90])

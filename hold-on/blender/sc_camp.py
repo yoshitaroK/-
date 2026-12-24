@@ -12,7 +12,7 @@ def scene(npz,st,w,h,spp):
     while len(G)<900: x,y=r.uniform(-9,9),r.uniform(-4.6,9); (G.append((x,y)) if math.hypot(x,y)>2.2 and N_.noise(Vector((x*.45,y*.45,2.)))>r.uniform(-.1,.45) else None)
     many('grass_medium_01',['grass_medium_01_tall_a_LOD1','grass_medium_01_tall_b_LOD1','grass_medium_01_mid_a_LOD1','grass_medium_01_small_a_LOD1'],G,s,gz,r,(.7,1.5))
     for k in range(7): # 薪
-        a=k*.9+r.uniform(-.2,.2); d=Vector((math.cos(a),math.sin(a),0)); L=r.uniform(.42,.62); t=np.linspace(0,1,40)[:,None]; A=np.array(d*L)+[0,0,.035]; B=np.array(d*-.03)+[0,0,.13+.03*r.random()]; c=A*(1-t)+B*t+np.c_[.012*np.sin(9*t+k),.012*np.cos(7*t+k),0*t]; v,f=__import__('sc_apes').tubeV(c,.026+.018*r.random(),18,lambda a,l: .16*np.sin(3*a+9*l+k)+.09*np.sin(8*a-31*l)); mesh('log',v,f,clay((.030,.020,.014),.9))
+        a=k*.9+r.uniform(-.2,.2); d=Vector((math.cos(a),math.sin(a),0)); L=r.uniform(.42,.62); t=np.linspace(0,1,40)[:,None]; A=np.array(d*L)+[0,0,.035]; B=np.array(d*-.03)+[0,0,.13+.03*r.random()]; c=A*(1-t)+B*t+np.c_[.012*np.sin(9*t+k),.012*np.cos(7*t+k),0*t]; rd=.026+.018*r.random(); c=np.concatenate([c[:1],c,c[-1:]-(c[-1]-c[-2])*.02]); c[0]-=(c[1]-c[2])*-.02; R_=np.full(len(c),rd); R_[0]=R_[-1]=.001; v,f=__import__('sc_apes').tubeV(c,R_,18,lambda a,l: .16*np.sin(3*a+9*l+k)+.09*np.sin(8*a-31*l)); mesh('log',v,f,mat('char',lambda nt,n,b,L:(setattr(b.inputs['Base Color'],'default_value',(.0050,.0036,.0028,1)),setattr(b.inputs['Roughness'],'default_value',.95),setattr(b.inputs['Specular IOR Level'],'default_value',.06))))
     if st=='n': hdri(HB+'sky/rogland_clear_night_2k.hdr',1.,rot=np.radians(90+360*(.468-.25)),sat=.6,tint=(.62,.80,1.25),cam=False)
     else:
         sx=dict(f1=-1,f2=1)[st]; world((0,0,0),0.)
@@ -20,5 +20,6 @@ def scene(npz,st,w,h,spp):
     l,T,L,sh=CAM; o=camera(Vector(l),Vector(T),L,None,up=(0,0,1)); o.data.shift_y=sh; return s
 if __name__=='__main__':
     npz,st,out,w,h,spp=sys.argv[1],sys.argv[2],sys.argv[3],*[int(x) for x in sys.argv[4:7]]; s=scene(npz,st,w,h,spp)
+    if os.environ.get('CROP'): a=[float(x) for x in os.environ['CROP'].split(',')]; q=s.render; q.use_border=q.use_crop_to_border=True; q.border_min_x,q.border_max_x,q.border_min_y,q.border_max_y=a
     if out.endswith('.png'): s.render.film_transparent=False; print('%.1f 秒'%go(out))
     else: keypass(); print(out,'%.1f 秒'%gokey(out))

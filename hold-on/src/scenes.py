@@ -1,0 +1,44 @@
+"""洞窟(rest)・立ち上がる(stand)・肌の上の手(reach, held)・手をつなぐ列(line1〜5)・最後の手(home)・終わり(end)"""
+from outdoor import *; from fx import *; from plains import zoom,vn,R256; from forest import fogm
+class Rest: # 81〜93秒
+    def __init__(s): s.S=Seq('rest',[80.8,84.2,86.4,88.6,90.6,92.,93.4],back=300.); yy,xx=np.mgrid[0:H//8,0:W//8].astype(np.float32); x,y=xx/(W/8),yy/(H/8); d=((x+.05)*.52-(y+.12)*.60); l=(x+.05)*.75+(y+.12)*.66; s.m=(np.exp(-(d/(.13+.24*l))**2)*np.exp(-l*.9)*ss(-.05,.25,l)).astype(np.float32)
+    def __call__(s,t):
+        o=s.S.frame(t); n=np.empty((H//8,W//8),np.float32); noise2(n,t*.045,t*.02,.011,.013,RN); m=s.m*(.25+1.25*np.clip(n*1.7-.35,0,1)); addw(o,cv2.resize(m.astype(np.float32),(W,H),interpolation=cv2.INTER_CUBIC),np.array([1.,.77,.50],np.float32)*.050); dust(o,t,420,11,(1.,.80,.54),amp=.55,r=(1.1,5.5),v=(5.,3.),wt=s.m*2.2,life=11.)
+        return finish(o,int(t*24),ev=.42+ev(fade(t,80.9,82.6,92.2,93.)),con=1.12,sat=1.02,vig=.42,gr=.016,bl=.07,hal=.03,thr=1.)
+class Fire_: # 93〜105秒
+    def __init__(s): import fire; s.g=fire.grade; s.F=fire.Fire(KF_())
+    def __call__(s,t): o=s.F.frame(t); return s.g(o*np.float32(fade(t,93.,94.2,104.3,105.)),t,int(t*24))
+def KF_(): import keys; return keys.KF
+class Stand: # 153〜162秒: 草原で立ち上がる
+    T=[152.8,154.4,155.2,155.8,156.4,157.,157.7,158.5,159.4,160.3,161.2,162.2]
+    def __init__(s): s.S=Out('stand',s.T,'qwantani_sunset',gain=.62,sun=(-3.,7.2),glow=1.5,fog=(85.,6.,0.,.95,(1.10,.72,.44),(.05,.05,.055)),rays=1.1,live=s.live); r=np.random.default_rng(9); n=1500; s.p=(r.uniform(157.2,161.6,n),r.normal(.02,.20,n),r.uniform(.25,1.32,n),r.normal(0,.10,n),r.uniform(0,6.28,(n,3)),r.uniform(.5,1.5,n),r.uniform(1.6,3.6,n))
+    def live(s,P,t): # 草だけが風にゆれる
+        d=np.hypot(P[...,0]-.05,P[...,1]); k=np.clip((d-.75)/.8,0,1)*np.clip(P[...,2]/.45,0,1.6)**2*(P[...,2]<1.4)*(P[...,1]<80); w=np.sin(t*2.3-P[...,0]*.9-P[...,1]*.35)*.6+np.sin(t*3.9-P[...,0]*2.1+P[...,1]*.8)*.4; D=np.zeros_like(P); D[...,0]=(.050*w+.03*np.sin(t*.8-P[...,0]*.15))*k; D[...,2]=-.010*np.abs(w)*k; return D.astype(np.float32)
+    def __call__(s,t):
+        o=s.S.frame(t); M,f=s.S.cam; a,x,z,y,p,b,l=s.p; d=t-a; m=(d>0)&(d<l); # 抜けた毛が、金色の光の粒になって風に流れる
+        if m.any():
+            d=d[m]; X=x[m]+.30*d**1.4+.05*np.sin(d*2.2+p[m,0]); Z=z[m]+.10*d+.05*np.sin(d*1.7+p[m,1]); Y=y[m]+.06*np.sin(d*1.4+p[m,2]); q=M[:3,:3]@np.stack([X,Y,Z])+M[:3,3:4]; D=-q[2]; u=d/l[m]; A=(np.sin(np.pi*u)**.8*b[m]*(.5+.5*np.sin(d*9+p[m,1]*3))).astype(np.float32); discs(o,(q[0]/D*f+W/2).astype(np.float32),(-q[1]/D*f+H/2).astype(np.float32),(f*.0011/D*b[m]+.8).astype(np.float32),np.tile(np.array([[3.2,1.75,.62]],np.float32),(len(d),1)),np.maximum(A,0)*.55,np.full(len(d),.6,np.float32),True)
+        return finish(o,int(t*24),ev=.35,con=1.18,sat=1.10,vig=.32,bl=.08,hal=.04,thr=1.2)
+class Embrace: # 162〜180秒
+    def __init__(s): s.S=Seq('embr_A',[161.9,162.4,162.9,163.4,163.9,164.45,164.85,165.2,165.7,166.25,166.65,167.05,167.45,167.95,168.4,168.85,169.4,170.1,170.8,171.5,172.2,172.85,173.2,173.5,173.8,174.1,174.4,174.7,175.05,175.6,176.5,178.,179.8,182.],back=60.)
+    def __call__(s,t): w=float(ss(172.8,177.5,t)); o=s.S.frame(t,1.+.001*np.sin(t*.5),.0006*np.sin(t*.8),.0007*np.sin(t*.65+1)); dust(o,t,60,14,(1.,.70,.40),amp=.05+.06*w,r=(1.5,8.)); return finish(o,int(t*24),ev=.30+.28*w,con=1.06,sat=1.02,vig=.36,gr=.016,tint=(1.,.985+.0*w,.96+.02*w),bl=.05+.03*w,hal=.03,thr=1.2)
+LN={ # 列の仕上げ: 時刻, 空, 引数, 仕上げ
+ 'line1':([179.9,180.7,181.5,182.4,183.4,184.6,186.1],'rocky_ridge',dict(gain=.55,sun=(0,5.2),glow=1.3,fog=(120.,6.,0.,.80,(1.1,.66,.36),(.03,.035,.05)),rays=1.0),dict(ev=.25,con=1.18,sat=1.12,vig=.32)),
+ 'line2':([185.9,186.6,187.35,188.1,188.85,189.6,190.35,191.1,192.1],'industrial_sunset_02',dict(gain=.55,sun=(0,4.),glow=1.4,fog=(140.,7.,0.,.80,(1.1,.60,.32),(.03,.035,.05)),rays=1.2),dict(ev=.25,con=1.18,sat=1.12,vig=.32)),
+ 'line3':([191.9,194.,196.1,198.1],'belfast_sunset',dict(gain=.60,sun=(-7.,4.),glow=.8,fog=(260.,6.,0.,.55,(1.,.72,.55)),rays=.6,water=30.),dict(ev=.10,con=1.20,sat=1.12,vig=.28)),
+ 'line4':([197.9,200.,202.1,204.1],'rocky_ridge',dict(gain=.50,sun=(62.,9.),glow=.0,skyrot=0.,fog=(900.,40.,-20.,.70,(1.1,.66,.36),(.05,.05,.06)),rays=0.),dict(ev=.15,con=1.20,sat=1.10,vig=.30)),
+ 'line5':([203.9,204.8,205.7,206.6,207.5,208.5,209.7,211.2,213.2],'kloppenheim_06',dict(gain=.62,skytint=(1.10,.97,.84),glow=1.6,fog=(330.,8.,2.,.90,(1.15,.60,.27)),rays=1.6,sun=(0,5.2)),dict(ev=.10,con=1.22,sat=1.18,vig=.30))}
+class Line_:
+    def __init__(s,n): T,sk,a,s.g=LN[n]; s.n=n; s.S=Out(n,T,sk,**a)
+    def __call__(s,t):
+        o=s.S.frame(min(t,s.S.t[-1])); 
+        if s.n in ('line1','line2'): dust(o,t,140,31 if s.n=='line1' else 32,(1.,.70,.36),amp=.35,r=(1.2,9.),v=(16.,-6.))
+        return finish(o,int(t*24),bl=.07,hal=.04,thr=1.2,**s.g)
+class Home: # 222〜239秒: いまの、新しい手
+    def __init__(s): s.S=Seq('hand_H',[221.6,224.,226.6,228.4,228.85,229.25,229.6,229.95,230.35,230.9,232.,234.,236.,238.2],bg=s.bg); r=np.random.default_rng(6); n=34; s.d=(r.normal(2700,900,n),r.normal(620,430,n),r.uniform(80,260,n),r.uniform(.03,.20,n),r.uniform(0,6.28,n))
+    def bg(s,M,f,t): # 朝の窓。やわらかい金色
+        yy,xx=np.mgrid[0:H//4,0:W//4].astype(np.float32); x,y=xx/(W/4),yy/(H/4); l=np.exp(-(((x-.02)/.55)**2+((y-.10)/.80)**2)); g=np.exp(-(((x-.80)/.42)**2+((y-.18)/.55)**2)); o=(np.array([.060,.040,.028])+l[...,None]*np.array([.95,.60,.33])*.62+g[...,None]*np.array([.80,.50,.28])*.34).astype(np.float32); X,Y,R,A,p=s.d; tw=1+.12*np.sin(t*.6+p); discs(o,((X-30*(t-222)*.4+18*np.sin(t*.13+p))/4).astype(np.float32),((Y+10*np.cos(t*.11+p))/4).astype(np.float32),(R/4).astype(np.float32),(np.array([[1.,.66,.34]])*(A*tw*1.25)[:,None]).astype(np.float32),np.ones(len(X),np.float32),np.full(len(X),.3,np.float32),True); return cv2.resize(cv2.GaussianBlur(o,(0,0),3.),(W,H),interpolation=cv2.INTER_CUBIC)
+    def __call__(s,t): o=s.S.frame(t,1.+.0008*np.sin(t*.5),.0006*np.sin(t*.9),.0008*np.sin(t*.7+1)); dust(o,t,110,15,(1.,.80,.50),amp=.22,r=(1.5,9.),v=(5.,-7.)); return finish(o,int(t*24),ev=.42+ev(1-float(ss(236.2,239.6,t))),con=1.05,sat=1.04,vig=.30,gr=.014,bl=.09,hal=.03,thr=1.2)
+class End: # 終わりの闇。三つの心音
+    def __init__(s): yy,xx=np.mgrid[0:H,0:W].astype(np.float32); s.g=np.exp(-(((xx-W/2)/(W*.36))**2+((yy-H*.50)/(H*.46))**2))[...,None]*np.array([.060,.017,.009],np.float32)
+    def __call__(s,t): k=sum(np.exp(-((t-a)/.07)**2 if t<a else -((t-a)/.24))*g for b in (246.,247.,248.) for a,g in ((b,1.),(b+.27,.6))); return finish((s.g*np.float32(k)).astype(np.float32),int(t*24),ev=0.,con=1.,sat=1.,vig=0.,gr=.008,bl=0)

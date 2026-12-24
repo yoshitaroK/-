@@ -17,7 +17,7 @@ def steps(n):
     return [(-.075,.01,4,1,.232,.021,'female',0),(.125,-.045,-7,-1,.125,.0135,'female',1.)] # 大人の左足と、小さな子の右足
 def build(n,out,s=1):
     P,ny,nx=grid(n,s); X,Y=P[:,0],P[:,1]; Q=np.c_[X,Y,0*X]; far=np.hypot(X,Y-(-.56 if n=='print' else 0)); k=lambda d: np.clip(1.6-far/d,0,1)
-    if n=='mud': g=.030*noise(Q*.16,1)+.012*noise(Q*.55,2)+.0045*fbm(Q,2.6,3,3)*k(30)+.0016*fbm(Q,14.,3,5)*k(12); lv=-.004; a=(Q[:,:2]-np.array(MUD['P'])); d=np.array(MUD['d']); q_=a@np.array([-d[1],d[0]])+.5*noise(np.c_[a@d*.35,0*X,0*X],8); pm=np.exp(-(q_/1.15)**4); g=g*(1-.82*pm)+.0085*pm-.003*(1-pm)
+    if n=='mud': g=.030*noise(Q*.16,1)+.012*noise(Q*.55,2)+.0045*fbm(Q,2.6,3,3)*k(30)+.0016*fbm(Q,14.,3,5)*k(12); lv=-.004; a=(Q[:,:2]-np.array(MUD['P'])); d=np.array(MUD['d']); q_=a@np.array([-d[1],d[0]])+.5*noise(np.c_[a@d*.35,0*X,0*X],8); pm=np.exp(-(q_/1.15)**4); rb=np.clip((-q_-.42)/.75,0,1)*np.clip((8.5+q_)/3.5,0,1); g=g*(1-.82*pm)*(1-.55*rb)+.0085*pm-.003*(1-pm)-.0135*rb*(1-pm*.6) # 右手は浅い水ぎわ。歩く姿が映る
     if n=='ash': g=.05*noise(Q*.10,1)+.018*noise(Q*.45,2)+.005*fbm(Q,3.,3,3)*k(40)+.0016*fbm(Q,22.,3,5)*k(14); lv=-9
     if n=='print': g=.0035*noise(Q*6,1)+.0016*fbm(Q,22.,4,2)+.0006*fbm(Q,110.,3,7); lv=-.0125
     if n in ('ash','print'): # 雨つぶの跡

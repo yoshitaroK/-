@@ -1,28 +1,31 @@
 """場面の静止画(キーフレーム)を順番に描く。できた分は飛ばす: python3 run.py 場面 [場面...]"""
 import os,sys,subprocess,time; D=os.path.dirname(os.path.abspath(__file__)); HB=os.environ.get('HB','/tmp/claude-0/s/475846330181/scratchpad/h')+'/'; O=HB+'kf/'; HI,ME=(3840,2160),(2880,1620); PY=['nice','-n','12',HB+'bl/bin/python']
 S={ # 動く場面: (下ごしらえ, 描画, 大きさ, spp, 時刻)
- 'line1':('line','sc_line',ME,16,[179.9,180.7,181.5,182.4,183.4,184.6,186.1]),
- 'line2':('line','sc_line',ME,16,[185.9,186.6,187.35,188.1,188.85,189.6,190.35,191.1,192.1]),
- 'line3':('line','sc_line',HI,14,[191.9,194.,196.1,198.1]),
- 'line4':('line','sc_line',HI,14,[197.9,200.,202.1,204.1]),
- 'line5':('line','sc_line',HI,14,[203.9,204.8,205.7,206.6,207.5,208.5,209.7,211.2,213.2]),
+ 'line1':('line','sc_line',ME,12,[179.9,180.7,181.5,182.4,183.4,184.6,186.1]),
+ 'line2':('line','sc_line',ME,12,[185.9,186.6,187.35,188.1,188.85,189.6,190.35,191.1,192.1]),
+ 'line3':('line','sc_line',HI,10,[191.9,194.,196.1,198.1]),
+ 'line4':('line','sc_line',HI,10,[197.9,200.,202.1,204.1]),
+ 'line5':('line','sc_line',HI,10,[203.9,204.8,205.7,206.6,207.5,208.5,209.7,211.2,213.2]),
 }
-PL={'mud':(['1','0'],16),'ash':(['1','0'],16),'print':(['wet','d0','d1','d2','d3','d4','d5','d6','d7','d8','d9','d10','d11'],12)} # 足あとの地面
-WK={'wmud':('mud',range(36),1400,14),'wash':('ash',range(96),1100,14)} # 歩く人の画
+PL={'mud':(['1','0'],12),'ash':(['1','0'],12),'print':(['wet','d0','d1','d2','d3','d4','d5','d6','d7','d8','d9','d10','d11'],9)} # 足あとの地面
+WK={'wmud':('mud',range(36),1400,10),'wash':('ash',range(96),1100,9)} # 歩く人の画
 def tm(T,p,r): return [(f'{t:g}',lambda f,t=t,i=i: p(f,f'{t:g}',*[f'{T[j]:g}' if 0<=j<len(T) else '-' for j in (i-1,i+1)]),lambda f,o,t=t: r(f,f'{t:g}',o)) for i,t in enumerate(T)]
-def ap(n,T,fl=lambda t:1.): return tm(T,lambda f,t,p,q: ['apes.py',n,f,2,p,t,q],lambda f,t,o: ['sc_apes.py',n,f,t,o,*HI,14,fl(float(t))])
+def ap(n,T,fl=lambda t:1.): return tm(T,lambda f,t,p,q: ['apes.py',n,f,2,p,t,q],lambda f,t,o: ['sc_apes.py',n,f,t,o,*HI,11,fl(float(t))])
 furl=lambda t: 1.-.93*min(1,max(0,(t-158.9)/2.4))**1.2
 X={ # ほかの場面: (名前, 下ごしらえ, 描画) の並び。下ごしらえが同じなら使い回す
  'names':[(a+b,lambda f:['tablet.py',f,1],lambda f,o,a=a,b=b:['sc_tablet.py',f,a,b,o,4608,2592,12]) for a in ('on','off') for b in '12'],
  'rest':tm([80.8,84.2,86.4,88.6,90.6,92.,93.4],lambda f,t,p,q:['rest.py',f,2,t,p,q],lambda f,t,o:['sc_rest.py',f,t,o,*HI,12]),
  'fire':[(a,lambda f:['camp.py',f,1],lambda f,o,a=a:['sc_camp.py',f,a,o,4096,1456,24]) for a in ('f1','f2','n')],
- 'fur':tm([140.8,144.,147.,150.,153.4],lambda f,t,p,q:['fur.py',f,3],lambda f,t,o:['sc_fur.py',f,t,o,*HI,16]),
+ 'fur':tm([140.8,144.,147.,150.,153.4],lambda f,t,p,q:['fur.py',f,3],lambda f,t,o:['sc_fur.py',f,t,o,*HI,14]),
  'climb':ap('climb',[131.8,133.,133.8,134.4,135.1,135.9,136.8,137.8,138.5,139.2,139.9,140.6,141.4]),
  'stand':ap('stand',[152.8,154.4,155.2,155.8,156.4,157.,157.7,158.5,159.4,160.3,161.2,162.2],furl),
  'canopy':[(f'{t:g}',lambda f:None,lambda f,o,t=t:['sc_canopy.py',f'{t:g}',o,*HI,10]) for t in (122.8,124.6,126.4,128.2)],
 }
 def sh(*a): return subprocess.run([str(x) for x in a],capture_output=True,text=True)
-def done(n,t0,o,*r): print(n,'%.0f秒'%(time.time()-t0),'OK' if os.path.exists(o) else 'NG '+' '.join(x.stderr[-400:] for x in r),flush=True)
+def done(n,t0,o,*r):
+    print(n,'%.0f秒'%(time.time()-t0),'OK' if os.path.exists(o) else 'NG '+' '.join(x.stderr[-400:] for x in r).replace('\n',' '),flush=True)
+    if os.environ.get('ONE'): from queue_ import hold; hold(); (sys.exit(0) if n.split()[0] not in KEEP else None)
+KEEP={'names','fire','mud','ash','print'} # 下ごしらえを使い回す場面は続けて描く
 if __name__=='__main__':
     os.makedirs(O,exist_ok=True)
     for sc in sys.argv[1:]:

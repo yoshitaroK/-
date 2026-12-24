@@ -18,7 +18,7 @@ def scene(n,npz,t,w,h,spp,fl=1.):
         for k in range(5): # つる
             a=r.uniform(0,6.28); q=np.c_[(.20+.05*k)*np.cos(a+z*.5)+r.uniform(-.1,.05),(.19+.03*k)*np.sin(a+z*.5)+.12,z]; V,F=tubeV(q,.011+.006*r.random(),12); mesh('v',V,F,bk)
     else:
-        hairs(g,'a',1000000 if hq else 380000,rad=.00021 if hq else .00036,fl=.040*fl,flay=.72,clump=.5,seed=5,keep=min(1.,.15+fl)); sky('qwantani_sunset',.35); sun((.05,-1,-.13),16.,(1,.62,.32),1.2); sun((.75,-.75,-.22),5.,(1,.66,.40),4.); sun((-.75,-.75,-.22),5.,(1,.66,.40),4.)
+        hairs(g,'a',1000000 if hq else 380000,rad=.00021 if hq else .00036,fl=.040*fl,flay=.72,clump=.5,seed=5,keep=min(1.,.15+fl)); import grass; print('草',grass.savanna()); sky('qwantani_sunset',.35); sun((.05,-1,-.13),16.,(1,.62,.32),1.2); sun((.75,-.75,-.22),5.,(1,.66,.40),4.); sun((-.75,-.75,-.22),5.,(1,.66,.40),4.)
     l,T,lens,_=cam(n,t); camera(Vector(l),Vector(T),lens,None,up=(0,0,1),roll=np.radians(-4) if n=='climb' else 0.); return s
 if __name__=='__main__':
     n,npz,t,out,w,h,spp=sys.argv[1],sys.argv[2],float(sys.argv[3]),sys.argv[4],*[int(x) for x in sys.argv[5:8]]; s=scene(n,npz,t,w,h,spp,float(sys.argv[8]) if len(sys.argv)>8 else 1.)

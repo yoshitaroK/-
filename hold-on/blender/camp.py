@@ -2,7 +2,7 @@
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from people import *; from chain import merge; from noise import fbm
 def frm(turn): R=eul(z=turn); return R@np.array([0,-1.,0]),R@np.array([1.,0,0]),np.array([0,0,1.])
 HD=[(.20,.125,.070),(.115,.070,.040),(.26,.18,.115),(.15,.10,.065)]; SKN=(.046,.023,.0145)
-def fig(i,h,kind='female',kid=0.,lv=1,**k): return Fig(seed=i,**{**dict(kind=kind,h=h,kid=kid,dress='wrap',col=HD[i%4],skin=SKN,hair=('short','old','short')[i%3],hc=(.012,.009,.008),lv=lv,clasp=True,muz=1.),**k})
+def fig(i,h,kind='female',kid=0.,lv=1,**k): return Fig(seed=i,**{**dict(kind=kind,h=h,kid=kid,dress='wrap',col=HD[i%4],skin=SKN,hair=('curly','curly','short')[i%3],hc=(.012,.009,.008),lv=lv,clasp=True,muz=1.,soft=1),**k})
 def face(p,to=(0,0)): d=np.array(to,float)-np.array(p,float); d/=np.linalg.norm(d)+1e-9; return np.degrees(np.arctan2(d[0],-d[1]))
 def hide(F,r): # 皮の服の所に、短い毛を生やす
     V,f,C=r; m=np.abs(C[:,:3]-np.array(F.k['col'])).max(1)<.03; C[m,4]=4.; n=fbm(V,9.,4,F.seed)[:,None]; C[m,:3]*=(1+.55*n[m]); return V,f,C
@@ -19,7 +19,7 @@ def inlap(F,m,mt,dt=78.,h=.13,fw=.17,sd=0.): # 母のひざの上の子。横向
     for s,sg in (('L',1),('R',-1)): ik['thigh'+s]=(o+f*(.36+.05*sg)*u+l*sg*.07*u-z*.06*u,f*.6+z*1.); ik['arm'+s]=(o+f*.24*u+l*sg*.06*u+z*(.27+.03*sg)*u,l*sg*.6-z*1.)
     sg=1 if np.dot(l,-f0)>0 else -1; return hide(F,F.build(0,0,0,turn=turn,A=dict(pelvis=(-16,sg*10,0),spine=(12,sg*8,0),chest=(12,sg*6,0),neck=(8,sg*8,0),head=(10,sg*12,0)),ik=ik,at=o))
 def camp(lv=1):
-    M=[]; p=(1.28,.42); m=fig(0,1.56,lv=lv,hair='long'); mt=face(p); M+=[seat(m,p,'C',look=10,nod=12,hands=dict(armL=(.40,.10,.40),armR=(.36,-.14,.30))),inlap(fig(5,.84,'male',1.,lv),p,mt)] # 子を抱く母
+    M=[]; p=(1.28,.42); m=fig(0,1.56,lv=lv,hair='curly'); mt=face(p); M+=[seat(m,p,'C',look=10,nod=12,hands=dict(armL=(.40,.10,.40),armR=(.36,-.14,.30))),inlap(fig(5,.84,'male',1.,lv),p,mt)] # 子を抱く母
     M+=[seat(fig(1,1.70,'male',lv=lv),(-1.36,.22),'K',look=-8)] # ひざを抱える人
     M+=[seat(fig(6,1.02,'male',.85,lv),(-1.16,.80),'K',lean=-9,nod=4)] # となりの子
     M+=[seat(fig(2,1.52,lv=lv),(.42,1.38),'W')] # 手をかざす人
