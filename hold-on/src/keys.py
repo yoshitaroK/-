@@ -355,7 +355,7 @@ def _blur(o,V,D,T,out): # 半開きのシャッター(180度)ぶん、動いた�
                 for c in range(nc): S[c]+=o[j,i,c]*u
             for c in range(nc): out[y,x,c]=S[c]/ws
 class Key:
-    def __init__(s,path,back=330.,margin=48): # back: 何もない所の奥行き(cm)
+    def __init__(s,path,back=330.,margin=48,sheet=0): # back: 何もない所の奥行き(cm) sheet: 毛並みのように細かいものを、なめらかな1枚の布として動かす(ならす幅、半分の画の画素)
         d=np.load(path); c=d['cam']; im=d['rgb'].astype(np.float32); q=W/c[17]; s.M=c[:16].reshape(4,4); s.f=c[16]*q; s.sx,s.sy=c[19]*q,c[20]*q; s.im=im if im.shape[1]==W else np.maximum(cv2.resize(im,(W,H),interpolation=cv2.INTER_CUBIC),0)
         R=lambda a,i=cv2.INTER_NEAREST: a if a.shape[1]==W//2 else cv2.resize(a,(W//2,H//2),interpolation=i)
         z=d['z'].copy(); dn=d['dn'].astype(np.float32); dp=d['dp'].astype(np.float32)
@@ -364,7 +364,13 @@ class Key:
         if 'a' in d.files:
             a=d['a'].astype(np.float32)/255; a=a if a.shape[1]==W else np.clip(cv2.resize(a,(W,H),interpolation=cv2.INTER_CUBIC),0,1); s.im=np.dstack([s.im,a]); ds,lb=cv2.distanceTransformWithLabels(no.astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); iy,ix=np.nonzero(~no); L=np.zeros(lb.max()+1,np.int64); L[lb[iy,ix]]=np.arange(len(iy)); k=no&(ds<margin); j=L[lb[k]]; z[k]=z[iy[j],ix[j]]; dn=dn.copy(); dp=dp.copy(); dn[k]=dn[iy[j],ix[j]]; dp[k]=dp[iy[j],ix[j]]; w=(~no|k).astype(np.float32); wb=np.maximum(cv2.GaussianBlur(w,(0,0),2.2),1e-3); z[k]=(cv2.GaussianBlur(np.where(w>0,z,0).astype(np.float32),(0,0),2.2)/wb)[k]; dn[k]=(cv2.GaussianBlur(dn*w[...,None],(0,0),2.2)/wb[...,None])[k]; dp[k]=(cv2.GaussianBlur(dp*w[...,None],(0,0),2.2)/wb[...,None])[k] # 産毛のある縁どりは手と一緒に動かす
             m=cv2.dilate(a.reshape(H//2,2,W//2,2).max((1,3)),np.ones((3,3))); s.em=(no&(m<.004)).astype(np.uint8) # 何も写っていない所
-        m3=lambda q: cv2.medianBlur(np.ascontiguousarray(q,np.float32),3); z,dn,dp=m3(z),m3(dn),m3(dp); s.im=np.ascontiguousarray(s.im,np.float32); s.op=np.ones(z.shape,np.uint8) if s.im.shape[2]==3 else (s.im[...,3].reshape(H//2,2,W//2,2).min((1,3))>.99).astype(np.uint8); s.z=z.astype(np.float32); s.no=no; s.dn=np.ascontiguousarray(dn,np.float32); s.dp=np.ascontiguousarray(dp,np.float32); s.I=None
+        if sheet:
+            X=np.dstack([z,dn,dp]).astype(np.float32); ok=~no; zf=np.where(ok,z,back).astype(np.float32); zf=cv2.medianBlur(zf,3); sk=ok&(np.abs(zf-cv2.GaussianBlur(zf,(0,0),2.))<.035); el=lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n)); sk=cv2.morphologyEx(sk.astype(np.uint8),cv2.MORPH_OPEN,el(11)); sk=cv2.dilate(sk,el(7))&ok # なめらかな面(肌)は、もとの動きのまま
+            k0=np.where(ok,np.where(sk>0,.03,1.),0).astype(np.float32); Y=np.zeros_like(X); Wt=np.zeros_like(k0)
+            for q in (sheet,sheet*4,sheet*16): # 細かい所から順に、まだ埋まっていない所を広いならしで埋める
+                n=max(1,int(q//6)); sz=(W//2//n,H//2//n); f=lambda a: cv2.GaussianBlur(cv2.resize(a,sz,interpolation=cv2.INTER_AREA) if n>1 else a,(0,0),q/n); g=lambda a: cv2.resize(a,(W//2,H//2),interpolation=cv2.INTER_LINEAR) if n>1 else a; w=g(f(k0)); v=np.dstack([g(f(X[...,c]*k0)) for c in range(7)])/np.maximum(w,1e-4)[...,None]; t=np.clip(w/.25,0,1)*(1-Wt); Y+=v*t[...,None]; Wt+=t
+            Y+=(1-Wt)[...,None]*((X*k0[...,None]).sum((0,1))/max(k0.sum(),1)); ws=cv2.GaussianBlur(sk.astype(np.float32),(0,0),1.)[...,None]*(sk>0)[...,None]; Xm=np.dstack([cv2.medianBlur(X[...,c].copy(),3) for c in range(7)]); Y=Y*(1-ws)+Xm*ws; s.sk=sk; z=Y[...,0]; dn=Y[...,1:4].copy(); dp=Y[...,4:7].copy(); no=np.zeros_like(no); s.em[:]=0
+        m3=lambda q: cv2.medianBlur(np.ascontiguousarray(q,np.float32),3); z,dn,dp=m3(z),m3(dn),m3(dp); s.im=np.ascontiguousarray(s.im,np.float32); s.op=np.ones(z.shape,np.uint8) if s.im.shape[2]==3 else (s.im[...,3].reshape(H//2,2,W//2,2).min((1,3))>.99).astype(np.uint8); s.op=np.ones_like(s.op) if sheet else s.op; s.z=z.astype(np.float32); s.no=no; s.dn=np.ascontiguousarray(dn,np.float32); s.dp=np.ascontiguousarray(dp,np.float32); s.I=None
     def ready(s): # 奥行きを直しおえてから、1回だけ
         if s.I is None: s.I=np.empty(s.z.shape,np.int32); _near(s.z,2,s.I); w=s.z.shape[1]; s.cf=np.where((s.I!=np.arange(s.I.size,dtype=np.int32).reshape(s.I.shape))&~s.no,.04,1.).astype(np.float32); _split(s.z,s.dn,s.dp,s.em,float(s.f),s.I,s.cf); s.P=np.ascontiguousarray(world(s),np.float32); s.fr=np.pad(((s.op==0)&(s.em==0)).astype(np.uint8),PD,mode='edge'); s.still=max(float(np.abs(s.dn).max()),float(np.abs(s.dp).max()))<1e-7
         return s

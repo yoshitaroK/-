@@ -45,15 +45,15 @@ def comp(run,bad):
     for s in read('comp.txt'):
         if s.isdigit() and s not in run and bad.get('c'+s,0)<2 and not os.path.exists(HB+f'seg/{CUT[int(s)]*24:05.0f}.mkv'): return s
 if __name__=='__main__':
-    import re; CUT=eval(re.search(r'^CUT=(\[.*?\])',open(D+'/../src/shots.py').read(),re.M).group(1)); os.makedirs(HB+'log',exist_ok=True); R=load(); bad={}; idle=0; [log('引きつぎ '+r[1]) for r in R]
+    import re; CUT=eval(re.search(r'^CUT=(\[.*?\])',open(D+'/../src/shots.py').read(),re.M).group(1)); os.makedirs(HB+'log',exist_ok=True); R=load(); bad={}; idle=0; u0=0.; [log('引きつぎ '+r[1]) for r in R]
     while True:
         for r in list(R): # 終わった仕事
             k,g,p,t0,m,out,n0=r
             if p.poll() is None: continue
-            R.remove(r); dt=time.time()-t0; tail=open(out).read().strip()[-260:].replace('\n',' | ')
+            u=resource.getrusage(resource.RUSAGE_CHILDREN); cpu=u.ru_utime+u.ru_stime-u0; u0+=cpu; R.remove(r); dt=time.time()-t0; tail=open(out).read().strip()[-260:].replace('\n',' | ')
             if k=='k': g0=g.partition(':')[0]; ok=count(g0)>n0; bad[g0]=0 if ok else bad.get(g0,0)+1
             else: ok=os.path.exists(HB+f'seg/{CUT[int(g)]*24:05.0f}.mkv'); bad['c'+g]=0 if ok else bad.get('c'+g,0)+1
-            log(f"{'描画' if k=='k' else '書き出し'} {g} {dt:.0f}秒 {'OK' if ok else 'NG'} {tail}")
+            log(f"{'描画' if k=='k' else '書き出し'} {g} {dt:.0f}秒 CPU{cpu:.0f} {'OK' if ok else 'NG'} {tail}")
         save(R)
         if not os.path.exists(HB+'pause'):
             used=sum(r[4] for r in R); ks=[r for r in R if r[0]=='k']; cs=[r[1] for r in R if r[0]=='c']; G=pick(bad); wait=False

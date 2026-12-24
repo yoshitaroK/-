@@ -34,7 +34,7 @@ if __name__=='__main__':
             for i,t in enumerate(T):
                 o=f'{O}{sc}_{t:g}'
                 if os.path.exists(o+'.npz'): continue
-                t0=time.time(); f=f'{HB}k/{sc}_{t:g}.npz'; g=lambda j: str(T[j]) if 0<=j<len(T) else '-'; os.environ['PREF']='FAST' if w<3000 else 'ACCURATE'; a=sh(sys.executable,f'{D}/{p}.py',sc,f,t,g(i-1),g(i+1)); q=sh(*PY,f'{D}/{r}.py',sc,f,t,o,w,h,spp)
+                t0=time.time(); f=f'{HB}k/{sc}_{t:g}.npz'; g=lambda j: str(T[j]) if 0<=j<len(T) else '-'; os.environ['PREF']='FAST'; a=sh(sys.executable,f'{D}/{p}.py',sc,f,t,g(i-1),g(i+1)); q=sh(*PY,f'{D}/{r}.py',sc,f,t,o,w,h,spp)
                 if os.path.exists(f): os.remove(f)
                 done(f'{sc} {t}',t0,o+'.npz',a,q)
         elif sc in PL:
@@ -49,7 +49,7 @@ if __name__=='__main__':
             for st,p,r in X[sc]:
                 o=f'{O}{sc}_{st}'
                 if os.path.exists(o+'.npz'): continue
-                t0=time.time(); c=p(f); a=sh(sys.executable,f'{D}/{c[0]}',*c[1:]) if c and c!=last else sh('true'); last=c; c=r(f,o); os.environ['PREF']='FAST' if 2880 in c else 'ACCURATE'; q=sh(*PY,f'{D}/{c[0]}',*c[1:]); done(f'{sc} {st}',t0,o+'.npz',a,q)
+                t0=time.time(); c=p(f); a=sh(sys.executable,f'{D}/{c[0]}',*c[1:]) if c and c!=last else sh('true'); last=c; c=r(f,o); os.environ['PREF']='ACCURATE' if sc in ('rest','names') else 'FAST'; q=sh(*PY,f'{D}/{c[0]}',*c[1:]); done(f'{sc} {st}',t0,o+'.npz',a,q)
             if os.path.exists(f): os.remove(f)
         elif sc in WK:
             n,R,w,spp=WK[sc]; os.makedirs(O+sc,exist_ok=True); R=[i for i in R if not os.path.exists(f'{O}{sc}/{i:03d}.npz')]
