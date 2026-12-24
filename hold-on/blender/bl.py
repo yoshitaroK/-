@@ -42,6 +42,7 @@ def gokey(out): # 1枚描いて、色(半精度)・奥行き・動き・カメ�
 def clay(col=(.62,.5,.44),r=.42): return mat('clay',lambda nt,n,b,l:(setattr(b.inputs['Base Color'],'default_value',(*col,1)),setattr(b.inputs['Roughness'],'default_value',r)))
 def go(path,quiet=True):
     s=bpy.context.scene; s.render.filepath=path; t=time.time()
+    if os.environ.get('AOV'): c=s.cycles; c.use_denoising=False; c.max_bounces=c.diffuse_bounces=c.glossy_bounces=c.transmission_bounces=0 # 動きの情報だけ要るとき
     if os.environ.get('CROP'): q=[float(x) for x in os.environ['CROP'].split(',')]; r=s.render; r.use_border=r.use_crop_to_border=True; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=q
     if quiet: fd=os.dup(1); nul=os.open(os.devnull,os.O_WRONLY); sys.stdout.flush(); os.dup2(nul,1)
     try: bpy.ops.render.render(write_still=True)
