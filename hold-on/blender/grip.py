@@ -1,7 +1,7 @@
 """新生児の手への変形と、指をにぎる形を求める計算。単位 cm(新生児は実寸: 手の長さ約6.2cm)"""
 import numpy as np,sys,os,pickle; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import hand as hd; from hand import *; from scipy.optimize import minimize
 S=.315
-def chubby(H,S=S,fl=(.95,.90,.98),kr=1.56,palm=(1.17,.97,1.40),puff=.20,smooth_it=26,dimple=.055):
+def chubby(H,S=S,fl=(.95,.90,.98),kr=1.56,palm=(1.17,.97,1.40),puff=.20,smooth_it=26,dimple=.055,wrist=1.):
     """大人の手の形 → 新生児の手。H を直接かえる"""
     V=H.V.copy(); h,ph,rd=H.chain(); L=.5*(sp.eye(len(V))+H.D)
     for _ in range(smooth_it): # 筋や節をならす(縮まないように戻しながら)
@@ -18,7 +18,7 @@ def chubby(H,S=S,fl=(.95,.90,.98),kr=1.56,palm=(1.17,.97,1.40),puff=.20,smooth_i
     for _ in range(3): H.V=L@H.V
     N=normals(H.V,H.F); d=np.zeros(len(V))
     for f in FN[1:]: J=J2[f][0]; r=np.linalg.norm((H.V-J)*[1,1,.25],axis=1); d-=dimple*np.exp(-(r/.20)**2)*(N[:,2]<0) # えくぼ
-    y=H.V[:,1]; d+=-.075*np.exp(-((y+.05+.10*np.sin(H.V[:,0]*2))/.10)**2)+.05*np.exp(-((y-.45)/.35)**2)+.10*np.exp(-((y+.75)/.55)**2); H.V=H.V+N*d[:,None]; H.prep(H.V); H.sc=S; return H
+    y=H.V[:,1]; d+=-.075*wrist*np.exp(-((y+.05+.10*np.sin(H.V[:,0]*2))/.10)**2)+wrist*(.05*np.exp(-((y-.45)/.35)**2)+.10*np.exp(-((y+.75)/.55)**2)); H.V=H.V+N*d[:,None]; H.prep(H.V); H.sc=S; return H
 RB=dict(thumb=(.42,.22,.18)); RB.update({f:(.34,.20,.16) for f in FN[1:]})
 def adult_finger(kind='female'):
     A=Hand(kind); V=A.pose(dict(index=(-4,3,10,7),middle=(62,0,82,45),ring=(74,0,88,50),pinky=(78,-4,85,48),thumb=(30,12,25,22,30))); J=A.pose_pts if 0 else None; return A,V

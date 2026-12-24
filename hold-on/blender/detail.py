@@ -61,7 +61,9 @@ class Dense: # 細かくした手。V=もとの形。しわや爪は「法線方
         F=H.F; s.keep=np.ones(len(H.V),bool) if keep is None else keep; ix=np.cumsum(s.keep)-1; F=ix[F[s.keep[F].all(1)]]; n=int(s.keep.sum()); s.M=[]
         for _ in range(lv): M,F=ccop(n,F); n=M.shape[0]; s.M.append((M.indptr.astype(np.int64),M.indices.astype(np.int64),M.data))
         s.F=F; o=np.argsort(F.ravel(),kind='stable'); s.fp=np.r_[0,np.cumsum(np.bincount(F.ravel(),minlength=n))]; s.fi=o//4
-        D=s.up(np.concatenate([H.V,H.w]+[H.dj[f][j][:,None] for f in FN for j in range(3)],1)); s.V=D[:,:3]; s.lab=np.argmax(D[:,3:8],1); s.dj={f:[D[:,8+i*3+j] for j in range(3)] for i,f in enumerate(FN)}; s.J=H.J; s.ax=H.ax; s.sc=H.sc; s.h,s.ph,s.rd=Hand.chain(s); s.N0=s.nr(s.V); s.d=np.zeros(n); s.dz=np.zeros(n); s.ext=[]
+        D=s.up(np.concatenate([H.V,H.w]+[H.dj[f][j][:,None] for f in FN for j in range(3)],1)); s.V=D[:,:3]; s.lab=np.argmax(D[:,3:8],1); s.dj={f:[D[:,8+i*3+j] for j in range(3)] for i,f in enumerate(FN)}; s.J=H.J; s.ax=H.ax; s.sc=H.sc; s.h,s.ph,s.rd=Hand.chain(s); s.N0=s.nr(s.V); Nc=normals(H.V,H.F); 
+        for _ in range(30): Nc=H.D@Nc
+        s.Nz=s.up(nz(Nc))[:,2]; s.d=np.zeros(n); s.dz=np.zeros(n); s.ext=[]
         s.fw=np.zeros(n)
         for i,f in enumerate(FN): k=s.lab==i; s.fw[k]=sm(-.2*s.sc,.9*s.sc,s.dj[f][0 if f!='thumb' else 1][k])
     def up(s,X): # 粗い網目の値 → 細かい網目
@@ -92,7 +94,7 @@ class Dense: # 細かくした手。V=もとの形。しわや爪は「法線方
                 d[kk]+=e*S
         s.cav=np.clip(-d/(.035*S),0,1); s.push(d*(s.fw*.7+.3)); return d
     def fine(s,am=.010,f=5.,relief=1.,prints=0.): # 肌理(きめ)を形として刻む
-        S=s.sc; W=s.V+np.stack([noise3(s.V,3./S,91+k) for k in range(3)],1)*.05*S; d=am*(fbm(s.V,f/S,4,31)+.6*fbm(s.V*np.array([1,.35,1]),f*2.2/S,3,55)); c1=cell(W*np.array([1,.8,1]),11./S,5); c2=cell(W,27./S,9); s.net=np.minimum(1,c1/.16); d+=.0062*relief*(s.net-1)+.0026*relief*(np.minimum(1,c2/.2)-1)+.0012*relief*noise3(s.V,55./S,77); pd=sm(.15,-.35,np.where(s.h<90,np.cos(s.ph),1.))
+        S=s.sc; W=s.V+np.stack([noise3(s.V,3./S,91+k) for k in range(3)],1)*.05*S; d=am*(fbm(s.V,f/S,4,31)+.6*fbm(s.V*np.array([1,.35,1]),f*2.2/S,3,55)); c1=cell(W*np.array([1,.8,1]),11./S,5); c2=cell(W,27./S,9); s.net=np.minimum(1,c1/.16); d+=.0062*relief*(s.net-1)+.0026*relief*(np.minimum(1,c2/.2)-1)+.0012*relief*noise3(s.V,55./S,77); fk=sm(.15,.75,s.fw); pd=sm(.15,-.35,np.cos(s.ph))*fk+sm(-.05,.75,s.Nz)*(1-fk)
         if prints:
             e=np.zeros(len(s.V))
             for i,g in enumerate(FN): # 指紋: 先は渦、ほかは横すじ

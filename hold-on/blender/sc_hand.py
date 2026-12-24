@@ -4,7 +4,7 @@ def ez(a,b,x): x=min(1,max(0,(x-a)/(b-a))); return x*x*(3-2*x)
 def lerp(a,b,k): return tuple(x+(y-x)*k for x,y in zip(a,b))
 def cam(t,name): # 位置・注視点・焦点距離・絞り・ピント位置・上向き(cm)
     if name=='A': k=ez(0,30,t); d=Vector(lerp((-.62,.30,1.),(-.20,.52,1.),k)).normalized(); L=44-17*ez(1,28,t); T=Vector(lerp((-.1,1.9,.6),(-.35,2.75,1.0),k)); return T+d*L,T,100,2.8,Vector((-.2,3.1,1.75)),(0,1,0)
-    if name=='B': k=ez(28,39,t); d=Vector(lerp((-1.,.50,.42),(-1.,.62,.62),k)).normalized(); T=Vector((-.6,2.7,.9)); return T+d*(25-3*k),T,100,2.4,Vector((-1.2,3.3,1.3)),(0,1,0)
+    if name=='B': k=ez(28,39,t); d=Vector(lerp((-.92,.74,.50),(-.80,.80,.74),k)).normalized(); T=Vector((-.35,3.15,.95)); return T+d*(26-3.5*k),T,100,2.4,Vector((-1.15,3.6,1.45)),(0,1,0)
 def cuff(): # 袖口: やわらかい綿。しわを寄せた筒
     nu,nv=720,420; u=np.linspace(0,2*np.pi,nu,endpoint=False); v=np.linspace(0,1,nv); U,W=np.meshgrid(u,v); y=-1.75-W*9; rng=np.random.default_rng(4); R=1.27+.62*W+.10*np.exp(-W*30); f=np.zeros_like(U)
     for i in range(26): a=rng.uniform(0,6.283); y0=rng.uniform(0,1)**1.3; tw=rng.uniform(-1.6,1.6); q=np.angle(np.exp(1j*(U-a-tw*(W-y0)))); f+=rng.uniform(.4,1.)*.13*np.exp(-((W-y0-.03*np.sin(3*U+i))/rng.uniform(.018,.05))**2)*np.exp(-(q/rng.uniform(.5,1.1))**2)
@@ -14,7 +14,7 @@ def cuff(): # 袖口: やわらかい綿。しわを寄せた筒
         w=n.new('ShaderNodeTexWave'); L(A.outputs['Vector'],w.inputs['Vector']); w.bands_direction='X'; w.inputs['Scale'].default_value=3.6; w2=n.new('ShaderNodeTexWave'); L(A.outputs['Vector'],w2.inputs['Vector']); w2.bands_direction='Y'; w2.inputs['Scale'].default_value=5.2; m=n.new('ShaderNodeMath'); m.operation='MULTIPLY'; L(w.outputs[1],m.inputs[0]); L(w2.outputs[1],m.inputs[1]); bp=n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.6; bp.inputs['Distance'].default_value=.02; L(m.outputs[0],bp.inputs['Height']); L(bp.outputs[0],b.inputs['Normal'])
     o=mesh('cuff',P.reshape(-1,3),F[:,::-1],mat('cotton',f_),attrs=dict(uv=uv.reshape(-1,3))); K.fuzz('lint',P.reshape(-1,3),F[:,::-1],420,.10,.0011,8,lay=.5,melanin=.02,red=.2,lean=(.3,1,0)); return o
 def lights(t):
-    c=Vector((-.2,2.6,.9)); k=ez(2.5,13,t); r=ez(.3,5,t)
+    c=Vector((-.2,2.6,.9)); k=ez(2.5,13,t); r=1.
     area(c+Vector((-14,12,-8)),c,6,11000*r,(1,.70,.44)) # 後ろ左上: 指が透ける縁の光
     area(c+Vector((-17,11,5)),c,7,(150+5200*k),(1,.80,.60)) # 左の窓の光
     area(c+Vector((16,2,7)),c,13,(60+330*k),(.50,.68,1.)) # 右の青い影
