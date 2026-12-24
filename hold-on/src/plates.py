@@ -42,6 +42,8 @@ class Plates:
                 p=f'{folder}sav_{k}{e}.npz'
                 if not os.path.exists(p): continue
                 g=np.load(p); I=g['rgba'].astype(np.float32); I[...,3]=np.clip(I[...,3],0,1); yp=float(g['y'])
+                if e: # 人の体の中に入っていた葉は真っ黒なので、まわりの葉の色で埋める
+                    b=cv2.morphologyEx(((I[...,3]>.2)&(I[...,:3].max(2)<.0045*I[...,3])).astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3),np.uint8)); b=cv2.dilate(b,np.ones((9,9),np.uint8)).astype(np.float32)[...,None]; q=cv2.GaussianBlur(I*(1-b),(0,0),22); I[...,:3]=np.where((b>0)&(q[...,3:]>1e-4),q[...,:3]/np.maximum(q[...,3:],1e-4)*I[...,3:],I[...,:3])
                 if fog: a=1-np.exp(-(yp+5.2)/fog[0]); I[...,:3]=I[...,:3]*(1-a)+I[...,3:]*np.array(fog[1],np.float32)*a
                 if blur.get(k): I=cv2.GaussianBlur(I,(0,0),blur[k]*float(g['wh'][0])/1152)
                 I=np.minimum(I,6.); s.L[f'{k}{e}']=(np.ascontiguousarray(I),int(g['box'][0]),g['M'].astype(np.float64),float(g['f']),*[int(x) for x in g['wh']],yp)
