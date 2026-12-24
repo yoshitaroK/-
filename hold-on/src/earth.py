@@ -40,7 +40,7 @@ def ground(o,al,O,X,Y,Z,f,S,cy,rot,crot,D,N,C,R,t):
             if g<0: continue
             nx=(O[0]+dx*g)/RG; ny=(O[1]+dy*g)/RG; nz=(O[2]+dz*g)/RG; lon=np.arctan2(ny,nx)/(2*np.pi); la=.5-np.arcsin(min(max(nz,-1.),1.))/np.pi; s=nx*S[0]+ny*S[1]+nz*S[2]; day=min(max((s+.03)/.16,0.),1.); day=day*day*(3-2*day)*max(s+.05,0.); cl=tex(C,lon+crot,la,0); sh=tex(C,lon+crot+.0012,la,0)
             nt=min(max((.05-s)/.18,0.),1.); mu=abs(dx*nx+dy*ny+dz*nz); m=.35+.65*mu; ml=max(0.,nx*O[3]+ny*O[4]+nz*O[5])**.8
-            for c in range(3): a=tex(D,lon+rot,la,c); e=tex(N,lon+rot,la,0); o[y,x,c]=(a*(1-.55*sh)*(1-cl)+cl*.80)*day*1.25+max(e-.004,0.)*nt*(1-.55*cl)*m*.55*(1. if c==0 else .60 if c==1 else .26)+nt*ml*(a*(1-.7*cl)*.050+cl*.026+.0009)*(.46 if c==0 else .80 if c==1 else 1.62)
+            for c in range(3): a=tex(D,lon+rot,la,c); e=tex(N,lon+rot,la,0); o[y,x,c]=(a*(1-.55*sh)*(1-cl)+cl*.80)*day*1.25+max(e-.004,0.)*nt*(1-.55*cl)*m*.55*(1. if c==0 else .60 if c==1 else .26)+nt*ml*(a*(1-.7*cl)*.066+cl*.034+.0010)*(.46 if c==0 else .80 if c==1 else 1.62)
 @njit(fastmath=True,cache=True)
 def lights(o,P,B,Cc,T,O,X,Y,Z,f,S,cy,C,crot,t,k): # 街の灯り。1つずつ点で打つ
     h,w=o.shape[:2]
@@ -70,7 +70,10 @@ class Earth:
         # 太陽そのものと、広がる光
         q=np.array([S@x,S@y,S@z]); sx=q[0]/q[2]*f+W_/2; sy=-q[1]/q[2]*f+H__/2+cy; b=-(O@S); per=np.sqrt(dist**2-b*b); vis=float(ss(RG+4,RG+70,per)); yy,xx=np.mgrid[0:H__,0:W_].astype(np.float32); r=np.hypot(xx-sx,yy-sy)/k; ang=np.arctan2(yy-sy,xx-sx); ray=np.zeros_like(r); [ray.__iadd__(c*np.cos(ang*n+p)) for n,c,p in ((2,.10,1.1),(5,.12,.4),(9,.13,2.2),(14,.12,.9),(23,.10,4.),(37,.08,1.7),(58,.06,3.1))]; ray=np.exp(ray*1.05*np.clip(r/140.,0,1)); g=vis*(34*np.exp(-(r/23)**2)+2.7*np.exp(-r/75.)*ray); g1=vis*(.30*np.exp(-r/270.)*ray+.008*np.exp(-r/1200.))
         nx,ny=sx-W_/2,sy-(H__/2+cy); l=np.hypot(nx,ny); rr=f*RG/np.sqrt(dist**2-RG**2); lx,ly=W_/2+nx/l*rr,H__/2+cy+ny/l*rr; dl=np.hypot(xx-lx,yy-ly)/k; rise=float(ss(RG-1100,RG+20,per)); g2=(1-vis*.8)*rise*(.36*np.exp(-dl/130.)+.055*np.exp(-dl/420.))*(1-.80*al); o+=(g[...,None]*np.array([1.,.86,.66],np.float32)+g1[...,None]*np.array([1.,.68,.38],np.float32)+g2[...,None]*np.array([1.,.56,.27],np.float32)).astype(np.float32); s.v=(sx,sy,vis); return o
-    def __call__(s,t): o=s.frame(t); w=float(ss(219.8,222.6,t)); o+=np.array([1.,.72,.42],np.float32)*np.float32(w**2*2.6); return finish(o,int(t*24),ev=.35+.5*w,con=1.12,sat=1.12,vig=.22,bl=.08,hal=.05,thr=1.2)
+    def __call__(s,t):
+        o=s.frame(t); w=float(ss(219.2,222.5,t))
+        if w>0: d=np.hypot(np.arange(W,dtype=np.float32)[None]-s.v[0],np.arange(H,dtype=np.float32)[:,None]-s.v[1]); o+=((w**1.4*(5.5*np.exp(-(d/(240+2700*w))**1.25)+1.1*w*w))[...,None]*np.array([1.,.46,.115],np.float32)).astype(np.float32) # 太陽から広がる金色の光に包まれて、次の場面へ
+        return finish(o,int(t*24),ev=.42+.10*w,con=1.12,sat=1.14+.16*w,vig=.22,bl=.08,hal=.05,thr=1.2)
 if __name__=='__main__':
     import time; E=Earth(); R=[]
     full=os.environ.get('FULL')
