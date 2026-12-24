@@ -112,7 +112,7 @@ if __name__=='__main__':
             w=writer(p+'.tmp.mkv'); t0=time.time(); F=range(round(a*24),round(b*24)); Q=queue.Queue(2); er=[]
             def feed(): # 圧縮へ渡すのは別の流れで(待ち時間に次のコマを作る)
                 try:
-                    while (x:=Q.get()) is not None: w.stdin.write(put16(x))
+                    while (x:=Q.get()) is not None: w.stdin.write(put10(x))
                 except Exception as e: er.append(e)
                 while er and Q.get() is not None: pass
             th=threading.Thread(target=feed); th.start()

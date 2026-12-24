@@ -1,83 +1,421 @@
-"""計算した静止画(キーフレーム)を読み、カメラと物の動きから間のコマを作る"""
-from core import *; from core import _bi
-KF=H_+'/kf/'
+"""計算した静止画(キーフレーム)を読み、カメラと物の動きから間のコマを作る。
+前後2枚の画素を3次元の位置にもどし、その瞬間の場所へ動かして、手前の面が勝つように張り直す(輪郭がギザギザにならない)。動きは滑らかな曲線でつなぐ"""
+from core import *; from core import _bi; import glob
+from scipy.spatial.transform import Rotation as Ro
+KF=H_+'/kf/'; PD=5; SH=1e5 # PD: 画面の外に足す格子の幅 SH: 自信のない面の目じるし
 @njit(**FM)
-def between4(A,B,fa,fb,t,out,zx,ox,oy): # 色と透け(4チャンネルまで)を、動きに沿って混ぜる
-    h,w=out.shape[:2]; hh,ww,nc=A.shape; fh,fw=fa.shape[:2]; k=fw/ww; e0=(1-t)*(1-t)*(1+2*t); e1=t*t*(3-2*t)
-    for y in prange(h):
-        for x in range(w):
-            qx=((x+.5)/w-.5)/zx+.5+ox; qy=((y+.5)/h-.5)/zx+.5+oy; qx=qx*ww-.5; qy=qy*hh-.5; ax=qx; ay=qy; bx=qx; by=qy
-            for _ in range(4):
-                u=(ax+.5)*k-.5; v=(ay+.5)*k-.5; ax=qx-t*_bi(fa,u,v,0,fw,fh); ay=qy-t*_bi(fa,u,v,1,fw,fh); u=(bx+.5)*k-.5; v=(by+.5)*k-.5; bx=qx-(1-t)*_bi(fb,u,v,0,fw,fh); by=qy-(1-t)*_bi(fb,u,v,1,fw,fh)
-            u=(ax+.5)*k-.5; v=(ay+.5)*k-.5; ea=(ax+t*_bi(fa,u,v,0,fw,fh)-qx)**2+(ay+t*_bi(fa,u,v,1,fw,fh)-qy)**2; u=(bx+.5)*k-.5; v=(by+.5)*k-.5; eb=(bx+(1-t)*_bi(fb,u,v,0,fw,fh)-qx)**2+(by+(1-t)*_bi(fb,u,v,1,fw,fh)-qy)**2
-            wa=e0*np.exp(-min(ea*.6,30.))+1e-5*(1-t); wb=e1*np.exp(-min(eb*.6,30.))+1e-5*t; s=1/(wa+wb+1e-12); wa*=s; wb*=s
-            for c in range(nc): out[y,x,c]=0
-            for I,px,py,wt in ((A,ax,ay,wa),(B,bx,by,wb)):
-                if wt<.004: continue
-                px=min(max(px,1.),ww-2.001); py=min(max(py,1.),hh-2.001); i=int(px); j=int(py); u=px-i; v=py-j; a0=-.5*u+u*u-.5*u*u*u; a1=1-2.5*u*u+1.5*u*u*u; a2=.5*u+2*u*u-1.5*u*u*u; a3=-.5*u*u+.5*u*u*u; b0=-.5*v+v*v-.5*v*v*v; b1=1-2.5*v*v+1.5*v*v*v; b2=.5*v+2*v*v-1.5*v*v*v; b3=-.5*v*v+.5*v*v*v
-                for c in range(nc):
-                    q=b0*(a0*I[j-1,i-1,c]+a1*I[j-1,i,c]+a2*I[j-1,i+1,c]+a3*I[j-1,i+2,c])+b1*(a0*I[j,i-1,c]+a1*I[j,i,c]+a2*I[j,i+1,c]+a3*I[j,i+2,c])+b2*(a0*I[j+1,i-1,c]+a1*I[j+1,i,c]+a2*I[j+1,i+1,c]+a3*I[j+1,i+2,c])+b3*(a0*I[j+2,i-1,c]+a1*I[j+2,i,c]+a2*I[j+2,i+1,c]+a3*I[j+2,i+2,c])
-                    lo=min(I[j,i,c],I[j,i+1,c],I[j+1,i,c],I[j+1,i+1,c]); hi=max(I[j,i,c],I[j,i+1,c],I[j+1,i,c],I[j+1,i+1,c]); out[y,x,c]+=wt*min(max(q,lo*.98),hi*1.02)
-@njit(**FM)
-def betweenx(A,B,fa,fb,t,out,zx,ox,oy): # between4 と同じ。ただし fa, fb は「その瞬間までの動き」そのもの
-    h,w=out.shape[:2]; hh,ww,nc=A.shape; fh,fw=fa.shape[:2]; k=fw/ww; e0=(1-t)*(1-t)*(1+2*t); e1=t*t*(3-2*t)
-    for y in prange(h):
-        for x in range(w):
-            qx=((x+.5)/w-.5)/zx+.5+ox; qy=((y+.5)/h-.5)/zx+.5+oy; qx=qx*ww-.5; qy=qy*hh-.5; ax=qx; ay=qy; bx=qx; by=qy
-            for _ in range(4):
-                u=(ax+.5)*k-.5; v=(ay+.5)*k-.5; ax=qx-_bi(fa,u,v,0,fw,fh); ay=qy-_bi(fa,u,v,1,fw,fh); u=(bx+.5)*k-.5; v=(by+.5)*k-.5; bx=qx-_bi(fb,u,v,0,fw,fh); by=qy-_bi(fb,u,v,1,fw,fh)
-            u=(ax+.5)*k-.5; v=(ay+.5)*k-.5; ea=(ax+_bi(fa,u,v,0,fw,fh)-qx)**2+(ay+_bi(fa,u,v,1,fw,fh)-qy)**2; u=(bx+.5)*k-.5; v=(by+.5)*k-.5; eb=(bx+_bi(fb,u,v,0,fw,fh)-qx)**2+(by+_bi(fb,u,v,1,fw,fh)-qy)**2
-            wa=e0*np.exp(-min(ea*.6,30.))+1e-5*(1-t); wb=e1*np.exp(-min(eb*.6,30.))+1e-5*t; s=1/(wa+wb+1e-12); wa*=s; wb*=s
-            for c in range(nc): out[y,x,c]=0
-            for I,px,py,wt in ((A,ax,ay,wa),(B,bx,by,wb)):
-                if wt<.004: continue
-                px=min(max(px,1.),ww-2.001); py=min(max(py,1.),hh-2.001); i=int(px); j=int(py); u=px-i; v=py-j; a0=-.5*u+u*u-.5*u*u*u; a1=1-2.5*u*u+1.5*u*u*u; a2=.5*u+2*u*u-1.5*u*u*u; a3=-.5*u*u+.5*u*u*u; b0=-.5*v+v*v-.5*v*v*v; b1=1-2.5*v*v+1.5*v*v*v; b2=.5*v+2*v*v-1.5*v*v*v; b3=-.5*v*v+.5*v*v*v
-                for c in range(nc):
-                    q=b0*(a0*I[j-1,i-1,c]+a1*I[j-1,i,c]+a2*I[j-1,i+1,c]+a3*I[j-1,i+2,c])+b1*(a0*I[j,i-1,c]+a1*I[j,i,c]+a2*I[j,i+1,c]+a3*I[j,i+2,c])+b2*(a0*I[j+1,i-1,c]+a1*I[j+1,i,c]+a2*I[j+1,i+1,c]+a3*I[j+1,i+2,c])+b3*(a0*I[j+2,i-1,c]+a1*I[j+2,i,c]+a2*I[j+2,i+1,c]+a3*I[j+2,i+2,c])
-                    lo=min(I[j,i,c],I[j,i+1,c],I[j+1,i,c],I[j+1,i+1,c]); hi=max(I[j,i,c],I[j,i+1,c],I[j+1,i,c],I[j+1,i+1,c]); out[y,x,c]+=wt*min(max(q,lo*.98),hi*1.02)
-@njit(**FM)
-def _dil(o,z,r,q): # 縁は手前の物の動きに合わせる
+def _near(z,r,I): # 縁のまわりは、手前の面といっしょに動かす。まわりでいちばん手前の画素の番号
     h,w=z.shape
     for y in prange(h):
         for x in range(w):
-            b=z[y,x]*.985; p=0; g=0; Y=int(y); X=int(x)
-            for j in range(-r,r+1):
-                for i in range(-r,r+1):
-                    v=Y+j; u=X+i
-                    if v>=0 and v<h and u>=0 and u<w and z[v,u]<b: b=z[v,u]; p=j; g=i
-            q[y,x,0]=o[Y+p,X+g,0]; q[y,x,1]=o[Y+p,X+g,1]
+            b=z[y,x]*.986; p=y*w+x
+            for j in range(max(0,y-r),min(h,y+r+1)):
+                for i in range(max(0,x-r),min(w,x+r+1)):
+                    if z[j,i]<b: b=z[j,i]; p=j*w+i
+            I[y,x]=p
+@njit(**FM)
+def _split(z,dn,dp,em,f,I,C): # 輪郭では、ぼけやにじみで手前と奥の動きがまざって記録される。まざりぐあいから、どちらの面の画素かを決めて、その面の動きにそろえる
+    h,w=z.shape; S=np.zeros((h,w),np.uint8)
+    for y in prange(1,h-1):
+        for x in range(1,w-1):
+            if em[y,x]: continue
+            e=0.
+            for c in range(3): e=max(e,abs(dn[y,x+1,c]-dn[y,x-1,c]),abs(dn[y+1,x,c]-dn[y-1,x,c]),abs(dp[y,x+1,c]-dp[y,x-1,c]),abs(dp[y+1,x,c]-dp[y-1,x,c]))
+            if e*f>2.4*z[y,x]: S[y,x]=1
+    for y in prange(h):
+        for x in range(w):
+            if em[y,x]: continue
+            hit=False
+            for j in range(max(0,y-4),min(h,y+5)):
+                for i in range(max(0,x-4),min(w,x+5)):
+                    if S[j,i]: hit=True; break
+                if hit: break
+            if not hit: continue
+            k=f/z[y,x]
+            for r in (2,4):
+                a0=max(0,y-r); a1=min(h,y+r+1); b0=max(0,x-r); b1=min(w,x+r+1); best=-1.; J1=np.int64(y); K1=np.int64(x)
+                for j in range(a0,a1): # いちばん動きのちがう画素
+                    for i in range(b0,b1):
+                        if em[j,i]: continue
+                        q=0.
+                        for c in range(3): q+=(dn[j,i,c]-dn[y,x,c])**2+(dp[j,i,c]-dp[y,x,c])**2
+                        if q>best: best=q; J1=np.int64(j); K1=np.int64(i)
+                best=-1.; J2=np.int64(y); K2=np.int64(x)
+                for j in range(a0,a1): # それと正反対の画素
+                    for i in range(b0,b1):
+                        if em[j,i]: continue
+                        q=0.
+                        for c in range(3): q+=(dn[j,i,c]-dn[J1,K1,c])**2+(dp[j,i,c]-dp[J1,K1,c])**2
+                        if q>best: best=q; J2=np.int64(j); K2=np.int64(i)
+                if np.sqrt(best)*k<1.25*4*r: continue # なめらかに曲がっているだけ
+                if z[J1,K1]>z[J2,K2]: J1,J2=J2,J1; K1,K2=K2,K1
+                a=0.
+                for c in range(3): a+=(dn[y,x,c]-dn[J2,K2,c])*(dn[J1,K1,c]-dn[J2,K2,c])+(dp[y,x,c]-dp[J2,K2,c])*(dp[J1,K1,c]-dp[J2,K2,c])
+                a/=best
+                if a>.5: I[y,x]=J1*w+K1; C[y,x]=1. if a>.9 else .3
+                else: I[y,x]=J2*w+K2; C[y,x]=1. if a<.04 else .04
+                break
+@njit(**FM)
+def _move(P,D,V0,V1,E,k,M,f,sh,zo,I,em,X,Y,Z): # 位置 P + k[0]D + k[1]V0 + k[2]V1 + E を、カメラ M から見た場所と奥行きに
+    h,w=I.shape; q=PD; o=k[0]!=0 or k[1]!=0 or k[2]!=0; e=E.shape[0]>1; WW=2.*w; HH=2.*h
+    for y in prange(h):
+        for x in range(w):
+            p=I[y,x]; j=p//w; i=p-j*w; a=P[j,i,0]; b=P[j,i,1]; c=P[j,i,2]
+            if o: a+=k[0]*D[j,i,0]+k[1]*V0[j,i,0]+k[2]*V1[j,i,0]; b+=k[0]*D[j,i,1]+k[1]*V0[j,i,1]+k[2]*V1[j,i,1]; c+=k[0]*D[j,i,2]+k[1]*V0[j,i,2]+k[2]*V1[j,i,2]
+            if e: a+=E[j,i,0]; b+=E[j,i,1]; c+=E[j,i,2]
+            cz=max(-(M[2,0]*a+M[2,1]*b+M[2,2]*c+M[2,3]),1e-3); u=(M[0,0]*a+M[0,1]*b+M[0,2]*c+M[0,3])/cz*f+w-sh[0]+(x-i)*2.; v=-(M[1,0]*a+M[1,1]*b+M[1,2]*c+M[1,3])/cz*f+h+sh[1]+(y-j)*2.
+            X[y+q,x+q]=((u/WW-.5-zo[1])*zo[0]+.5)*WW; Y[y+q,x+q]=((v/HH-.5-zo[2])*zo[0]+.5)*HH; Z[y+q,x+q]=1e6 if em[y,x] else cz
+        for n in range(1,q+1): X[y+q,q-n]=X[y+q,q]-2*n*zo[0]; Y[y+q,q-n]=Y[y+q,q]; Z[y+q,q-n]=Z[y+q,q]; X[y+q,q+w-1+n]=X[y+q,q+w-1]+2*n*zo[0]; Y[y+q,q+w-1+n]=Y[y+q,q+w-1]; Z[y+q,q+w-1+n]=Z[y+q,q+w-1]
+    for n in range(1,q+1):
+        for x in range(w+2*q): X[q-n,x]=X[q,x]; Y[q-n,x]=Y[q,x]-2*n*zo[0]; Z[q-n,x]=Z[q,x]; X[q+h-1+n,x]=X[q+h-1,x]; Y[q+h-1+n,x]=Y[q+h-1,x]+2*n*zo[0]; Z[q+h-1+n,x]=Z[q+h-1,x]
+@njit(**FM)
+def _raster(X,Y,Z,Fr,U,V,D,U2,V2,D2,lim): # 格子を張り直す。U,V: もとの画の場所(画素)、D: 奥行き(手前が勝つ)。すけた縁(Fr)は別の層(U2,V2,D2)に置き、下の層には「ここは背景」と記す(U=-1e8)
+    HH,WW=U.shape; h,w=X.shape; lay=D2.shape[0]>1; nb=72; lo=np.empty(h-1,np.float32); hi=np.empty(h-1,np.float32)
+    for j in prange(h-1):
+        a=1e9; b=-1e9
+        for i in range(w): a=min(a,Y[j,i],Y[j+1,i]); b=max(b,Y[j,i],Y[j+1,i])
+        lo[j]=a; hi[j]=b
+    for b in prange(nb):
+        y0=b*HH//nb; y1=(b+1)*HH//nb
+        for y in range(y0,y1):
+            for x in range(WW): D[y,x]=1e30; U[y,x]=-1e9; V[y,x]=0.
+            if lay:
+                for x in range(WW): D2[y,x]=1e30
+        for j in range(h-1):
+            if hi[j]<y0+.5 or lo[j]>y1-.5: continue
+            for i in range(w-1):
+                ya=Y[j,i]; yb=Y[j,i+1]; yc=Y[j+1,i]; yd=Y[j+1,i+1]; mn=min(ya,yb,yc,yd); mx=max(ya,yb,yc,yd)
+                if mx<y0+.499 or mn>y1-.499: continue
+                xa=X[j,i]; xb=X[j,i+1]; xc=X[j+1,i]; xd=X[j+1,i+1]; xn=min(xa,xb,xc,xd); xx=max(xa,xb,xc,xd)
+                if xx<.5 or xn>WW-.5: continue
+                za=Z[j,i]; zb=Z[j,i+1]; zc=Z[j+1,i]; zd=Z[j+1,i+1]; zn=min(za,zb,zc,zd); zx=max(za,zb,zc,zd)
+                fl=0.; big=xx-xn>lim or mx-mn>lim; fr=lay and (Fr[j,i] or Fr[j,i+1] or Fr[j+1,i] or Fr[j+1,i+1])
+                if fr and big and (zx>=9e5 or zx>zn*1.012 or xx-xn>9. or mx-mn>9.): continue
+                if zn<9e5 and zx>=9e5: # 物の縁と、何もない所のさかい
+                    if big: continue
+                    za=zb=zc=zd=zn
+                elif big and zn<9e5 and (zx>zn*1.012 or xx-xn>9. or mx-mn>9.): fl=SH*2 if xx-xn<64. and mx-mn<64. else SH; za=zb=zc=zd=zx*1.002 # 引きのばされて、奥行きも続いていない所。ほかに何も写っていないときだけ使う
+                if fl==0 and abs(xd-xb-xc+xa)+abs(yd-yb-yc+ya)<.06: # ほとんどの所はそろった四角。まとめて張る
+                    ex=xb-xa; ey=yb-ya; gx=xc-xa; gy=yc-ya; ar=ex*gy-gx*ey
+                    if abs(ar)<1e-6: continue
+                    iv=1/ar; u0=2.*(i-PD)+.5; v0=2.*(j-PD)+.5; ez=zb-za; gz=zc-za
+                    for y in range(max(y0,int(np.ceil(mn-.53))),min(y1-1,int(np.floor(mx-.47)))+1):
+                        dy=y+.5-ya
+                        for x in range(max(0,int(np.ceil(xn-.53))),min(WW-1,int(np.floor(xx-.47)))+1):
+                            dx=x+.5-xa; a=(dx*gy-gx*dy)*iv; c=(ex*dy-dx*ey)*iv
+                            if a<-.03 or c<-.03 or a>1.03 or c>1.03: continue
+                            zz=max(za+a*ez+c*gz,zn)
+                            if fr:
+                                if zz<D2[y,x]: D2[y,x]=zz; U2[y,x]=u0+2*a; V2[y,x]=v0+2*c
+                                if D[y,x]>9.5e5: D[y,x]=9.5e5; U[y,x]=-1e8
+                            elif zz<D[y,x]: D[y,x]=zz; U[y,x]=u0+2*a; V[y,x]=v0+2*c
+                    continue
+                for t in range(2):
+                    x0,Y0,z0,u0,v0=xa,ya,za,2.*(i-PD)+.5,2.*(j-PD)+.5
+                    if t==0: x1,Y1,z1,u1,v1=xb,yb,zb,u0+2,v0; x2,Y2,z2,u2,v2=xd,yd,zd,u0+2,v0+2
+                    else: x1,Y1,z1,u1,v1=xd,yd,zd,u0+2,v0+2; x2,Y2,z2,u2,v2=xc,yc,zc,u0,v0+2
+                    ar=(x1-x0)*(Y2-Y0)-(x2-x0)*(Y1-Y0)
+                    if abs(ar)<1e-7: continue
+                    iv=1/ar; p0=max(y0,int(np.ceil(min(Y0,Y1,Y2)-.501))); p1=min(y1-1,int(np.floor(max(Y0,Y1,Y2)-.499))); q0=max(0,int(np.ceil(min(x0,x1,x2)-.501))); q1=min(WW-1,int(np.floor(max(x0,x1,x2)-.499)))
+                    for y in range(p0,p1+1):
+                        for x in range(q0,q1+1):
+                            dx=x+.5-x0; dy=y+.5-Y0; a=(dx*(Y2-Y0)-(x2-x0)*dy)*iv; c=((x1-x0)*dy-dx*(Y1-Y0))*iv
+                            if a<-2e-3 or c<-2e-3 or a+c>1.002: continue
+                            zz=max(z0+a*(z1-z0)+c*(z2-z0),min(z0,z1,z2))
+                            if fr:
+                                if zz<D2[y,x]: D2[y,x]=zz; U2[y,x]=u0+a*(u1-u0)+c*(u2-u0); V2[y,x]=v0+a*(v1-v0)+c*(v2-v0)
+                                if D[y,x]>9.5e5: D[y,x]=9.5e5; U[y,x]=-1e8
+                            elif zz<D[y,x]: D[y,x]=zz; U[y,x]=u0+a*(u1-u0)+c*(u2-u0)+fl; V[y,x]=v0+a*(v1-v0)+c*(v2-v0)
+@njit(**FM)
+def _share(Ua,Va,Da,Ca,Oa,Ub,Vb,Db,Cb,Ob,e0,e1,R,Q,G,VA,VB,VO,DO): # 前後の2枚の重み。R: 前の画の割合、Q: まわりとならしてよいか。奥行きが合わない所は手前を信じる
+    h,w=R.shape; ch,cw=Ca.shape
+    for y in prange(h):
+        for x in range(w):
+            wa=wb=0.; da=Da[y,x]; db=Db[y,x]; ua=Ua[y,x]; ub=Ub[y,x]; fa=ua>SH*.5; fb=ub>SH*.5; q=1.
+            la=ua>SH*1.5; lb=ub>SH*1.5 # 小さな裂け目
+            if fa: ua-=SH*2 if la else SH; Ua[y,x]=ua
+            if fb: ub-=SH*2 if lb else SH; Ub[y,x]=ub
+            pa=pb=0; ja=min(max(int(Va[y,x]*.5+.25),0),ch-1); ia=min(max(int(ua*.5+.25),0),cw-1); jb=min(max(int(Vb[y,x]*.5+.25),0),ch-1); ib=min(max(int(ub*.5+.25),0),cw-1)
+            if da<1e29: wa=e0*Ca[ja,ia]; pa=Oa[ja,ia]
+            if db<1e29: wb=e1*Cb[jb,ib]; pb=Ob[jb,ib]
+            if -2e8<ua<-1e7: wa=e0; pa=0
+            if -2e8<ub<-1e7: wb=e1; pb=0
+            if y&1 and x&1: # 動きのぶれのために、速さと奥行きを半分の大きさで残す
+                if wb>wa: VO[y>>1,x>>1,0]=VB[jb,ib,0]; VO[y>>1,x>>1,1]=VB[jb,ib,1]; DO[y>>1,x>>1]=db if db<9e5 else 1e6
+                else: VO[y>>1,x>>1,0]=VA[ja,ia,0]; VO[y>>1,x>>1,1]=VA[ja,ia,1]; DO[y>>1,x>>1]=da if da<9e5 else 1e6
+                if DO[y>>1,x>>1]>9e5: VO[y>>1,x>>1,0]=0; VO[y>>1,x>>1,1]=0
+            if wa>0 and wb>0:
+                if fa and not fb:
+                    if la and db>9e5: wb*=.003 # 裂け目から背景がのぞかないように
+                    else: wa*=.003
+                elif fb and not fa:
+                    if lb and da>9e5: wa*=.003
+                    else: wb*=.003
+                elif not fa:
+                    if da>db*1.02:
+                        if pa and not pb: wb*=.05
+                        else: wa*=.03
+                        q=0.
+                    elif db>da*1.02:
+                        if pb and not pa: wa*=.05
+                        else: wb*=.03
+                        q=0.
+                    elif pa and not pb: wb*=.05
+                    elif pb and not pa: wa*=.05
+            else: q=0.
+            s=wa+wb; r=wa/s if s>0 else -1.; R[y,x]=r; Q[y,x]=q; G[y,x]=r*q
+@njit(**FM)
+def _ratio(A,B,Ua,Va,Ub,Vb,Da,Db,Q,SA,SB): # 両方に写っている所で、前後の画の明るさの比を 16画素の区画ごとに測る
+    h,w=Q.shape; hh,ww=A.shape[:2]; th,tw=SA.shape[:2]
+    for ty in prange(th):
+        for y in range(ty*16+1,min(h,ty*16+16),3):
+            for x in range(1,w,3):
+                if Q[y,x]<=0 or Da[y,x]>9e5 or Db[y,x]>9e5: continue
+                i=min(max(int(Ua[y,x]),0),ww-1); j=min(max(int(Va[y,x]),0),hh-1); k=min(max(int(Ub[y,x]),0),ww-1); l=min(max(int(Vb[y,x]),0),hh-1); tx=x>>4
+                for c in range(3): SA[ty,tx,c]+=min(A[j,i,c],8.); SB[ty,tx,c]+=min(B[l,k,c],8.)
+@njit(**FM)
+def _relight(o,K,R,Q,G,e0,e1): # 片方の画だけで埋めた所の明るさを、まわりにそろえる
+    h,w=R.shape; th,tw=K.shape[:2]
+    for y in prange(h):
+        fy=min(max((y+.5)/16-.5,0.),th-1.001); j=int(fy); v=fy-j
+        for x in range(w):
+            g=R[y,x]
+            if g<0: continue
+            if Q[y,x]>0: g=G[y,x]
+            if abs(g-e0)<.015: continue
+            fx=min(max((x+.5)/16-.5,0.),tw-1.001); i=int(fx); u=fx-i
+            for c in range(3): r=(K[j,i,c]*(1-u)+K[j,i+1,c]*u)*(1-v)+(K[j+1,i,c]*(1-u)+K[j+1,i+1,c]*u)*v; o[y,x,c]*=(e0+e1*r)/(g+(1-g)*r)
+def relight(o,A,B,m0,m1,R,Q,G,e0,e1):
+    if min(e0,e1)<.01: return
+    n=(-(-H//16),-(-W//16),3); SA,SB=np.zeros(n,np.float32),np.zeros(n,np.float32); _ratio(A,B,*m0[:2],*m1[:2],m0[2],m1[2],Q,SA,SB); q=lambda S: cv2.GaussianBlur(S,(0,0),1.6)+.02*cv2.GaussianBlur(S,(0,0),7.); k=np.clip((q(SB)+.02)/(q(SA)+.02),.35,2.8).astype(np.float32); _relight(o,k,R,Q,G,e0,e1)
+def _mk(N): # N: 色の数(3 か 4)。数を決めうちにすると速い
+    @njit(**FM)
+    def _mix(A,B,Ua,Va,Ub,Vb,R,Q,G,out,ho):
+        h,w=out.shape[:2]; hh,ww=A.shape[:2]; f=np.float32; h_=f(.5); f2,f3,f4,f5=f(2),f(3),f(4),f(5); l_,u_=f(.98),f(1.02)
+        for y in prange(h):
+            n=0
+            for x in range(w):
+                wa=R[y,x]
+                if wa<0:
+                    n+=1; out[y,x,0]=-1
+                    for c in range(1,N): out[y,x,c]=0
+                    continue
+                if Q[y,x]>0: wa=G[y,x]
+                if wa>f(.996): wa=f(1)
+                elif wa<f(.004): wa=f(0)
+                for c in range(N): out[y,x,c]=0
+                for k in range(2):
+                    if k==0: I=A; wt=wa; px=Ua[y,x]; py=Va[y,x]
+                    else: I=B; wt=f(1)-wa; px=Ub[y,x]; py=Vb[y,x]
+                    if wt<=0 or px<f(-1e7): continue
+                    px=min(max(px,f(1)),f(ww-2.001)); py=min(max(py,f(1)),f(hh-2.001)); i=int(px); j=int(py); u=px-f(i); v=py-f(j); u2=u*u; u3=u2*u; v2=v*v; v3=v2*v; a0=h_*(f2*u2-u-u3); a1=h_*(f2-f5*u2+f3*u3); a2=h_*(u+f4*u2-f3*u3); a3=h_*(u3-u2); b0=h_*(f2*v2-v-v3); b1=h_*(f2-f5*v2+f3*v3); b2=h_*(v+f4*v2-f3*v3); b3=h_*(v3-v2)
+                    for c in range(N):
+                        p0=I[j,i,c]; p1=I[j,i+1,c]; p2=I[j+1,i,c]; p3=I[j+1,i+1,c]
+                        q=b0*(a0*I[j-1,i-1,c]+a1*I[j-1,i,c]+a2*I[j-1,i+1,c]+a3*I[j-1,i+2,c])+b1*(a0*I[j,i-1,c]+a1*p0+a2*p1+a3*I[j,i+2,c])+b2*(a0*I[j+1,i-1,c]+a1*p2+a2*p3+a3*I[j+1,i+2,c])+b3*(a0*I[j+2,i-1,c]+a1*I[j+2,i,c]+a2*I[j+2,i+1,c]+a3*I[j+2,i+2,c])
+                        out[y,x,c]+=wt*min(max(q,min(min(p0,p1),min(p2,p3))*l_),max(max(p0,p1),max(p2,p3))*u_)
+            ho[y]=n
+    return _mix
+_mix3,_mix4=_mk(3),_mk(4)
+@njit(**FM)
+def _fringe(o,A,B,Da,Ua2,Va2,Da2,Db,Ub2,Vb2,Db2,R,e0,e1,VA,VB,VO,DO): # すけた縁(産毛・髪・輪郭)を、うしろの面の上に重ねる
+    h,w=R.shape; hh,ww=A.shape[:2]; f=np.float32; h_=f(.5); f2,f3,f4,f5=f(2),f(3),f(4),f(5); l_,u_=f(.98),f(1.02); s_=1/(e0+e1); e0=f(e0*s_); e1=f(e1*s_); ch,cw=VA.shape[:2]
+    for y in prange(h):
+        F=np.empty(4,np.float32)
+        for x in range(w):
+            da=Da2[y,x]; db=Db2[y,x]; d1=Da[y,x]; d2=Db[y,x]; dd=d1 if R[y,x]>.5 else d2; ka=da<1e29 and da<d1*1.004 and (da<dd*1.012 or dd>9e5) and e0>f(.004); kb=db<1e29 and db<d2*1.004 and (db<dd*1.012 or dd>9e5) and e1>f(.004)
+            if not (ka or kb): continue
+            F[0]=F[1]=F[2]=F[3]=0
+            for k in range(2):
+                if k==0:
+                    if not ka: continue
+                    I=A; wt=e0; px=Ua2[y,x]; py=Va2[y,x]
+                else:
+                    if not kb: continue
+                    I=B; wt=e1; px=Ub2[y,x]; py=Vb2[y,x]
+                px=min(max(px,f(1)),f(ww-2.001)); py=min(max(py,f(1)),f(hh-2.001)); i=int(px); j=int(py); u=px-f(i); v=py-f(j); u2=u*u; u3=u2*u; v2=v*v; v3=v2*v; a0=h_*(f2*u2-u-u3); a1=h_*(f2-f5*u2+f3*u3); a2=h_*(u+f4*u2-f3*u3); a3=h_*(u3-u2); b0=h_*(f2*v2-v-v3); b1=h_*(f2-f5*v2+f3*v3); b2=h_*(v+f4*v2-f3*v3); b3=h_*(v3-v2)
+                for c in range(4):
+                    p0=I[j,i,c]; p1=I[j,i+1,c]; p2=I[j+1,i,c]; p3=I[j+1,i+1,c]
+                    q=b0*(a0*I[j-1,i-1,c]+a1*I[j-1,i,c]+a2*I[j-1,i+1,c]+a3*I[j-1,i+2,c])+b1*(a0*I[j,i-1,c]+a1*p0+a2*p1+a3*I[j,i+2,c])+b2*(a0*I[j+1,i-1,c]+a1*p2+a2*p3+a3*I[j+1,i+2,c])+b3*(a0*I[j+2,i-1,c]+a1*I[j+2,i,c]+a2*I[j+2,i+1,c]+a3*I[j+2,i+2,c])
+                    F[c]+=wt*min(max(q,min(min(p0,p1),min(p2,p3))*l_),max(max(p0,p1),max(p2,p3))*u_)
+            a=f(1)-min(max(F[3],f(0)),f(1))
+            for c in range(4): o[y,x,c]=F[c]+a*max(o[y,x,c],f(0))
+            if y&1 and x&1 and F[3]>.15:
+                if ka and (e0>=e1 or not kb): j=min(max(int(Va2[y,x]*.5+.25),0),ch-1); i=min(max(int(Ua2[y,x]*.5+.25),0),cw-1); VO[y>>1,x>>1,0]=VA[j,i,0]; VO[y>>1,x>>1,1]=VA[j,i,1]; DO[y>>1,x>>1]=da
+                else: j=min(max(int(Vb2[y,x]*.5+.25),0),ch-1); i=min(max(int(Ub2[y,x]*.5+.25),0),cw-1); VO[y>>1,x>>1,0]=VB[j,i,0]; VO[y>>1,x>>1,1]=VB[j,i,1]; DO[y>>1,x>>1]=db
+@njit(**FM)
+def _fill(o,ho,of,V): # どちらにも写っていない小さなすき間を、まわりの色で埋める
+    h,w,nc=o.shape
+    for y in prange(h):
+        if ho[y]==0: continue
+        k=of[y]
+        for x in range(w):
+            if o[y,x,0]>-.5: continue
+            for c in range(nc): V[k,c]=0
+            r=1; n=0
+            while n==0 and r<240:
+                st=r//3+1
+                for d in range(-r,r+1,st):
+                    for (i,j) in ((x+d,y-r),(x-d,y+r),(x-r,y-d),(x+r,y+d)):
+                        if 0<=i<w and 0<=j<h and o[j,i,0]>-.5:
+                            n+=1
+                            for c in range(nc): V[k,c]+=o[j,i,c]
+                r+=st
+            for c in range(nc): V[k,c]/=max(n,1)
+            k+=1
+    for y in prange(h):
+        if ho[y]==0: continue
+        k=of[y]
+        for x in range(w):
+            if o[y,x,0]>-.5: continue
+            for c in range(nc): o[y,x,c]=V[k,c]
+            k+=1
+def fill(o,ho): of=np.r_[0,np.cumsum(ho)]; _fill(o,ho,of,np.empty((max(1,of[-1]),o.shape[2]),np.float32)); return o
+@njit(**FM)
+def _fetch(P,D,M,f,sh,zb,F,out): # 動いた先の点の速さを、となりの静止画から読む。見えていなければ平均の速さ
+    h,w=zb.shape
+    for y in prange(h):
+        for x in range(w):
+            a=P[y,x,0]+D[y,x,0]; b=P[y,x,1]+D[y,x,1]; c=P[y,x,2]+D[y,x,2]; z=-(M[2,0]*a+M[2,1]*b+M[2,2]*c+M[2,3]); ok=z>1e-3
+            if ok: i=int(((M[0,0]*a+M[0,1]*b+M[0,2]*c+M[0,3])/z*f+w-sh[0])*.5); j=int((-(M[1,0]*a+M[1,1]*b+M[1,2]*c+M[1,3])/z*f+h+sh[1])*.5); ok=0<=i<w and 0<=j<h and abs(zb[j,i]-z)<z*.02
+            for k in range(3): out[y,x,k]=F[j,i,k] if ok else D[y,x,k]
+@njit(**FM)
+def _seam1(Ua,Va,Ub,Vb,R,E,ho): # 面の切れ目(もとの画の場所が飛ぶ所)をさがす
+    h,w=R.shape
+    for y in prange(h):
+        n=0
+        for x in range(w):
+            e=0
+            if 1<y<h-2 and 1<x<w-2 and R[y,x]>=0:
+                if R[y,x]>.5: U=Ua; V=Va
+                else: U=Ub; V=Vb
+                u=U[y,x]; v=V[y,x]
+                if abs(U[y,x+1]-u-1)+abs(V[y,x+1]-v)>3 or abs(u-U[y,x-1]-1)+abs(V[y,x-1]-v)>3 or abs(V[y+1,x]-v-1)+abs(U[y+1,x]-u)>3 or abs(v-V[y-1,x]-1)+abs(U[y-1,x]-u)>3: e=1
+            E[y,x]=e; n+=e
+        ho[y]=n
+@njit(**FM)
+def _seam2(o,E,ho,of,V): # 切れ目の画素だけ、まわりとなじませる
+    h,w,nc=o.shape
+    for y in prange(h):
+        if ho[y]==0: continue
+        k=of[y]
+        for x in range(w):
+            if not E[y,x]: continue
+            for c in range(nc): V[k,c]=0
+            t=0.
+            for j in range(-2,3):
+                for i in range(-2,3):
+                    g=np.exp(-(i*i+j*j)/2.9); t+=g
+                    for c in range(nc): V[k,c]+=o[y+j,x+i,c]*g
+            for c in range(nc): V[k,c]/=t
+            k+=1
+    for y in prange(h):
+        if ho[y]==0: continue
+        k=of[y]
+        for x in range(w):
+            if E[y,x]:
+                for c in range(nc): o[y,x,c]=V[k,c]
+                k+=1
+@njit(**FM)
+def _tiles(V,T): # 32画素の区画ごとの、いちばん大きな動き(まわりの区画もふくむ)
+    h,w=T.shape[:2]; A=np.zeros((h,w,2),np.float32); hh,ww=V.shape[:2]
+    for y in prange(h):
+        for x in range(w):
+            b=0.
+            for j in range(y*16,min(hh,y*16+16)):
+                for i in range(x*16,min(ww,x*16+16)):
+                    q=V[j,i,0]**2+V[j,i,1]**2
+                    if q>b: b=q; A[y,x,0]=V[j,i,0]; A[y,x,1]=V[j,i,1]
+    for y in prange(h):
+        for x in range(w):
+            b=-1.
+            for j in range(max(0,y-1),min(h,y+2)):
+                for i in range(max(0,x-1),min(w,x+2)):
+                    q=A[j,i,0]**2+A[j,i,1]**2
+                    if q>b: b=q; T[y,x,0]=A[j,i,0]; T[y,x,1]=A[j,i,1]
+@njit(**FM)
+def _blur(o,V,D,T,out): # 半開きのシャッター(180度)ぶん、動いた向きに流す。手前と奥を分けて重ねる
+    h,w,nc=o.shape; th,tw=T.shape[:2]; mv=60.
+    for y in prange(h):
+        S=np.empty(nc)
+        for x in range(w):
+            r=np.sin(x*12.9898+y*78.233)*43758.5453; r-=np.floor(r); r2=np.sin(x*39.346+y*11.135)*24634.6345; r2-=np.floor(r2)
+            ty=min(max(int((y+(r-.5)*24)/32),0),th-1); tx=min(max(int((x+(r2-.5)*24)/32),0),tw-1); a=T[ty,tx,0]; b=T[ty,tx,1]; m=np.sqrt(a*a+b*b)
+            if m<1.3:
+                for c in range(nc): out[y,x,c]=o[y,x,c]
+                continue
+            if m>mv: a*=mv/m; b*=mv/m; m=mv
+            j0=y>>1; i0=x>>1; vp=max(min(np.sqrt(V[j0,i0,0]**2+V[j0,i0,1]**2),mv),1.)*.5; zp=D[j0,i0]; n=min(max(int(m*.45),5),19)|1; ws=1/(2*vp)*(1./1.)*1.; 
+            for c in range(nc): S[c]=o[y,x,c]*ws
+            for k in range(n):
+                if k==n//2: continue
+                q=(k+.5+(r-.5)*.95)/n-.5; xx=x+a*q; yy=y+b*q; i=int(xx+.5); j=int(yy+.5)
+                if i<0 or j<0 or i>=w or j>=h: continue
+                d=m*abs(q); jq=j>>1; iq=i>>1; vq=max(min(np.sqrt(V[jq,iq,0]**2+V[jq,iq,1]**2),mv),1.)*.5; zq=D[jq,iq]; e=.012*min(zp,zq); f=min(max(1-(zq-zp)/e,0.),1.); g=min(max(1-(zp-zq)/e,0.),1.) # f: q が手前 g: p が手前
+                u=f*(1. if d<=vq else max(0.,1-(d-vq)))/(2*vq)+g*(1. if d<=vp else max(0.,1-(d-vp)))/(2*vp); u*=m/n; ws+=u
+                for c in range(nc): S[c]+=o[j,i,c]*u
+            for c in range(nc): out[y,x,c]=S[c]/ws
 class Key:
     def __init__(s,path,back=330.,margin=48): # back: 何もない所の奥行き(cm)
         d=np.load(path); c=d['cam']; im=d['rgb'].astype(np.float32); q=W/c[17]; s.M=c[:16].reshape(4,4); s.f=c[16]*q; s.sx,s.sy=c[19]*q,c[20]*q; s.im=im if im.shape[1]==W else np.maximum(cv2.resize(im,(W,H),interpolation=cv2.INTER_CUBIC),0)
         R=lambda a,i=cv2.INTER_NEAREST: a if a.shape[1]==W//2 else cv2.resize(a,(W//2,H//2),interpolation=i)
-        z=R(d['z']).copy(); no=~(z<1e6); z[no]=back; dn=R(d['dn'].astype(np.float32)); dp=R(d['dp'].astype(np.float32))
+        z=d['z'].copy(); dn=d['dn'].astype(np.float32); dp=d['dp'].astype(np.float32)
+        if 'a' in d.files: g=d['a'][::2,::2].astype(np.float32)/255; z[g<.2]=1e9; g=1/np.maximum(g,.2)[...,None]; dn*=g; dp*=g # 縁の画素の動きは、おおっている割合だけ小さく記録されているので、もどす
+        z=R(z).copy(); no=~(z<1e6); z[no]=back; dn=R(dn); dp=R(dp); s.em=np.zeros((H//2,W//2),np.uint8)
         if 'a' in d.files:
-            a=d['a'].astype(np.float32)/255; a=a if a.shape[1]==W else np.clip(cv2.resize(a,(W,H),interpolation=cv2.INTER_CUBIC),0,1); s.im=np.dstack([s.im,a]); ds,lb=cv2.distanceTransformWithLabels(no.astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); iy,ix=np.nonzero(~no); L=np.zeros(lb.max()+1,np.int64); L[lb[iy,ix]]=np.arange(len(iy)); k=no&(ds<margin); j=L[lb[k]]; z[k]=z[iy[j],ix[j]]; dn=dn.copy(); dp=dp.copy(); dn[k]=dn[iy[j],ix[j]]; dp[k]=dp[iy[j],ix[j]] # 産毛のある縁どりは手と一緒に動かす
-        s.im=np.ascontiguousarray(s.im,np.float32); s.z=z.astype(np.float32); s.dn=dn; s.dp=dp
+            a=d['a'].astype(np.float32)/255; a=a if a.shape[1]==W else np.clip(cv2.resize(a,(W,H),interpolation=cv2.INTER_CUBIC),0,1); s.im=np.dstack([s.im,a]); ds,lb=cv2.distanceTransformWithLabels(no.astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); iy,ix=np.nonzero(~no); L=np.zeros(lb.max()+1,np.int64); L[lb[iy,ix]]=np.arange(len(iy)); k=no&(ds<margin); j=L[lb[k]]; z[k]=z[iy[j],ix[j]]; dn=dn.copy(); dp=dp.copy(); dn[k]=dn[iy[j],ix[j]]; dp[k]=dp[iy[j],ix[j]]; w=(~no|k).astype(np.float32); wb=np.maximum(cv2.GaussianBlur(w,(0,0),2.2),1e-3); z[k]=(cv2.GaussianBlur(np.where(w>0,z,0).astype(np.float32),(0,0),2.2)/wb)[k]; dn[k]=(cv2.GaussianBlur(dn*w[...,None],(0,0),2.2)/wb[...,None])[k]; dp[k]=(cv2.GaussianBlur(dp*w[...,None],(0,0),2.2)/wb[...,None])[k] # 産毛のある縁どりは手と一緒に動かす
+            m=cv2.dilate(a.reshape(H//2,2,W//2,2).max((1,3)),np.ones((3,3))); s.em=(no&(m<.004)).astype(np.uint8) # 何も写っていない所
+        m3=lambda q: cv2.medianBlur(np.ascontiguousarray(q,np.float32),3); z,dn,dp=m3(z),m3(dn),m3(dp); s.im=np.ascontiguousarray(s.im,np.float32); s.op=np.ones(z.shape,np.uint8) if s.im.shape[2]==3 else (s.im[...,3].reshape(H//2,2,W//2,2).min((1,3))>.99).astype(np.uint8); s.z=z.astype(np.float32); s.no=no; s.dn=np.ascontiguousarray(dn,np.float32); s.dp=np.ascontiguousarray(dp,np.float32); s.I=None
+    def ready(s): # 奥行きを直しおえてから、1回だけ
+        if s.I is None: s.I=np.empty(s.z.shape,np.int32); _near(s.z,2,s.I); w=s.z.shape[1]; s.cf=np.where((s.I!=np.arange(s.I.size,dtype=np.int32).reshape(s.I.shape))&~s.no,.04,1.).astype(np.float32); _split(s.z,s.dn,s.dp,s.em,float(s.f),s.I,s.cf); s.P=np.ascontiguousarray(world(s),np.float32); s.fr=np.pad(((s.op==0)&(s.em==0)).astype(np.uint8),PD,mode='edge'); s.still=max(float(np.abs(s.dn).max()),float(np.abs(s.dp).max()))<1e-7
+        return s
 def world(K): h,w=H//2,W//2; u=(np.arange(w,dtype=np.float32)+.5)*2-W/2+K.sx; v=(np.arange(h,dtype=np.float32)+.5)*2-H/2-K.sy; P=np.stack([(u[None]/K.f)*K.z,-(v[:,None]/K.f)*K.z,-K.z],-1); Mi=np.linalg.inv(K.M).astype(np.float32); return P@Mi[:3,:3].T+Mi[:3,3]
-def proj(M,f,P,sx=0.,sy=0.): C=P@M[:3,:3].T.astype(np.float32)+M[:3,3].astype(np.float32); z=np.maximum(-C[...,2],1e-3); return C[...,0]/z*f+W/2-sx,-C[...,1]/z*f+H/2+sy,z # 場所 → 画素
-def flow(A,B,d,r=2): P=world(A)+d; x,y,_=proj(B.M,B.f,P,B.sx,B.sy); h,w=H//2,W//2; o=np.empty((h,w,2),np.float32); o[...,0]=x-(np.arange(w)+.5)*2; o[...,1]=y-((np.arange(h)+.5)*2)[:,None]; q=np.empty_like(o); _dil(o,A.z,r,q); return q
-def flowt(K,M,f,D,r=2): P=world(K); P=P+D(P); x,y,_=proj(M,f,P); h,w=H//2,W//2; o=np.empty((h,w,2),np.float32); o[...,0]=x-(np.arange(w)+.5)*2; o[...,1]=y-((np.arange(h)+.5)*2)[:,None]; q=np.empty_like(o); _dil(o,K.z,r,q); return q # その瞬間のカメラと動きに合わせた画素の動き
-def mixcam(A,B,u):
-    from scipy.spatial.transform import Rotation as Ro,Slerp; Ra,Rb=A.M[:3,:3],B.M[:3,:3]; ca,cb=-Ra.T@A.M[:3,3],-Rb.T@B.M[:3,3]; R=Slerp([0,1],Ro.from_matrix(np.stack([Ra,Rb])))([u]).as_matrix()[0]; c=ca*(1-u)+cb*u; M=np.eye(4); M[:3,:3]=R; M[:3,3]=-R@c; return M,A.f*(1-u)+B.f*u
-class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景
-    def __init__(s,name,times,bg=None,live=None,exact=False,ease=None,**k): s.live=live; s.exact=exact or live is not None; s.ease=ease or (lambda u:u); s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in __import__('glob').glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.fl={}; s.bg=bg; s.o=None
+def herm(a,b,m0,m1,h,u): return a+(b-a)*(u*u*(3-2*u))+h*(m0*(u-2*u*u+u**3)+m1*(u**3-u*u))
+def slope(p,a,n,hp,hn): # 前後の点から、その点での速さ
+    if p is None and n is None: return 0.*a
+    if p is None: return (n-a)/hn
+    if n is None: return (a-p)/hp
+    return ((n-a)/hn*hp+(a-p)/hp*hn)/(hp+hn)
+E0=np.zeros((1,1,3),np.float32)
+class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景。live(P,t) → その瞬間のゆれ
+    def __init__(s,name,times,bg=None,live=None,**k): s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
     def key(s,i):
         if i not in s.c:
             for j in list(s.c):
                 if abs(j-i)>1: del s.c[j]
             s.c[i]=Key(f'{KF}{s.name}_{s.t[i]:g}.npz',**s.k)
         return s.c[i]
+    def camera(s,i,u): # カメラの通り道。静止画の時刻では、描いたときのカメラとぴったり同じ
+        if s.cs is None:
+            s.cs=[]
+            for t in s.t: c=np.load(f'{KF}{s.name}_{t:g}.npz')['cam']; q=W/c[17]; M=c[:16].reshape(4,4); s.cs.append((M[:3,:3],np.r_[-M[:3,:3].T@M[:3,3],c[16]*q,c[19]*q,c[20]*q]))
+        n=len(s.t); g=lambda j: j if 0<=j<n else None; J=[g(i-1),i,g(i+1),g(i+2)]; T=s.t
+        if J[2] is None: R,c=s.cs[i]; M=np.eye(4); M[:3,:3]=R; M[:3,3]=-R@c[:3]; return M,c[3],c[4:6]
+        R0=s.cs[i][0]; v=[None if j is None else np.r_[Ro.from_matrix(s.cs[j][0]@R0.T).as_rotvec(),s.cs[j][1]] for j in J]; h=T[i+1]-T[i]; hp=T[i]-T[i-1] if J[0] is not None else 1.; hn=T[i+2]-T[i+1] if J[3] is not None else 1.
+        q=herm(v[1],v[2],slope(v[0],v[1],v[2],hp,h),slope(v[1],v[2],v[3],h,hn),h,u); R=Ro.from_rotvec(q[:3]).as_matrix()@R0; M=np.eye(4); M[:3,:3]=R; M[:3,3]=-R@q[3:6]; return M,q[6],q[7:9]
+    def speed(s,i,A,B): # この区間の始めと終わりの速さ×長さ。A から見たもの、B から見たもの
+        if i not in s.v:
+            T=s.t; n=len(T); h=T[i+1]-T[i]; a0=(slope(A.dp,0*A.dn,A.dn,T[i]-T[i-1],h) if i else A.dn/h)*h; b1=(slope(B.dp,0*B.dn,B.dn,h,T[i+2]-T[i+1]) if i+2<n else -B.dp/h)*h; a0,b1=np.ascontiguousarray(a0,np.float32),np.ascontiguousarray(b1,np.float32); a1=np.empty_like(a0); b0=np.empty_like(a0)
+            _fetch(A.P,A.dn,B.M,B.f,np.array([B.sx,B.sy]),B.z,b1,a1); _fetch(B.P,B.dp,A.M,A.f,np.array([A.sx,A.sy]),A.z,a0,b0); m=np.abs(b0-B.dp)<1e-12; b0=np.where(m,-B.dp,b0).astype(np.float32); s.v={i:(a0,a1,b0,b1)}
+        return s.v[i]
     def frame(s,t,zx=1.,ox=0.,oy=0.):
-        T=s.t; i=int(np.clip(np.searchsorted(T,t,side='right')-1,0,max(0,len(T)-2))); u=float(np.clip((t-T[i])/(T[i+1]-T[i]),0,1)) if len(T)>1 else 0.; A=s.key(i); B=s.key(min(i+1,len(T)-1))
-        n=A.im.shape[2]; s.cam=mixcam(A,B,u)
-        if s.o is None or s.o.shape[2]!=n: s.o=np.empty((H,W,n),np.float32)
-        if s.exact:
-            e=s.ease(u); L=s.live or (lambda P,t:0.); tb=T[min(i+1,len(T)-1)]; fa=flowt(A,*s.cam,lambda P:A.dn*e+L(P,t)-L(P,T[i])); fb=flowt(B,*s.cam,lambda P:B.dp*(1-e)+L(P,t)-L(P,tb)) if len(T)>1 else fa; betweenx(A.im,B.im,fa,fb,u,s.o,zx,ox,oy)
-        else:
-            if i not in s.fl: s.fl={i:(flow(A,B,A.dn),flow(B,A,B.dp))}
-            fa,fb=s.fl[i]; between4(A.im,B.im,fa,fb,u,s.o,zx,ox,oy)
-        if n==3: return s.o.copy()
+        T=s.t; n=len(T); i=int(np.clip(np.searchsorted(T,t,side='right')-1,0,max(0,n-2))); u=float(np.clip((t-T[i])/(T[i+1]-T[i]),0,1)) if n>1 else 0.; A=s.key(i).ready(); B=s.key(min(i+1,n-1)).ready(); nc=A.im.shape[2]; M,f,sh=s.camera(i,u); s.cam=(M,f)
+        if s.o is None or s.o.shape[2]!=nc: s.o=np.empty((H,W,nc),np.float32); g=(H//2+2*PD,W//2+2*PD); s.g=[np.empty(g,np.float32) for _ in range(3)]; s.m=[[np.empty((H,W),np.float32) for _ in range(3)] for _ in range(2)]; s.w=[np.empty((H,W),np.float32) for _ in range(3)]; s.gd=[np.empty(g,np.float32) for _ in range(3)]; s.vl=[np.zeros((H//2,W//2,2),np.float32) for _ in range(2)]; s.vo=np.zeros((H//2,W//2,2),np.float32); s.do=np.zeros((H//2,W//2),np.float32); s.E=np.zeros((H,W),np.uint8); s.m2=[[np.empty((H,W) if nc==4 else (1,1),np.float32) for _ in range(3)] for _ in range(2)]
+        L=s.live or (lambda P,t: None); zo=np.array([zx,ox,oy]); sh=np.asarray(sh,float); still=A.still and B.still; h01=u*u*(3-2*u); h10=u-2*u*u+u**3; h11=u**3-u*u; a0,a1,b0,b1=(E0,)*4 if still or n<2 else s.speed(i,A,B)
+        hd=1/96.; ud=u+hd/(T[i+1]-T[i]) if n>1 else 0.; Md,fd,shd=s.camera(i,ud); shd=np.asarray(shd,float); hh=lambda u: (u*u*(3-2*u),u-2*u*u+u**3,u**3-u*u); g01,g10,g11=hh(ud); top=0.
+        for K,tk,D,v0,v1,k0,kd,m,vl,m2 in ((A,T[i],A.dn,a0,a1,h01,g01,s.m[0],s.vl[0],s.m2[0]),(B,T[min(i+1,n-1)],B.dp,b0,b1,1-h01,1-g01,s.m[1],s.vl[1],s.m2[1])):
+            e=L(K.P,t); ed=E0
+            if e is None: e=E0
+            else: z0=L(K.P,tk); e=np.ascontiguousarray(e-z0,np.float32); ed=np.ascontiguousarray(L(K.P,t+hd)-z0,np.float32)
+            _move(K.P,D,v0,v1,e,np.array([0.,0.,0.] if still else [k0,h10,h11]),M,float(f),sh,zo,K.I,K.em,*s.g); _raster(*s.g,K.fr,*m,*m2,5.5); _move(K.P,D,v0,v1,ed,np.array([0.,0.,0.] if still else [kd,g10,g11]),Md,float(fd),shd,zo,K.I,K.em,*s.gd); q=np.s_[PD:-PD,PD:-PD]; np.subtract(s.gd[0][q],s.g[0][q],out=vl[...,0]); np.subtract(s.gd[1][q],s.g[1][q],out=vl[...,1]); vl*=2; vl[K.em>0]=0
+        ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
+        if ho.sum(): fill(s.o,ho)
+        if not still: relight(s.o,A.im,B.im,m0,m1,R,Q,G,(1-u)**2*(1+2*u),h01); _seam1(*m0[:2],*m1[:2],R,s.E,ho); of=np.r_[0,np.cumsum(ho)]; of[-1] and _seam2(s.o,s.E,ho,of,np.empty((of[-1],nc),np.float32))
+        if nc==4: _fringe(s.o,A.im,B.im,m0[2],*s.m2[0],m1[2],*s.m2[1],R,(1-u)**2*(1+2*u),h01,*s.vl,s.vo,s.do)
+        TV=np.zeros((-(-H//32),-(-W//32),2),np.float32); _tiles(s.vo,TV); s.fast=float(np.hypot(TV[...,0],TV[...,1]).max())
+        if s.fast>1.3:
+            if getattr(s,'o2',None) is None or s.o2.shape!=s.o.shape: s.o2=np.empty_like(s.o)
+            _blur(s.o,s.vo,s.do,TV,s.o2); s.o,s.o2=s.o2,s.o
+        if nc==3: return s.o.copy()
         return over(s.o,s.bg(*s.cam,t) if s.bg else np.zeros((H,W,3),np.float32))
 @njit(**FM)
 def over(F,B):

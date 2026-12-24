@@ -67,19 +67,30 @@ def _mixb(im,g,a):
             for c in range(3): im[y,x,c]=im[y,x,c]*(1-a)+g[y,x,c]
 IN=np.array([[.856627153315983,.0951212405381588,.0482516061458583],[.137318972929847,.761241990602591,.101439036467562],[.11189821299995,.0767994186031903,.811302368396859]]); OUT=np.array([[1.1271005818144368,-.11060664309660323,-.016493938717834573],[-.1413297634984383,1.157823702216272,-.016493938717834257],[-.14132976349843826,-.11060664309660294,1.2519364065950405]])
 R2=np.array([[.6274,.3293,.0433],[.0691,.9195,.0113],[.0164,.0880,.8956]]); R7=np.array([[1.6605,-.5876,-.0728],[-.1246,1.1329,-.0083],[-.0182,-.1006,1.1187]]); MI=(IN@R2).astype(np.float32); MO=OUT.astype(np.float32); R7=R7.astype(np.float32)
+def _bits(lo,hi,sh): # 小数の内部表現の上の桁で引く表: 番号のはじめと、それぞれの区切りの真ん中の値
+    i0=int(np.float32(lo).view(np.int32))>>sh; i1=int(np.float32(hi).view(np.int32))>>sh; return i0,(((np.arange(i0,i1+1)<<sh)+(1<<(sh-1))).astype(np.int32)).view(np.float32).astype(np.float64)
+B1,X1=_bits(2.**-13,2.**5,13); B3,X3=_bits(2.**-30,1.,14); L2=((np.arange(12290)+.5)/6144).astype(np.float64)**2.2; L3=X3**.4545; L3[0]=0; L3[-1]=1.; L2,L3=L2.astype(np.float32),L3.astype(np.float32); LV=(np.minimum(1.,(np.arange(4097)/4096)*1.)**1.2).astype(np.float32); _L1={}
+def curve(con): # AgX の階調の表
+    if con not in _L1: z=np.clip((np.log2(X1)+12.47393)/16.5,0,1); _L1[con]=(np.maximum(15.5*z**6-40.14*z**5+31.96*z**4-6.868*z**3+.4298*z**2+.1191*z-.00232,0)**con).astype(np.float32)
+    return _L1[con]
 @njit(**FM)
-def tone(im,out,G,ox,oy,ev,con,sat,vig,gr,tint,MI,MO,R7): # AgX の階調 → 画面の値(0..1)
-    h,w=im.shape[:2]; gh,gw=G.shape; e=2.**ev
+def tone(im,out,G,ox,oy,e,sat,vig,gr,tint,MI,MO,R7,L1,L2,L3,LV,B1,B3): # AgX の階調 → 画面の値(0..1)
+    h,w=im.shape[:2]; gh,gw=G.shape; f=np.float32; n1=len(L1)-1; n3=len(L3)-1; o0=f(0); o1=f(1); e=f(e); sat=f(sat); vig=f(vig); gr=f(gr); t0,t1,t2=f(tint[0]),f(tint[1]),f(tint[2]); lr,lg,lb=f(.2126),f(.7152),f(.0722); k2=f(6144); mx=f(2); tiny=f(1e-12); ga,gb=f(.35),f(2.6)
     for y in prange(h):
+        B=np.empty((w,3),np.float32); I=B.view(np.int32); N=np.empty(w,np.float32); dy=(y-h/2)/(w/2); gy=(y+oy)%gh; u=ox%gw
+        for x in range(w): dx=(x-w/2)/(w/2); N[x]=e*(o1-vig*LV[int(min(1.,(dx*dx+dy*dy)*.75)*4096+.5)])
         for x in range(w):
-            dx=(x-w/2)/(w/2); dy=(y-h/2)/(w/2); v=e*(1-vig*min(1.,(dx*dx+dy*dy)*.75)**1.2); r=max(im[y,x,0]*v*tint[0],0.); g=max(im[y,x,1]*v*tint[1],0.); b=max(im[y,x,2]*v*tint[2],0.); q0=0.; q1=0.; q2=0.
-            for c in range(3):
-                z=MI[c,0]*r+MI[c,1]*g+MI[c,2]*b; z=(np.log2(max(z,1e-10))+12.47393)/16.5; z=min(max(z,0.),1.); z2=z*z; z4=z2*z2; z=15.5*z4*z2-40.14*z4*z+31.96*z4-6.868*z2*z+.4298*z2+.1191*z-.00232; z=max(z,0.)**con
-                if c==0: q0=z
-                elif c==1: q1=z
-                else: q2=z
-            l=.2126*q0+.7152*q1+.0722*q2; q0=l+(q0-l)*sat; q1=l+(q1-l)*sat; q2=l+(q2-l)*sat; a0=max(MO[0,0]*q0+MO[0,1]*q1+MO[0,2]*q2,0.)**2.2; a1=max(MO[1,0]*q0+MO[1,1]*q1+MO[1,2]*q2,0.)**2.2; a2=max(MO[2,0]*q0+MO[2,1]*q1+MO[2,2]*q2,0.)**2.2; n=G[(y+oy)%gh,(x+ox)%gw]*gr; 
-            for c in range(3): z=R7[c,0]*a0+R7[c,1]*a1+R7[c,2]*a2; z=min(max(z,0.),1.)**.4545; out[y,x,c]=z+n*(.35+1.3*z*(1-z)*2)
+            v=N[x]; r=max(im[y,x,0]*v*t0,o0); g=max(im[y,x,1]*v*t1,o0); b=max(im[y,x,2]*v*t2,o0)
+            B[x,0]=MI[0,0]*r+MI[0,1]*g+MI[0,2]*b+tiny; B[x,1]=MI[1,0]*r+MI[1,1]*g+MI[1,2]*b+tiny; B[x,2]=MI[2,0]*r+MI[2,1]*g+MI[2,2]*b+tiny
+        for x in range(w):
+            q0=L1[min(max((I[x,0]>>13)-B1,0),n1)]; q1=L1[min(max((I[x,1]>>13)-B1,0),n1)]; q2=L1[min(max((I[x,2]>>13)-B1,0),n1)]; l=lr*q0+lg*q1+lb*q2; q0=l+(q0-l)*sat; q1=l+(q1-l)*sat; q2=l+(q2-l)*sat
+            a0=L2[int(min(max(MO[0,0]*q0+MO[0,1]*q1+MO[0,2]*q2,o0),mx)*k2)]; a1=L2[int(min(max(MO[1,0]*q0+MO[1,1]*q1+MO[1,2]*q2,o0),mx)*k2)]; a2=L2[int(min(max(MO[2,0]*q0+MO[2,1]*q1+MO[2,2]*q2,o0),mx)*k2)]
+            B[x,0]=min(max(R7[0,0]*a0+R7[0,1]*a1+R7[0,2]*a2,o0),o1); B[x,1]=min(max(R7[1,0]*a0+R7[1,1]*a1+R7[1,2]*a2,o0),o1); B[x,2]=min(max(R7[2,0]*a0+R7[2,1]*a1+R7[2,2]*a2,o0),o1)
+        for x in range(w):
+            j=x+u
+            if j>=gw: j-=gw
+            n=G[gy,j]*gr
+            for c in range(3): z=L3[min(max((I[x,c]>>14)-B3,0),n3)]; out[y,x,c]=z+n*(ga+gb*z*(o1-z))
 _G=None
 def grain():
     global _G
@@ -88,7 +99,7 @@ def grain():
 _buf=np.zeros((H,W,3),np.float32)
 def finish(im,f,ev=0.,con=1.12,sat=1.12,vig=.28,gr=.010,tint=(1,1,1),bl=.05,hal=.03,thr=1.2):
     if bl>0: bloom(im,bl,hal,thr)
-    r=np.random.default_rng(f*7+1); tone(im,_buf,grain(),int(r.integers(0,4000)),int(r.integers(0,2500)),ev,con,sat,vig,gr,np.array(tint,np.float32),MI,MO,R7); return _buf
+    r=np.random.default_rng(f*7+1); tone(im,_buf,grain(),int(r.integers(0,4000)),int(r.integers(0,2500)),2.**ev,sat,vig,gr,np.array(tint,np.float32),MI,MO,R7,curve(con),L2,L3,LV,B1,B3); return _buf
 # ---- 文字 ----
 FT=H_+'/fonts/'
 class Line:
@@ -99,6 +110,17 @@ class Line:
     def draw(s,im,t,t0,t1,col=(.965,.945,.90),shade=.55,fi=.9,fo=.7,spread=.7): # 左から順に、ぼけた光が文字に結ぶ
         if t<t0 or t>t1: return
         i=ss(0,1,(t-t0-s.u*spread)/fi); o=1-ss(0,1,(t-(t1-fo))/fo); al=(i*o).astype(np.float32); q=np.clip(i,0,1); m=s.b[2]*np.clip(1-2*q,0,1)+s.b[1]*(1-np.abs(2*q-1))+s.b[0]*np.clip(2*q-1,0,1); y0,x0=max(0,s.y0),max(0,s.x0); y1=min(H,s.y0+s.h); x1=min(W,s.x0+s.a.shape[1]); sl=np.s_[y0-s.y0:y1-s.y0,x0-s.x0:x1-s.x0]; r=im[y0:y1,x0:x1]; k=(np.minimum(s.g,1)*al*shade)[sl][...,None]; r*=1-k; k=(m*al)[sl][...,None]; r*=1-k; r+=k*np.array(col,np.float32)
-def put16(im): return (np.clip(im,0,1)*65535+.5).astype(np.uint16)
-def writer(path,crf=16,preset='medium',extra=''):
-    return subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb48le','-s',f'{W}x{H}','-r','24','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd','-pix_fmt','yuv420p10le','-c:v','libx265','-preset',preset,'-crf',str(crf),'-x265-params','log-level=error:keyint=72:min-keyint=24:open-gop=0:rc-lookahead=14:colorprim=bt709:transfer=bt709:colormatrix=bt709'+extra,'-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709',path],stdin=subprocess.PIPE)
+@njit(**FM)
+def _yuv(im,Y,U,V): # 画面の値(0..1) → BT.709 の10bit。色は横に [1 2 1]、縦に2画素の平均(左に合わせた置き方)
+    h,w=im.shape[:2]; f=np.float32; o0,o1=f(0),f(1); kr,kg,kb=f(.2126),f(.7152),f(.0722)
+    for j in prange(h//2):
+        A=np.zeros(w+1,np.float32); B=np.zeros(w+1,np.float32); y0=2*j
+        for y in (y0,y0+1):
+            for x in range(w):
+                r=min(max(im[y,x,0],o0),o1); g=min(max(im[y,x,1],o0),o1); b=min(max(im[y,x,2],o0),o1); l=kr*r+kg*g+kb*b; Y[y,x]=np.uint16(l*f(876)+f(64.5)); A[x+1]+=b-l; B[x+1]+=r-l
+        A[0]=A[2]; B[0]=B[2]; cu=f(896/1.8556/8); cv=f(896/1.5748/8)
+        for x in range(w//2): i=2*x+1; q=A[i-1]+2*A[i]+(A[i+1] if i+1<=w else A[i]); p=B[i-1]+2*B[i]+(B[i+1] if i+1<=w else B[i]); U[j,x]=np.uint16(q*cu+f(512.5)); V[j,x]=np.uint16(p*cv+f(512.5))
+def put10(im):
+    o=np.empty(W*H*3//2,np.uint16); n=W*H; _yuv(im,o[:n].reshape(H,W),o[n:n+n//4].reshape(H//2,W//2),o[n+n//4:].reshape(H//2,W//2)); return o
+def writer(path,crf=16,preset='fast',extra=''):
+    return subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','yuv420p10le','-s',f'{W}x{H}','-r','24','-i','-','-c:v','libx265','-preset',preset,'-crf',str(crf),'-x265-params','log-level=error:keyint=72:min-keyint=24:open-gop=0:rc-lookahead=14:colorprim=bt709:transfer=bt709:colormatrix=bt709'+extra,'-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709',path],stdin=subprocess.PIPE)
