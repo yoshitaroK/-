@@ -22,12 +22,14 @@ class Out(Seq):
     def key(s,i):
         new=i not in s.c; K=super().key(i)
         if new and s.water: # 水面に映ったものは、映った先の奥行きで動かす
-            P=world(K); c=-np.linalg.inv(K.M)[:3,:3]@K.M[:3,3]*1.; C=np.linalg.inv(K.M)[:3,3]; m=(np.abs(P[...,2])<.03)&(K.z<1e4); d=P-C.astype(np.float32); u=(s.water-C[1])/np.maximum(d[...,1],1e-3); zz=C[2]+d[...,2]*u; hit=m&(zz<0)&(zz>-2.1); K.z=np.where(hit,K.z*u,np.where(m,2e4,K.z)).astype(np.float32)
+            P=world(K); c=-np.linalg.inv(K.M)[:3,:3]@K.M[:3,3]*1.; C=np.linalg.inv(K.M)[:3,3]; m=(np.abs(P[...,2])<.03)&(K.z<1e4); d=P-C.astype(np.float32); u=(s.water-C[1])/np.maximum(d[...,1],1e-3); zz=C[2]+d[...,2]*u; hit=m&(zz<0)&(zz>-2.1); zw=np.where(hit,K.z*u,np.where(m,2e4,K.z)).astype(np.float32) # かすみは水面までの距離でかけるので、置きかえは最後に
         if new: np.minimum(K.im,9.,out=K.im) # 太陽の照り返しで人がかき消えないように
+        if new and s.water: mx=K.im[...,:3].max(-1); K.im[...,:3]*=np.minimum(1,1.5/np.maximum(mx,1e-6))[...,None] # 水に映る太陽は、白く飛ばさず色を残す
         if new and s.fog:
             D,Hh,z0,am,col,amb=(tuple(s.fog)+((0,0,0),))[:6]; P=world(K); C=np.linalg.inv(K.M)[:3,3].astype(np.float32); d=P-C; L=np.linalg.norm(d,axis=-1); dz=np.where(np.abs(d[...,2])<1e-2,1e-2,d[...,2]); e=lambda q: np.exp(-np.clip((q-z0)/Hh,-4,30)); tau=L/D*np.where(np.abs(d[...,2])<2e-2,e(C[2]),np.clip((e(C[2])-e(P[...,2]))/(dz/Hh),0,60)); tau=tau*patchy(P,s.t[i]) if s.hz else tau; f=(am*(1-np.exp(-tau))).astype(np.float32); f=1-(1-f)*np.exp(-L/s.hz) if s.hz else f; sd=sunpos(K.M,K.f,*s.sun)[1]; ct=np.clip((d@sd.astype(np.float32))/L,-1,1); ph=(0. if len(s.fog)>5 else .35)+(.22 if len(s.fog)>5 else 0.)*np.clip(ct*.5+.5,0,1)+1.1*np.clip(ct,0,1)**6+2.2*np.clip(ct,0,1)**60; 
             if len(s.fog)>6: q=s.fog[6]; ct=np.clip(ct,0,1); ph=q[0]*(ct*.5+.5)+q[1]*ct**q[2]+q[3]*ct**q[4] # 光のまとまり方を場面ごとに決める
             F=cv2.resize(f,(W,H),interpolation=cv2.INTER_LINEAR); G=cv2.resize(ph.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); fogmix(K.im,F,G,np.array(col,np.float32),np.array(amb,np.float32))
+        if new and s.water: K.z=zw
         return K
     def back(s,M,f,t):
         o=s.sky(M,f); p,_=sunpos(M,f,*s.sun)
