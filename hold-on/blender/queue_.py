@@ -24,6 +24,18 @@ def free(): return int([l for l in open('/proc/meminfo') if l.startswith('MemAva
 def log(x):
     x=time.strftime('%H:%M ')+x; print(x,flush=True)
     with open(HB+'queue.log','a') as f: f.write(x+'\n')
+class Old: # 前の回から動き続けている仕事
+    def __init__(s,pid): s.pid=pid
+    def poll(s):
+        try: return 0 if open(f'/proc/{s.pid}/stat').read().rsplit(')',1)[1].split()[0]=='Z' else None
+        except OSError: return 0
+def save(R): open(HB+'running.txt.tmp','w').write('\n'.join('|'.join(str(x) for x in (k,g,p.pid,t0,m,out,n0)) for k,g,p,t0,m,out,n0 in R)); os.replace(HB+'running.txt.tmp',HB+'running.txt')
+def load():
+    R=[]
+    for l in (open(HB+'running.txt').read().split('\n') if os.path.exists(HB+'running.txt') else []):
+        q=l.split('|')
+        if len(q)==7 and Old(int(q[2])).poll() is None and any(x in open(f'/proc/{q[2]}/cmdline').read() for x in ('shots.py','run')): R.append((q[0],q[1],Old(int(q[2])),float(q[3]),float(q[4]),q[5],int(q[6])))
+    return R
 def pick(bad):
     for G in read('order.txt'):
         g,_,lim=G.partition(':')
@@ -33,7 +45,7 @@ def comp(run,bad):
     for s in read('comp.txt'):
         if s.isdigit() and s not in run and bad.get('c'+s,0)<2 and not os.path.exists(HB+f'seg/{CUT[int(s)]*24:05.0f}.mkv'): return s
 if __name__=='__main__':
-    import re; CUT=eval(re.search(r'^CUT=(\[.*?\])',open(D+'/../src/shots.py').read(),re.M).group(1)); os.makedirs(HB+'log',exist_ok=True); R=[]; bad={}; idle=0
+    import re; CUT=eval(re.search(r'^CUT=(\[.*?\])',open(D+'/../src/shots.py').read(),re.M).group(1)); os.makedirs(HB+'log',exist_ok=True); R=load(); bad={}; idle=0; [log('引きつぎ '+r[1]) for r in R]
     while True:
         for r in list(R): # 終わった仕事
             k,g,p,t0,m,out,n0=r
@@ -42,16 +54,17 @@ if __name__=='__main__':
             if k=='k': g0=g.partition(':')[0]; ok=count(g0)>n0; bad[g0]=0 if ok else bad.get(g0,0)+1
             else: ok=os.path.exists(HB+f'seg/{CUT[int(g)]*24:05.0f}.mkv'); bad['c'+g]=0 if ok else bad.get('c'+g,0)+1
             log(f"{'描画' if k=='k' else '書き出し'} {g} {dt:.0f}秒 {'OK' if ok else 'NG'} {tail}")
+        save(R)
         if not os.path.exists(HB+'pause'):
             used=sum(r[4] for r in R); ks=[r for r in R if r[0]=='k']; cs=[r[1] for r in R if r[0]=='c']; G=pick(bad); wait=False
             if not ks and G:
                 g=G.partition(':')[0]; m=MEM.get(g,DEF)
                 if used+m<=CAP and free()>m-.5:
-                    out=HB+f'log/{g}.log'; R.append(('k',G,subprocess.Popen(['nice','-n','12',sys.executable]+([f'{D}/{SP[g]}'] if g in SP else [f'{D}/run.py',g]),env=dict(os.environ,ONE='1',LIM=G if ':' in G else ''),stdout=open(out,'w'),stderr=subprocess.STDOUT),time.time(),m,out,count(g))); used+=m
+                    out=HB+f'log/{g}.log'; R.append(('k',G,subprocess.Popen(['nice','-n','12',sys.executable]+([f'{D}/{SP[g]}'] if g in SP else [f'{D}/run.py',g]),env=dict(os.environ,ONE='1',LIM=G if ':' in G else ''),stdout=open(out,'w'),stderr=subprocess.STDOUT,start_new_session=True),time.time(),m,out,count(g))); used+=m
                 else: wait=True
             s=None if wait else comp(cs,bad)
             if s and len(cs)<(1 if ks or G else 2) and used+CM<=CAP and free()>CM-.4:
-                out=HB+f'log/seg{s}.log'; R.append(('c',s,subprocess.Popen(['nice','-n','12',sys.executable,D+'/../src/shots.py','render',s,s],cwd=HB,stdout=open(out,'w'),stderr=subprocess.STDOUT),time.time(),CM,out,0))
+                out=HB+f'log/seg{s}.log'; R.append(('c',s,subprocess.Popen(['nice','-n','12',sys.executable,D+'/../src/shots.py','render',s,s],cwd=HB,stdout=open(out,'w'),stderr=subprocess.STDOUT,start_new_session=True),time.time(),CM,out,0))
             if not R and not G and not s: idle+=1
             else: idle=0
             if idle>20: log('全部おわり'); break

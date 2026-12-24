@@ -6,5 +6,5 @@ if __name__=='__main__':
     if order:
         M=h.Maker(3,HB+'k/es3.npz'); print('準備ずみ',flush=True)
         for i in order:
-            t=T[i]; w,hh=(3840,2160) if t in HI else (2880,1620); f=f'{HB}k/e{t:g}.npz'; o=f'{O}embr_A_{t:g}'; t0=time.time(); M.make(f,t,T[i-1] if i else None,T[i+1] if i+1<len(T) else None); r=subprocess.run(['nice','-n','12',HB+'bl/bin/python',D+'/sc_embrace.py',HB+'k/es3.npz',f,str(t),o,str(w),str(hh),'12' if t in HI else '10'],capture_output=True,text=True); os.remove(f); print(t,'%.0f秒'%(time.time()-t0),'OK' if os.path.exists(o+'.npz') else 'NG '+r.stderr[-300:],flush=True)
+            t=T[i]; w,hh=(3840,2160) if t in HI else (2880,1620); f=f'{HB}k/e{t:g}.npz'; o=f'{O}embr_A_{t:g}'; t0=time.time(); M.make(f,t,T[i-1] if i else None,T[i+1] if i+1<len(T) else None); os.environ['PREF']='ACCURATE' if t in HI else 'FAST'; r=subprocess.run(['nice','-n','12',HB+'bl/bin/python',D+'/sc_embrace.py',HB+'k/es3.npz',f,str(t),o,str(w),str(hh),'12' if t in HI else '10'],capture_output=True,text=True); os.remove(f); print(t,'%.0f秒'%(time.time()-t0),'OK' if os.path.exists(o+'.npz') else 'NG '+r.stderr[-300:],flush=True)
             if os.environ.get('ONE'): from queue_ import hold; hold()

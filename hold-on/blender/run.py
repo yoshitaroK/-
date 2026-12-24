@@ -16,7 +16,7 @@ X={ # ほかの場面: (名前, 下ごしらえ, 描画) の並び。下ごし�
  'names':[(a+b,lambda f:['tablet.py',f,1],lambda f,o,a=a,b=b:['sc_tablet.py',f,a,b,o,4608,2592,12]) for a in ('on','off') for b in '12'],
  'rest':tm([80.8,84.2,86.4,88.6,90.6,92.,93.4],lambda f,t,p,q:['rest.py',f,2,t,p,q],lambda f,t,o:['sc_rest.py',f,t,o,*HI,12]),
  'fire':[(a,lambda f:['camp.py',f,1],lambda f,o,a=a:['sc_camp.py',f,a,o,4096,1456,24]) for a in ('f1','f2','n')],
- 'fur':tm([140.8,144.,147.,150.,153.4],lambda f,t,p,q:['fur.py',f,3],lambda f,t,o:['sc_fur.py',f,t,o,*HI,14]),
+ 'fur':tm([140.8,144.,147.,150.,153.4],lambda f,t,p,q:['fur.py',f,3],lambda f,t,o:['sc_fur.py',f,t,o,*HI,10]),
  'climb':ap('climb',[131.8,133.,133.8,134.4,135.1,135.9,136.8,137.8,138.5,139.2,139.9,140.6,141.4]),
  'stand':ap('stand',[152.8,154.4,155.2,155.8,156.4,157.,157.7,158.5,159.4,160.3,161.2,162.2],furl,lambda t:t>160),
  'canopy':[(f'{t:g}',lambda f:None,lambda f,o,t=t:['sc_canopy.py',f'{t:g}',o,*HI,10]) for t in (122.8,124.6,126.4,128.2)],
@@ -34,7 +34,7 @@ if __name__=='__main__':
             for i,t in enumerate(T):
                 o=f'{O}{sc}_{t:g}'
                 if os.path.exists(o+'.npz'): continue
-                t0=time.time(); f=f'{HB}k/{sc}_{t:g}.npz'; g=lambda j: str(T[j]) if 0<=j<len(T) else '-'; a=sh(sys.executable,f'{D}/{p}.py',sc,f,t,g(i-1),g(i+1)); q=sh(*PY,f'{D}/{r}.py',sc,f,t,o,w,h,spp)
+                t0=time.time(); f=f'{HB}k/{sc}_{t:g}.npz'; g=lambda j: str(T[j]) if 0<=j<len(T) else '-'; os.environ['PREF']='FAST' if w<3000 else 'ACCURATE'; a=sh(sys.executable,f'{D}/{p}.py',sc,f,t,g(i-1),g(i+1)); q=sh(*PY,f'{D}/{r}.py',sc,f,t,o,w,h,spp)
                 if os.path.exists(f): os.remove(f)
                 done(f'{sc} {t}',t0,o+'.npz',a,q)
         elif sc in PL:
@@ -49,7 +49,7 @@ if __name__=='__main__':
             for st,p,r in X[sc]:
                 o=f'{O}{sc}_{st}'
                 if os.path.exists(o+'.npz'): continue
-                t0=time.time(); c=p(f); a=sh(sys.executable,f'{D}/{c[0]}',*c[1:]) if c and c!=last else sh('true'); last=c; c=r(f,o); q=sh(*PY,f'{D}/{c[0]}',*c[1:]); done(f'{sc} {st}',t0,o+'.npz',a,q)
+                t0=time.time(); c=p(f); a=sh(sys.executable,f'{D}/{c[0]}',*c[1:]) if c and c!=last else sh('true'); last=c; c=r(f,o); os.environ['PREF']='FAST' if 2880 in c else 'ACCURATE'; q=sh(*PY,f'{D}/{c[0]}',*c[1:]); done(f'{sc} {st}',t0,o+'.npz',a,q)
             if os.path.exists(f): os.remove(f)
         elif sc in WK:
             n,R,w,spp=WK[sc]; os.makedirs(O+sc,exist_ok=True); R=[i for i in R if not os.path.exists(f'{O}{sc}/{i:03d}.npz')]
