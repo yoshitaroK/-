@@ -6,7 +6,7 @@ def chubby(H,S=S,fl=(.95,.90,.98),kr=1.56,palm=(1.17,.97,1.40),puff=.20,smooth_i
     V=H.V.copy(); h,ph,rd=H.chain(); L=.5*(sp.eye(len(V))+H.D)
     for _ in range(smooth_it): # 筋や節をならす(縮まないように戻しながら)
         V1=L@V; V=V1+.52*(V1-L@V1)
-    P=np.array(palm)*S; Q=V*P; Q[:,2]-=.0; arm=sm(-1,-9,V[:,1]); Q[:,[0,2]]*=(1+.10*arm)[:,None]; out=np.zeros_like(V); J2={}
+    P=np.array(palm)*S; Q=V*P; Q[:,2]-=.0; wr=sm(2.4,-1.0,V[:,1]); cx=np.array([0,0,-.02]); Q[:,[0,2]]*=(1-np.array([.24,.10])*wr[:,None]+np.array([.10,.10])*sm(-3,-9,V[:,1])[:,None]); out=np.zeros_like(V); J2={}
     for i,f in enumerate(FN):
         J=H.J[f]; N=[J[0]*P]; th=f=='thumb'
         for j in range(3): N.append(N[-1]+(J[j+1]-J[j])*S*fl[j]*(1. if not th else [.92,.98,1.02][j])*np.array([.82 if not th else .9,1,1]))
@@ -18,7 +18,7 @@ def chubby(H,S=S,fl=(.95,.90,.98),kr=1.56,palm=(1.17,.97,1.40),puff=.20,smooth_i
     for _ in range(3): H.V=L@H.V
     N=normals(H.V,H.F); d=np.zeros(len(V))
     for f in FN[1:]: J=J2[f][0]; r=np.linalg.norm((H.V-J)*[1,1,.25],axis=1); d-=dimple*np.exp(-(r/.20)**2)*(N[:,2]<0) # えくぼ
-    y=H.V[:,1]; d+=-.14*np.exp(-((y+.05+.10*np.sin(H.V[:,0]*2))/.10)**2)+.05*np.exp(-((y-.45)/.35)**2)+.10*np.exp(-((y+.75)/.55)**2); H.V=H.V+N*d[:,None]; H.prep(H.V); H.sc=S; return H
+    y=H.V[:,1]; d+=-.075*np.exp(-((y+.05+.10*np.sin(H.V[:,0]*2))/.10)**2)+.05*np.exp(-((y-.45)/.35)**2)+.10*np.exp(-((y+.75)/.55)**2); H.V=H.V+N*d[:,None]; H.prep(H.V); H.sc=S; return H
 RB=dict(thumb=(.42,.22,.18)); RB.update({f:(.34,.20,.16) for f in FN[1:]})
 def adult_finger(kind='female'):
     A=Hand(kind); V=A.pose(dict(index=(-4,3,10,7),middle=(62,0,82,45),ring=(74,0,88,50),pinky=(78,-4,85,48),thumb=(30,12,25,22,30))); J=A.pose_pts if 0 else None; return A,V
@@ -55,6 +55,15 @@ def wrap(H,C,P0,squeeze=.05,th={}): # C: tube の結果
             return c*100+(((b-a0)/(40 if f!='thumb' else 26))**2).sum()*(.10 if f!='thumb' else .5)
         r=min((minimize(cost,a0+s,method='Nelder-Mead',options=dict(maxiter=700,xatol=.1,fatol=1e-5)) for s in ((0,)*len(a0),(8,)*len(a0))),key=lambda r:r.fun); P[f]=tuple(np.round(np.clip(r.x,lo,hi),1).tolist()); print(f,P[f],'%.3f'%r.fun)
     return P
+def thumb(H,target,avoid,a0=(38,42,10,45,5),w=1.,n=60,seed=0): # 親指の先を target へ。avoid: よける球(中心と半径)の表 [x,y,z,r]
+    lo,hi=np.array([5,15,-8,-5,-8.]),np.array([62,80,40,58,55.]); tr=cKDTree(avoid[:,:3]); s=np.linspace(0,1,7)
+    def cost(a):
+        b=np.clip(a,lo,hi); J=joints(H,'thumb',b); c=((a-b)**2).sum()*.02+6*((J[3]-target)**2).sum()
+        for j in (1,2): q=J[j]+(J[j+1]-J[j])*s[:,None]; q=q[3:] if j==1 else q; d=np.linalg.norm(q[:,None]-avoid[None,:,:3],axis=2)-avoid[None,:,3]-[.40,.36][j-1]; c+=w*9*(np.minimum(0,d.min(1)+.03)**2).mean()
+        return c+(((b-np.array(a0))/45)**2).sum()*.03
+    r=np.random.default_rng(seed); c=sorted(((cost(x),tuple(x)) for x in np.r_[[np.array(a0,float)],r.uniform(lo,hi,(n*8,5))]),key=lambda q:q[0])[:4]; b=min((minimize(cost,np.array(x),method='Nelder-Mead',options=dict(maxiter=900,xatol=.05,fatol=1e-6)) for _,x in c),key=lambda q:q.fun); print('親指',np.clip(b.x,lo,hi).round(1),'%.4f'%b.fun,'先',joints(H,'thumb',np.clip(b.x,lo,hi))[3].round(2),'目標',np.round(target,2)); return tuple(np.clip(b.x,lo,hi).tolist())
+def balls(H,P,fs,r=.40): # 指を球の列で表す
+    s=np.linspace(0,1,6); return np.concatenate([np.c_[J[j]+(J[j+1]-J[j])*s[:,None],np.full(6,r)] for f in fs for J in [joints(H,f,P[f])] for j in range(3)])
 def contact(VA,FA,DA,VB,FB,DB,a=.62,it=3): # 触れた所をおたがいに少しへこませる
     for _ in range(it):
         TB=Field(VB,FB); d=TB.d(VA); m=np.where(d<0,-d,0)*(1-a); m=np.where(m>.35,0,m); u=TB.n(VA)*m[:,None]; 

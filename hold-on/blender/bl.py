@@ -29,7 +29,16 @@ def camera(l,t,lens=85,fstop=None,focus=None,roll=0.,sensor=36.,up=(0,0,1)):
     s=bpy.context.scene; c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); s.collection.objects.link(o); aim(o,l,t,roll,up); c.lens=lens; c.sensor_width=sensor; c.clip_start=.05; c.clip_end=1e6; s.camera=o
     if fstop: c.dof.use_dof=True; c.dof.aperture_fstop=fstop; c.dof.focus_distance=focus if focus else (Vector(t)-Vector(l)).length; c.dof.aperture_blades=0
     return o
-def mat(name,f=None): m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; f and f(nt,nt.nodes,nt.nodes['Principled BSDF'],lambda a,b: nt.links.new(a,b)); return m
+def attr(n,s,t='GEOMETRY'): q=n.new('ShaderNodeAttribute'); q.attribute_name=s; q.attribute_type=t; return q
+def mat(name,f=None):
+    m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; f and f(nt,nt.nodes,nt.nodes['Principled BSDF'],lambda a,b: nt.links.new(a,b))
+    for a in ('dn','dp'): o=nt.nodes.new('ShaderNodeOutputAOV'); o.aov_name=a; nt.links.new(attr(nt.nodes,a).outputs['Vector'],o.inputs['Color'])
+    return m
+def keypass(): # 奥行きと、前後の静止画への動き(dn, dp)も書き出す
+    s=bpy.context.scene; v=s.view_layers[0]; v.use_pass_z=True; [setattr(v.aovs.add(),'name',a) for a in ('dn','dp')]; i=s.render.image_settings; i.media_type='MULTI_LAYER_IMAGE'; i.file_format='OPEN_EXR_MULTILAYER'; i.color_depth='32'; i.exr_codec='ZIP'
+def camdata(): s=bpy.context.scene; c=s.camera; W,H=s.render.resolution_x,s.render.resolution_y; f=c.data.lens/c.data.sensor_width*W; bpy.context.view_layer.update(); M=np.array(c.matrix_world.inverted()); return np.r_[M.ravel(),f,W,H,c.data.shift_x*W,c.data.shift_y*W]
+def gokey(out): # 1枚描いて、色(半精度)・奥行き・動き・カメラを npz に
+    import OpenEXR; s_=bpy.context.scene; t=go(out+'.exr'); ch=OpenEXR.File(out+'.exr').channels(); g=lambda k:[v.pixels for n,v in ch.items() if k in n][0]; C=g('Combined'); rgb=C[...,:3]; ex={'a':np.clip(C[...,3]*255+.5,0,255).astype(np.uint8)} if s_.render.film_transparent else {}; z=[v.pixels for n,v in ch.items() if 'Depth' in n or n.endswith('.Z') or n.endswith('.V')][0]; z=z if z.ndim==2 else z[...,0]; dn,dp=g('dn')[...,:3],g('dp')[...,:3]; np.savez(out+'.part.npz',rgb=np.minimum(rgb,6e4).astype(np.float16),z=np.minimum(z[::2,::2],1e9).astype(np.float32),dn=dn[::2,::2].astype(np.float16),dp=dp[::2,::2].astype(np.float16),cam=camdata(),**ex); os.replace(out+'.part.npz',out+'.npz'); os.remove(out+'.exr'); return t
 def clay(col=(.62,.5,.44),r=.42): return mat('clay',lambda nt,n,b,l:(setattr(b.inputs['Base Color'],'default_value',(*col,1)),setattr(b.inputs['Roughness'],'default_value',r)))
 def go(path,quiet=True):
     s=bpy.context.scene; s.render.filepath=path; t=time.time()
