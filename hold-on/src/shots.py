@@ -69,7 +69,12 @@ class Text:
             if Y and Y[-1][2]==l and a-Y[-1][1]<1.2: Y[-1][1]=b
             else: Y.append([a,b,l])
         s.Y=[(a+(.5 if b-a>2 else .14),b,Line(l.upper(),size=60,track=.18,y=.174 if 66<a<75 else .197 if 93<a<105 else .912)) for a,b,l in Y]
+    def dim(s,o,t): # 写真の上の文字は、うしろをやわらかく暗くして読みやすく
+        for a,b,l in s.L:
+            if 42<a<57 and a-.12<=t<=b+.1:
+                k=float(ss(a-.12,a+.25,t)*(1-ss(b-.22,b+.1,t))); x=(np.arange(W//8,dtype=np.float32)+.5)*8-W/2; y=(np.arange(H//8,dtype=np.float32)+.5)*8-H*.878; r=(x/(l.w*.55+330))[None]**2+(y/(H*.092))[:,None]**2; g=cv2.resize(1-.56*k*np.exp(-r**1.25),(W,H),interpolation=cv2.INTER_LINEAR); y0=int(H*.62); o[y0:]*=g[y0:,:,None]
     def __call__(s,o,t):
+        s.dim(o,t)
         for a,b,l in s.L:
             if a<=t<=b: q=b-a<2.; l.draw(o,t,a,b,fi=.32 if q else .9,spread=.12 if q else .7,fo=.18 if q else .7,shade=.75 if 42<a<57 else .55)
         for a,b,l in s.Y:
