@@ -39,12 +39,12 @@ def cam(n,t):
     k=ez(153,162.4,t); return (.12+.10*k,-5.2+2.3*k,.72+.42*k),(.10+.03*k,0,.74+.36*k),44.,None
 def scene(n,npz,t,w,h,spp,fl=1.):
     s=reset(w,h,spp,5); s.unit_settings.scale_length=1.; s.render.film_transparent=True; g=np.load(npz); hq=w>1500 or 'HQ' in os.environ
-    m=mat('body',lambda nt,nn,b,L:(L(attr(nn,'C').outputs['Color'],b.inputs['Base Color']),setattr(b.inputs['Roughness'],'default_value',.62),setattr(b.inputs['Sheen Weight'],'default_value',.3))); mesh('a',g['a_V'],g['a_F'],m,attrs=dict(C=g['a_C'],dn=g['a_dn'],dp=g['a_dp']))
+    m=mat('body',lambda nt,nn,b,L:(L(attr(nn,'C').outputs['Color'],b.inputs['Base Color']),setattr(b.inputs['Roughness'],'default_value',.62 if n=='climb' else .74),setattr(b.inputs['Specular IOR Level'],'default_value',.5 if n=='climb' else .28),setattr(b.inputs['Sheen Weight'],'default_value',.3))); mesh('a',g['a_V'],g['a_F'],m,attrs=dict(C=g['a_C'],dn=g['a_dn'],dp=g['a_dp']))
     if n=='climb':
         hairs(dark(g,.45),'a',1200000 if hq else 420000,rad=.00021 if hq else .00036,fl=.045,flay=.88,clump=.55,seed=5); sky('rainforest',.9) if os.path.exists(HB+'sky/rainforest_2k.hdr') else world((.30,.40,.30),.55); sun((-.55,-1,-.62),9.,(1,.93,.70),4.); sun((.85,-.8,-.35),4.5,(.80,1.,.72),8.)
         tree(s)
     else:
-        hairs(dark(g,.5),'a',1100000 if hq else 380000,rad=.00020 if hq else .00036,fl=.040*fl,flay=.80,clump=.5,seed=5,keep=min(1.,.15+fl)); import grass; print('草',grass.savanna()); sky('qwantani_sunset',.35); sun((.05,-1,-.13),16.,(1,.62,.32),1.2); sun((.75,-.75,-.22),5.,(1,.66,.40),4.); sun((-.75,-.75,-.22),5.,(1,.66,.40),4.)
+        hairs(dark(g,.5),'a',1100000 if hq else 380000,rad=.00020 if hq else .00036,fl=.040*(.30+.70*fl),flay=.80,clump=.5*fl,seed=5,keep=min(1.,.30+fl),top=(.040-.012*(1-fl),1-fl)); import grass; print('草',grass.savanna()); sky('qwantani_sunset',.35); sun((.05,-1,-.13),16.,(1,.62,.32),1.2); sun((.75,-.75,-.22),5.,(1,.66,.40),4.); sun((-.75,-.75,-.22),5.,(1,.66,.40),4.)
     l,T,lens,_=cam(n,t); camera(Vector(l),Vector(T),lens,None,up=(0,0,1),roll=np.radians(-4) if n=='climb' else 0.); return s
 if __name__=='__main__':
     n,npz,t,out,w,h,spp=sys.argv[1],sys.argv[2],float(sys.argv[3]),sys.argv[4],*[int(x) for x in sys.argv[5:8]]; s=scene(n,npz,t,w,h,spp,float(sys.argv[8]) if len(sys.argv)>8 else 1.)
