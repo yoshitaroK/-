@@ -189,8 +189,8 @@ def _raster(X,Y,Z,Fr,U,V,D,U2,V2,D2,lim): # 格子を張り直す。U,V: もと�
                                 if D[y,x]>9.5e5: D[y,x]=9.5e5; U[y,x]=-1e8
                             elif zz<D[y,x]: D[y,x]=zz; U[y,x]=u0+a*(u1-u0)+c*(u2-u0)+fl; V[y,x]=v0+a*(v1-v0)+c*(v2-v0)
 @njit(**FM)
-def _share(Ua,Va,Da,Ca,Oa,Ub,Vb,Db,Cb,Ob,e0,e1,R,Q,G,VA,VB,VO,DO): # 前後の2枚の重み。R: 前の画の割合、Q: まわりとならしてよいか。奥行きが合わない所は手前を信じる
-    h,w=R.shape; ch,cw=Ca.shape
+def _share(Ua,Va,Da,Ca,Oa,Ub,Vb,Db,Cb,Ob,e0,e1,far,R,Q,G,VA,VB,VO,DO): # 前後の2枚の重み。R: 前の画の割合、Q: まわりとならしてよいか。奥行きが合わない所は手前を信じる
+    h,w=R.shape; ch,cw=Ca.shape; ka=.03*min(max((e0-.7)/.3,0.),1.)**2; kb=.03*min(max((e1-.7)/.3,0.),1.)**2 # はっきり手前の面には、うしろの明るさを、もう1枚の時刻の近くまで混ぜない(黒い人影に空が透けた)
     for y in prange(h):
         for x in range(w):
             wa=wb=0.; da=Da[y,x]; db=Db[y,x]; ua=Ua[y,x]; ub=Ub[y,x]; fa=ua>SH*.5; fb=ub>SH*.5; q=1.
@@ -200,10 +200,10 @@ def _share(Ua,Va,Da,Ca,Oa,Ub,Vb,Db,Cb,Ob,e0,e1,R,Q,G,VA,VB,VO,DO): # 前後の2�
             pa=pb=0; ja=min(max(int(Va[y,x]*.5+.25),0),ch-1); ia=min(max(int(ua*.5+.25),0),cw-1); jb=min(max(int(Vb[y,x]*.5+.25),0),ch-1); ib=min(max(int(ub*.5+.25),0),cw-1)
             if da<1e29: # もとの画の端では、もう1枚へなめらかに移る
                 wa=e0*min(Ca[ja,ia],1.); pa=Oa[ja,ia]; b=min(ua,2.*cw-ua,Va[y,x],2.*ch-Va[y,x])
-                if b<48. and ua>-1e7: wa*=max(b/48.,.003)
+                if b<48. and ua>-1e7: wa*=max(b/48.,.003) if b>-2. else 1e-7 # 画の外は、もう1枚の自信のない所(裂け目)よりも、さらに信じない
             if db<1e29:
                 wb=e1*min(Cb[jb,ib],1.); pb=Ob[jb,ib]; b=min(ub,2.*cw-ub,Vb[y,x],2.*ch-Vb[y,x])
-                if b<48. and ub>-1e7: wb*=max(b/48.,.003)
+                if b<48. and ub>-1e7: wb*=max(b/48.,.003) if b>-2. else 1e-7
             if -2e8<ua<-1e7: wa=e0; pa=0
             if -2e8<ub<-1e7: wb=e1; pb=0
             if y&1 and x&1: # 動きのぶれのために、速さと奥行きを半分の大きさで残す
@@ -211,20 +211,21 @@ def _share(Ua,Va,Da,Ca,Oa,Ub,Vb,Db,Cb,Ob,e0,e1,R,Q,G,VA,VB,VO,DO): # 前後の2�
                 else: VO[y>>1,x>>1,0]=VA[ja,ia,0]; VO[y>>1,x>>1,1]=VA[ja,ia,1]; DO[y>>1,x>>1]=da if da<9e5 else 1e6
                 if DO[y>>1,x>>1]>9e5: VO[y>>1,x>>1,0]=0; VO[y>>1,x>>1,1]=0
             if wa>0 and wb>0:
-                if fa and not fb:
-                    if la and db>9e5: wb*=.003 # 裂け目から背景がのぞかないように
+                if da>far and db>far and not fa and not fb: wa/=max(min(Ca[ja,ia],1.),1e-6); wb/=max(min(Cb[jb,ib],1.),1e-6); q=0. # 遠くの地面のはし(尾根)は、時間でなめらかに移る(ギザギザが出た)
+                elif fa and not fb:
+                    if la and db>9e5: wb*=1e-6 # 裂け目から背景がのぞかないように(裂け目の自信は 1e-4 くらいまで下がる)
                     else: wa*=.003
                 elif fb and not fa:
-                    if lb and da>9e5: wa*=.003
+                    if lb and da>9e5: wa*=1e-6
                     else: wb*=.003
                 elif not fa:
                     if da>db*1.02: # 手前を信じる。ただし、速く動く縁の自信のない画素(rims)は信じない(とげが出る)
                         if pa and not pb: wb*=.05
-                        elif Cb[jb,ib]<1.2 and (Cb[jb,ib]>.012 or Ca[ja,ia]<.012): wa*=.03 # ほつれた髪(1.5)は、時間でなめらかに移る
+                        elif Cb[jb,ib]<1.2 and (Cb[jb,ib]>.012 or Ca[ja,ia]<.012): wa*=ka*min(Cb[jb,ib],1.) if Cb[jb,ib]>.5 or (pb and da>15000.) else .03 # ほつれた髪(1.5)は、時間でなめらかに移る
                         q=0.
                     elif db>da*1.02:
                         if pb and not pa: wa*=.05
-                        elif Ca[ja,ia]<1.2 and (Ca[ja,ia]>.012 or Cb[jb,ib]<.012): wb*=.03
+                        elif Ca[ja,ia]<1.2 and (Ca[ja,ia]>.012 or Cb[jb,ib]<.012): wb*=kb*min(Ca[ja,ia],1.) if Ca[ja,ia]>.5 or (pa and db>15000.) else .03 # 体の内側(すけていない所)と空なら、自信が低くても体
                         q=0.
                     elif pa and not pb: wb*=.05
                     elif pb and not pa: wa*=.05
@@ -424,8 +425,30 @@ def settle(z,dn,dp): # ピントの外れた輪郭では、奥行きが画素ご
     q=np.ascontiguousarray(z,np.float32)
     for _ in range(6): q=cv2.medianBlur(q,5)
     bad=np.abs(z/q-1)>.012; D=np.dstack([dn,dp]).astype(np.float32); M=np.dstack([cv2.medianBlur(cv2.medianBlur(np.ascontiguousarray(D[...,c]),5),5) for c in range(6)]); D[bad]=M[bad]; return np.where(bad,q,z).astype(np.float32),np.ascontiguousarray(D[...,:3]),np.ascontiguousarray(D[...,3:])
+@njit(**FM)
+def _crest(z,op,far,n,up): # 遠くの地面のはし(尾根): 浅い角度の奥行きの乱れで、はしがギザギザになる。はしの下 n 行と、その上の何もない所を、少し手前の奥行きの「壁」にそろえて、画のはしの線ごと動かす
+    h,w=z.shape; cy=np.full(w,-1); cz=np.full(w,-1.); c=0
+    for x in range(w):
+        for y in range(1,h-n-1):
+            if op[y,x] and far<z[y,x]<15000. and not op[y-1,x]:
+                cy[x]=y; k=1
+                for j in range(y,y+n+1):
+                    if not op[j,x] or z[j,x]<far*.5 or z[j,x]>z[y,x]*1.3: k=0
+                if k: cz[x]=z[y+n,x]
+                break
+    for x in range(w):
+        if cy[x]<0: continue
+        q=np.array([cz[i] for i in range(max(0,x-60),min(w,x+61),2) if cz[i]>0 and abs(cy[i]-cy[x])<16])
+        if len(q)<4: continue
+        m=np.median(q); y=cy[x]
+        for j in range(y,min(h,y+n+1)):
+            if op[j,x] and far*.5<z[j,x]<15000.: z[j,x]=min(z[j,x],m); c+=1
+        for j in range(y-1,max(-1,y-up),-1):
+            if op[j,x] or z[j,x]>15000.: break
+            if z[j,x]>far*.5: z[j,x]=min(z[j,x],m)
+    return c
 class Key:
-    def __init__(s,path,back=330.,margin=48,sheet=0,soft=0,cut=0,hair=0): # hair: 地面を背にした、ほつれた髪を、体といっしょに動かす(ほつれのまわりの幅、半分の画の画素) cut: 切り抜きの画の rim。0 使わない 1 縁の動きだけ直す(手の場面では輪郭がかえって乱れた) soft: ピントの外れた輪郭のにじみの幅(半分の画の画素)。にじみごと手前の面と動かす
+    def __init__(s,path,back=330.,margin=48,sheet=0,soft=0,cut=0,hair=0,far=0): # far: これより遠い地面のはしを、まっすぐなまま動かす(_crest)。 hair: 地面を背にした、ほつれた髪を、体といっしょに動かす(ほつれのまわりの幅、半分の画の画素) cut: 切り抜きの画の rim。0 使わない 1 縁の動きだけ直す(手の場面では輪郭がかえって乱れた) soft: ピントの外れた輪郭のにじみの幅(半分の画の画素)。にじみごと手前の面と動かす
         # back: 何もない所の奥行き(cm) sheet: 毛並みのように細かいものを、なめらかな1枚の布として動かす(ならす幅、半分の画の画素)
         s.cut=cut; d=np.load(path); c=d['cam']; im=d['rgb'].astype(np.float32); q=W/c[17]; s.M=c[:16].reshape(4,4); s.f=c[16]*q; s.sx,s.sy=c[19]*q,c[20]*q; s.im=im if im.shape[1]==W else np.maximum(cv2.resize(im,(W,H),interpolation=cv2.INTER_CUBIC),0)
         R=lambda a,i=cv2.INTER_NEAREST: a if a.shape[1]==W//2 else cv2.resize(a,(W//2,H//2),interpolation=i)
@@ -446,7 +469,9 @@ class Key:
             J=np.empty(z.shape,np.int64); _hair(zr,z,hair,40,np.empty(z.shape,np.uint8),J); m=(J>=0)&(s.em==0)
             if m.any(): s.zb=z.copy(); j=J[m]; z[m]=z.ravel()[j]; dn[m]=dn.reshape(-1,3)[j]; dp[m]=dp.reshape(-1,3)[j]; s.hm=m # zb: 霧の計算には、うしろの地面の奥行きを使う
         if soft: z,dn,dp=settle(z,dn,dp)
-        s.im=np.ascontiguousarray(s.im,np.float32); s.op=np.ones(z.shape,np.uint8) if s.im.shape[2]==3 else (s.im[...,3].reshape(H//2,2,W//2,2).min((1,3))>.99).astype(np.uint8); s.op=np.ones_like(s.op) if sheet else s.op; s.z=z.astype(np.float32); s.no=no; s.dn=np.ascontiguousarray(dn,np.float32); s.dp=np.ascontiguousarray(dp,np.float32); s.I=None
+        s.im=np.ascontiguousarray(s.im,np.float32); s.op=np.ones(z.shape,np.uint8) if s.im.shape[2]==3 else (s.im[...,3].reshape(H//2,2,W//2,2).min((1,3))>.99).astype(np.uint8); s.op=np.ones_like(s.op) if sheet else s.op; s.z=z.astype(np.float32)
+        if far and s.im.shape[2]==4: q=s.z.copy(); s.zb=(q if s.zb is None else s.zb) if _crest(s.z,s.op,float(far),12,45) else s.zb
+        s.no=no; s.dn=np.ascontiguousarray(dn,np.float32); s.dp=np.ascontiguousarray(dp,np.float32); s.I=None
     def rim(s): # 動きのちがう面のさかい目では、うしろの面に手前の色がにじんでいる。その帯は、少し外側の色で塗り直す(rims)。塗り直せない所は、もう1枚を使う(背景のない切り抜きの画には使わない)
         s.rp=None
         full=s.em.mean()<=.002
@@ -477,7 +502,7 @@ def slope(p,a,n,hp,hn): # 前後の点から、その点での速さ
     return ((n-a)/hn*hp+(a-p)/hp*hn)/(hp+hn)
 E0=np.zeros((1,1,3),np.float32)
 class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景。live(P,t) → その瞬間のゆれ
-    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,**k): s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
+    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,**k): s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
     def key(s,i):
         if i not in s.c:
             for j in list(s.c):
@@ -510,7 +535,7 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
             else: z0=L(K.P,tk); e=np.ascontiguousarray(e-z0,np.float32); ed=np.ascontiguousarray(L(K.P,t+hd)-z0,np.float32)
             _move(K.P,D,v0,v1,e,np.array([0.,0.,0.] if still else [k0,h10,h11]),M,float(f),sh,zo,K.I,K.em,*s.g); _raster(*s.g,K.fr,*m,*m2,5.5); _move(K.P,D,v0,v1,ed,np.array([0.,0.,0.] if still else [kd,g10,g11]),Md,float(fd),shd,zo,K.I,K.em,*s.gd); q=np.s_[PD:-PD,PD:-PD]; np.subtract(s.gd[0][q],s.g[0][q],out=vl[...,0]); np.subtract(s.gd[1][q],s.g[1][q],out=vl[...,1]); vl*=2; vl[K.em>0]=0
         dA=A.rims(h01,True); dB=B.rims(1-h01,False) # いちばん近い静止画からの、手前の面の動き(画素)
-        ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
+        ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,s.far,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
         if ho.sum(): fill(s.o,ho)
         if not still and s.rl: relight(s.o,A.im,B.im,m0,m1,R,Q,G,(1-u)**2*(1+2*u),h01,*((s.rl,1-float(ss(8.,24.,min(dA,dB)))) if s.rl is not True else ()))
         if not still: _seam1(*m0[:2],*m1[:2],R,s.E,ho)
