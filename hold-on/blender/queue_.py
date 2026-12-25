@@ -4,14 +4,14 @@ $H/comp.txt  … 4Kで書き出してよい区間の番号(shots.py の SEG)。�
   番号のほかに av と書くと、軽い静止画のとなりで(静止画がなくなったあとは2つずつ)、できた区間をページ用の AV1 にも圧縮する(環境変数 CRF)
 $H/pause があれば新しい仕事を始めない。$H/yield を作ると、いまの1枚のあとで順番を読み直す。記録は $H/queue.log"""
 import os,sys,subprocess,time,glob,resource; D=os.path.dirname(os.path.abspath(__file__)); HB=os.environ.get('HB','/tmp/claude-0/s/475846330181/scratchpad/h')+'/'
-SP={'hand':['run_hand.py'],'embrace':['run_embrace.py'],'embraceH':['run_embrace.py','hi'],'home':['run_home.py']}
-PF={'embrace':'embr_A','home':'hand_H','hand':'hand_[AB]'}; EH=['175.6','176.5','178.5','181']
-ALL=dict(hand=32,embrace=31,embraceH=4,home=15,names=4,rest=5,fire=3,fur=5,climb=13,stand=12,sav=12,canopy=4,line1=7,line2=9,line3=4,line4=4,line5=9,mud=2,ash=2,print=13,wmud=36,wash=96) # 場面ごとの枚数
-MEM=dict(hand=10.9,embrace=6.4,embraceH=10.9,home=10.9,line4=7.4,line5=7.4) # 使うメモリ(GB)
+SP={'hand':['run_hand.py'],'handx':['run_hand.py','extra'],'embrace':['run_embrace.py'],'embraceH':['run_embrace.py','hi'],'home':['run_home.py']}
+PF={'embrace':'embr_A','home':'hand_H','hand':'hand_[AB]','handx':'hand_[AB]'}; EH=['175.6','176.5','178.5','181']
+ALL=dict(hand=32,handx=35,embrace=31,embraceH=4,home=15,names=4,rest=5,fire=3,fur=5,climb=13,stand=12,sav=12,canopy=4,line1=7,line2=9,line3=4,line4=4,line5=9,mud=2,ash=2,print=13,wmud=36,wash=96) # 場面ごとの枚数
+MEM=dict(hand=10.9,handx=6.4,embrace=6.4,embraceH=10.9,home=10.9,line4=7.4,line5=7.4) # 使うメモリ(GB)
 DEF,CM,CAP=6.2,4.4,14.8; VM=4.; CRF=os.environ.setdefault('CRF','34')
 def count(g):
     if g.startswith('embrace'): n=sum(os.path.exists(f'{HB}kf/embr_A_{t}.npz') for t in EH); return n if g[-1]=='H' else len(glob.glob(HB+'kf/embr_A_[0-9]*.npz'))-n
-    return len(glob.glob(f'{HB}kf/{g}/[0-9]*.npz' if g in ('wmud','wash') else f'{HB}kf/{PF.get(g,g)}_[0-9]*.npz' if g in ('embrace','home','hand') else f'{HB}kf/{g}_*.npz'))
+    return len(glob.glob(f'{HB}kf/{g}/[0-9]*.npz' if g in ('wmud','wash') else f'{HB}kf/{PF.get(g,g)}_[0-9]*.npz' if g in ('embrace','home','hand','handx') else f'{HB}kf/{g}_*.npz'))
 def hold(): # 1枚ごとに呼ぶ。止める・ゆずる
     while os.path.exists(HB+'pause'): time.sleep(3)
     if os.path.exists(HB+'yield'):
