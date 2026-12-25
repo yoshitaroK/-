@@ -3,7 +3,12 @@ import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); fr
 def ez(a,b,x): x=min(1,max(0,(x-a)/(b-a))); return x*x*(3-2*x)
 def cloth(): 
     def f(nt,n,b,L): L(attr(n,'C').outputs['Color'],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.82; b.inputs['Sheen Weight'].default_value=.25; b.inputs['Sheen Roughness'].default_value=.5; T=n.new('ShaderNodeBsdfTranslucent'); L(attr(n,'C').outputs['Color'],T.inputs[0]); m=n.new('ShaderNodeMath'); m.operation='MULTIPLY'; m.inputs[1].default_value=.42; L(attr(n,'C').outputs['Alpha'],m.inputs[0]); x=n.new('ShaderNodeMixShader'); L(m.outputs[0],x.inputs[0]); L(b.outputs[0],x.inputs[1]); L(T.outputs[0],x.inputs[2]); L(x.outputs[0],n['Material Output'].inputs[0]) # 逆光で透ける布
-    return mat('cloth',f)
+    def g(nt,n,b,L): # 布のしわと織り目(肌には出さない)
+        f(nt,n,b,L); c=n.new('ShaderNodeTexCoord'); al=attr(n,'C').outputs['Alpha']; last=None
+        for sc_,dt,di,st in (((24.,24.,5.),3.,.016,.85),((310.,310.,210.),2.,.0011,.8)):
+            m=n.new('ShaderNodeMapping'); m.inputs['Scale'].default_value=sc_; L(c.outputs['Object'],m.inputs[0]); z=n.new('ShaderNodeTexNoise'); z.inputs['Scale'].default_value=1.; z.inputs['Detail'].default_value=dt; L(m.outputs[0],z.inputs['Vector']); q=n.new('ShaderNodeMath'); q.operation='MULTIPLY'; q.inputs[1].default_value=st; L(al,q.inputs[0]); u=n.new('ShaderNodeBump'); u.inputs['Distance'].default_value=di; L(q.outputs[0],u.inputs['Strength']); L(z.outputs[0],u.inputs['Height']); last and L(last,u.inputs['Normal']); last=u.outputs[0]
+        L(last,b.inputs['Normal']); [L(last,x.inputs['Normal']) for x in n if x.type=='BSDF_TRANSLUCENT']
+    return mat('cloth',g if os.environ.get('CLOTH','1')=='1' else f)
 def tex(nt,L,path,vec=None,nonc=False,scale=1.): 
     e=nt.nodes.new('ShaderNodeTexImage'); e.image=bpy.data.images.load(path,check_existing=True)
     if nonc: e.image.colorspace_settings.name='Non-Color'
@@ -37,7 +42,10 @@ def people(g,names='a',m=None):
 def inst(o,x,y=0.,z=0.,rz=0.): q=o.copy(); bpy.context.scene.collection.objects.link(q); q.location=(x,y,z); q.rotation_euler=(0,0,rz); return q
 def scene(sc,npz,t,w,h,spp):
     s=reset(w,h,spp,4); s.unit_settings.scale_length=1.; s.render.film_transparent=True; g=np.load(npz); V3=Vector
-    def rim(p=9.,el=11,az=34,c=(1,.62,.34)): [sun((np.sin(np.radians(a)),-np.cos(np.radians(a)),-np.tan(np.radians(el))),p,c,2.) for a in (az,-az)] # 左右の後ろから縁を光らせる
+    def rim(p=9.,el=11,az=34,c=(1,.62,.34)): return [sun((np.sin(np.radians(a)),-np.cos(np.radians(a)),-np.tan(np.radians(el))),p,c,2.) for a in (az,-az)] # 左右の後ろから縁を光らせる
+    def only(L,obs): # その光を、人だけに当てる
+        c=bpy.data.collections.new('only'); [c.objects.link(o) for o in obs]
+        for o in L: o.light_linking.receiver_collection=c; o.light_linking.blocker_collection=c
     if sc=='line1': # 握った手から引いていく
         sky('rocky_ridge',.10); rim(); sun((.0,-1,-np.tan(np.radians(5.2))),7.,(1,.66,.36),.9); people(g); hairs(g,'a',90000); mesh('g',g['g_V'],g['g_F'],pbr('sand','dry_ground_01',.35,(.34,.29,.25),.02)); M=V3(g['a_M'][0]); k=ez(179.4,186.4,t); D=1.05+3.5*k**1.15; T=M.lerp(V3((float(g['a_x'][2])+.1,0,.80)),k); p=T+V3((-.10+.55*k,-D,-.09*D+.02)); camera(p,T+V3((0,0,.015*D)),50,2.0+1.5*k,D,up=(0,0,1))
     if sc=='line2': # 列にそって進む
@@ -50,7 +58,8 @@ def scene(sc,npz,t,w,h,spp):
         mesh('w',[[-3000,-200,0],[3000,-200,0],[3000,9000,0],[-3000,9000,0]],[[0,1,2,3]],mat('water',f)); u=(t-192)/6; camera(V3((-14+3.2*u,-21+2.*u,1.05+.25*u)),V3((-13.2+3.6*u,0,.86)),42,5.6,21-2.*u,up=(0,0,1))
     if sc in ('line4','line5'): # 砂丘の稜線をどこまでも続く列
         sky({'line4':'rocky_ridge','line5':'kloppenheim_06'}[sc],{'line4':.42,'line5':.35}[sc],{'line4':-62.,'line5':0.}[sc]); el={'line4':9.,'line5':6.}[sc]; az=np.radians({'line4':-62.,'line5':0.}[sc]); sun((-np.sin(az),-np.cos(az),-np.tan(np.radians(el))),{'line4':13.,'line5':14.}[sc],(1,.62,.36),.7); P=people(g,'abc'); [setattr(P[n],'location',(0,-9000,-500)) for n in P]
-        for i,(x,y,z,rz,n) in enumerate(g['inst']): inst(P['abc'[int(n)]],x,y,z,rz)
+        Q=[inst(P['abc'[int(n)]],x,y,z,rz) for x,y,z,rz,n in g['inst']]; R_=float(os.environ.get('RIM','26')) # 前の列にも、朝日の縁取りを
+        if R_ and sc=='line5': only(rim(R_,9,30,(1,.60,.30)),Q)
         mesh('g',g['g_V'],g['g_F'],pbr('dune','aerial_sand',.11,(.86,.62,.44),.05,(.6,1))); 
         if sc=='line5': mesh('g2',g['h_V'],g['h_F'],clay((.40,.27,.18),.9))
         c=g['cam']; tt=c[:,0]; q=[float(np.interp(t,tt,c[:,k])) for k in range(1,8)]; camera(V3(q[:3]),V3(q[3:6]),q[6],None,up=(0,0,1))
