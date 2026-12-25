@@ -34,32 +34,6 @@ def _rim2(z,dn,dp,em,f,S): # _rim と同じ。ただし、曲がる指先のよ�
                     e=max(e,abs(dn[y+b,x+a,c]-dn[y-b,x-a,c]),abs(dp[y+b,x+a,c]-dp[y-b,x-a,c])); g=max(g,abs(dn[y+3*b,x+3*a,c]-dn[y-3*b,x-3*a,c]),abs(dp[y+3*b,x+3*a,c]-dp[y-3*b,x-3*a,c]))
                 if e*f>2.4*z[y,x] and g<2.*e and abs(z[y+b,x+a]-z[y-b,x-a])>.0035*z[y,x]: S[y,x]=1 # 奥行きにも段があること(指の途中のしわは、さかい目ではない)
 @njit(**FM)
-def _split2(z,dn,dp,S,I,C): # _split と同じ。ただし、さかい目の画素だけを、それぞれの面のいちばん近いきれいな画素にそろえる(曲がる指先が、くずれないように)
-    h,w=z.shape
-    for y in prange(1,h-1):
-        for x in range(1,w-1):
-            if not (S[y-1:y+2,x-1:x+2].any()): continue
-            a=1e30; b=-1.
-            for j in range(max(1,y-4),min(h-1,y+5)):
-                for i in range(max(1,x-4),min(w-1,x+5)):
-                    if S[j,i]==0: a=min(a,z[j,i]); b=max(b,z[j,i])
-            if b<a*1.003: continue
-            m=.5*(a+b); ea=eb=1000; n1=n2=-1
-            for j in range(max(1,y-4),min(h-1,y+5)):
-                for i in range(max(1,x-4),min(w-1,x+5)):
-                    if S[j,i] or S[j,i-1] or S[j,i+1] or S[j-1,i] or S[j+1,i]: continue
-                    d=(j-y)**2+(i-x)**2
-                    if z[j,i]<m:
-                        if d<ea: ea=d; n1=j*w+i
-                    elif d<eb: eb=d; n2=j*w+i
-            if n1<0 or n2<0: continue
-            j1=n1//w; i1=n1-j1*w; j2=n2//w; i2=n2-j2*w; q=0.; g=1e-12
-            for c in range(3): u=dn[j1,i1,c]-dn[j2,i2,c]; v=dp[j1,i1,c]-dp[j2,i2,c]; q+=(dn[y,x,c]-dn[j2,i2,c])*u+(dp[y,x,c]-dp[j2,i2,c])*v; g+=u*u+v*v
-            q/=g
-            if q>.9 or q<.04: I[y,x]=y*w+x; C[y,x]=1. # きれいな画素は、自分の動きのまま
-            elif q>.5: I[y,x]=n1; C[y,x]=.3
-            else: I[y,x]=n2; C[y,x]=.04
-@njit(**FM)
 def _hair(zr,z,r,rs,L,J): # ほつれた髪: 奥行きの記録には、手前の点がまばらに残っている(zr: 記録のまま、z: ならしたあと)。その点のまわりは、いちばん近い体(手前の面)といっしょに動かす。J: 体の画素の番号
     h,w=z.shape
     for y in prange(h):
@@ -497,7 +471,7 @@ def _crest(z,op,far,n,up): # 遠くの地面のはし(尾根): 浅い角度の�
             if z[j,x]>far*.5: z[j,x]=min(z[j,x],m)
     return c
 class Key:
-    def __init__(s,path,back=330.,margin=48,sheet=0,soft=0,cut=0,hair=0,far=0,roll=0): # roll: 曲がる指先を、さかい目と取りちがえない(_rim2, _split2)。 far: これより遠い地面のはしを、まっすぐなまま動かす(_crest)。 hair: 地面を背にした、ほつれた髪を、体といっしょに動かす(ほつれのまわりの幅、半分の画の画素) cut: 切り抜きの画の rim。0 使わない 1 縁の動きだけ直す(手の場面では輪郭がかえって乱れた) soft: ピントの外れた輪郭のにじみの幅(半分の画の画素)。にじみごと手前の面と動かす
+    def __init__(s,path,back=330.,margin=48,sheet=0,soft=0,cut=0,hair=0,far=0,roll=0): # roll: 曲がる指先を、さかい目と取りちがえない(_rim2)。隠れた点の速さも、となりにそろえる(_fetch2, spread)。 far: これより遠い地面のはしを、まっすぐなまま動かす(_crest)。 hair: 地面を背にした、ほつれた髪を、体といっしょに動かす(ほつれのまわりの幅、半分の画の画素) cut: 切り抜きの画の rim。0 使わない 1 縁の動きだけ直す(手の場面では輪郭がかえって乱れた) soft: ピントの外れた輪郭のにじみの幅(半分の画の画素)。にじみごと手前の面と動かす
         # back: 何もない所の奥行き(cm) sheet: 毛並みのように細かいものを、なめらかな1枚の布として動かす(ならす幅、半分の画の画素)
         s.cut=cut; s.roll=roll; d=np.load(path); c=d['cam']; im=d['rgb'].astype(np.float32); q=W/c[17]; s.M=c[:16].reshape(4,4); s.f=c[16]*q; s.sx,s.sy=c[19]*q,c[20]*q; s.im=im if im.shape[1]==W else np.maximum(cv2.resize(im,(W,H),interpolation=cv2.INTER_CUBIC),0)
         R=lambda a,i=cv2.INTER_NEAREST: a if a.shape[1]==W//2 else cv2.resize(a,(W//2,H//2),interpolation=i)
@@ -539,12 +513,30 @@ class Key:
     def rims(s,g,nx): # g: 静止画の時刻からの動きの割合。手前の面が離れたぶんだけ、塗り直した色にする。遠く離れたら、もう1枚を使う
         if s.rp is None: return 0.
         I,a,b,n,p,h,c=s.rp; d=(n if nx else p)*g; k=np.tile(np.clip((d[:len(I)//4]-1.)/4.,0,1),4)[:,None].astype(np.float32); s.im.reshape(-1,s.im.shape[2])[I]=a+(b-a)*k; s.cf.ravel()[h]=c*(1.-.997*ss(10.,30.,d)); return float(np.percentile(d,90))
-    def split(s):
-        if s.roll: S=np.zeros(s.z.shape,np.uint8); _rim2(s.z,s.dn,s.dp,s.em,float(s.f),S); _split2(s.z,s.dn,s.dp,S,s.I,s.cf)
-        else: _split(s.z,s.dn,s.dp,s.em,float(s.f),s.I,s.cf)
     def ready(s): # 奥行きを直しおえてから、1回だけ
-        if s.I is None: s.I=np.empty(s.z.shape,np.int32); _near(s.z,s.nr,s.I); w=s.z.shape[1]; s.cf=np.where((s.I!=np.arange(s.I.size,dtype=np.int32).reshape(s.I.shape))&~s.no,.04,1.).astype(np.float32); s.split(); s.rim(); s.cf[s.hm if s.hm is not None else np.zeros(s.z.shape,bool)]=1.5; s.P=np.ascontiguousarray(world(s),np.float32); s.fr=np.pad(((s.op==0)&(s.em==0)).astype(np.uint8),PD,mode='edge'); s.still=max(float(np.abs(s.dn).max()),float(np.abs(s.dp).max()))<1e-7
+        if s.I is None: s.I=np.empty(s.z.shape,np.int32); _near(s.z,s.nr,s.I); w=s.z.shape[1]; s.cf=np.where((s.I!=np.arange(s.I.size,dtype=np.int32).reshape(s.I.shape))&~s.no,.04,1.).astype(np.float32); _split(s.z,s.dn,s.dp,s.em,float(s.f),s.I,s.cf); s.rim(); s.cf[s.hm if s.hm is not None else np.zeros(s.z.shape,bool)]=1.5; s.P=np.ascontiguousarray(world(s),np.float32); s.fr=np.pad(((s.op==0)&(s.em==0)).astype(np.uint8),PD,mode='edge'); s.still=max(float(np.abs(s.dn).max()),float(np.abs(s.dp).max()))<1e-7
         return s
+@njit(**FM)
+def _fetch2(P,D,M,f,sh,zb,DB,F,out,ok): # _fetch と同じ。ただし、同じ点が本当に写っている所だけ(奥行きに加えて、動きも合うこと)。ok: 写っていたか
+    h,w=zb.shape
+    for y in prange(h):
+        for x in range(w):
+            a=P[y,x,0]+D[y,x,0]; b=P[y,x,1]+D[y,x,1]; c=P[y,x,2]+D[y,x,2]; z=-(M[2,0]*a+M[2,1]*b+M[2,2]*c+M[2,3]); o=z>1e-3
+            if o: i=int(((M[0,0]*a+M[0,1]*b+M[0,2]*c+M[0,3])/z*f+w-sh[0])*.5); j=int((-(M[1,0]*a+M[1,1]*b+M[1,2]*c+M[1,3])/z*f+h+sh[1])*.5); o=0<=i<w and 0<=j<h and abs(zb[j,i]-z)<z*.02
+            if o:
+                e=g=0.
+                for k in range(3): e+=(D[y,x,k]+DB[j,i,k])**2; g+=D[y,x,k]**2
+                o=e<.0225*g+(2e-4*z)**2
+            ok[y,x]=o
+            for k in range(3): out[y,x,k]=F[j,i,k] if o else D[y,x,k]
+def spread(v,D,ok): # もう1枚に写っていない点の速さ: すぐとなりの、写っている点と同じ速さの変わり方にする(平均の速さにすると、曲がる指先だけがずれて、輪が切れて見えた)
+    n=np.sqrt((D*D).sum(-1)); w=np.where(ok,n*n,0).astype(np.float32); m=float(w.max())
+    if m<1e-12: return v
+    w/=m; e=np.where(ok[...,None],(v-D)/np.maximum(n,1e-9)[...,None],0).astype(np.float32); q=np.dstack([e*w[...,None],w]); P=[q]
+    while min(P[-1].shape[:2])>12: P.append(cv2.pyrDown(P[-1]))
+    o=P[-1][...,:3]/np.maximum(P[-1][...,3:],1e-9)
+    for q in P[-2::-1]: u=cv2.resize(o,(q.shape[1],q.shape[0]),interpolation=cv2.INTER_LINEAR); o=(q[...,:3]+3e-4*u)/(q[...,3:]+3e-4)
+    return np.where(ok[...,None],v,D+np.clip(o,-1.5,2.5)*n[...,None]).astype(np.float32)
 def world(K): h,w=H//2,W//2; u=(np.arange(w,dtype=np.float32)+.5)*2-W/2+K.sx; v=(np.arange(h,dtype=np.float32)+.5)*2-H/2-K.sy; P=np.stack([(u[None]/K.f)*K.z,-(v[:,None]/K.f)*K.z,-K.z],-1); Mi=np.linalg.inv(K.M).astype(np.float32); return P@Mi[:3,:3].T+Mi[:3,3]
 def herm(a,b,m0,m1,h,u): return a+(b-a)*(u*u*(3-2*u))+h*(m0*(u-2*u*u+u**3)+m1*(u**3-u*u))
 def slope(p,a,n,hp,hn): # 前後の点から、その点での速さ
@@ -576,7 +568,10 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
     def speed(s,i,A,B): # この区間の始めと終わりの速さ×長さ。A から見たもの、B から見たもの
         if i not in s.v:
             T=s.t; n=len(T); h=T[i+1]-T[i]; g=lambda K,hp,hn: (lambda v: calm(v,K.dp,K.dn,hp,hn,s.lim) if s.lim else v)(slope(K.dp,0*K.dn,K.dn,hp,hn)); a0=(g(A,T[i]-T[i-1],h) if i else A.dn/h)*h; b1=(g(B,h,T[i+2]-T[i+1]) if i+2<n else -B.dp/h)*h; a0,b1=np.ascontiguousarray(a0,np.float32),np.ascontiguousarray(b1,np.float32); a1=np.empty_like(a0); b0=np.empty_like(a0)
-            _fetch(A.P,A.dn,B.M,B.f,np.array([B.sx,B.sy]),B.z,b1,a1); _fetch(B.P,B.dp,A.M,A.f,np.array([A.sx,A.sy]),A.z,a0,b0); m=np.abs(b0-B.dp)<1e-12; b0=np.where(m,-B.dp,b0).astype(np.float32); s.v={i:(a0,a1,b0,b1)}
+            sa=np.array([A.sx,A.sy]); sb=np.array([B.sx,B.sy])
+            if s.k.get('roll'): ok=np.zeros(A.z.shape,np.bool_); _fetch2(A.P,A.dn,B.M,B.f,sb,B.z,B.dp,b1,a1,ok); a1=np.ascontiguousarray(spread(a1,A.dn,ok)); _fetch2(B.P,B.dp,A.M,A.f,sa,A.z,A.dn,a0,b0,ok); b0=np.where(ok[...,None],b0,-B.dp); b0=np.ascontiguousarray(spread(b0,-B.dp,ok))
+            else: _fetch(A.P,A.dn,B.M,B.f,sb,B.z,b1,a1); _fetch(B.P,B.dp,A.M,A.f,sa,A.z,a0,b0); m=np.abs(b0-B.dp)<1e-12; b0=np.where(m,-B.dp,b0).astype(np.float32)
+            s.v={i:(a0,a1,b0,b1)}
         return s.v[i]
     def feather(s): # ピントの外れた面の輪郭を、静止画と同じくらいぼかす。dof: (ぼけの係数, ピントの合う点)
         k,F=s.dof; M=s.cam[0]; zf=float(np.linalg.norm(M[:3,:3]@np.array(F)+M[:3,3])); el=lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n)); z=cv2.erode(s.do,el(9)); m=((s.E.reshape(H//2,2,W//2,2).max((1,3))>0)&(k*np.abs(z-zf)/(z*zf)>3.5)&(z<1e5)).astype(np.float32); m=cv2.GaussianBlur(cv2.dilate(m,el(9)),(0,0),1.6); m=cv2.resize(m,(W,H),interpolation=cv2.INTER_LINEAR)[...,None]; s.o[:]=s.o*(1-m)+cv2.GaussianBlur(s.o,(0,0),2.8)*m
