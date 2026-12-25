@@ -22,7 +22,8 @@ def av1(only=None): # 5秒ほどの断片ごとに、2つずつ並べて圧縮
     def one(n):
         a,b=E[n],E[n+1]; q=f'{H}/av1/{n:02d}_{C}.mp4'
         if os.path.exists(q): return os.path.getsize(q)
-        s=max(x for x in S if x<=a); ff('-i',seg(s),'-an','-vf',f'trim=start_frame={a-s}:end_frame={b-s},setpts=PTS-STARTPTS','-c:v','libsvtav1','-preset',P,'-crf',C,'-g','999','-pix_fmt','yuv420p10le','-svtav1-params','tune=0:film-grain=9:film-grain-denoise=1:lp=2:scd=0:enable-overlays=0',*T,'-video_track_timescale',12288,q+'.tmp.mp4'); os.rename(q+'.tmp.mp4',q); return os.path.getsize(q)
+        s=max(x for x in S if x<=a); ph=42*24<=a<57*24 # 写真は、紙の粒で大きくなるので少し強めに(38MB → 17MB)
+        ff('-i',seg(s),'-an','-vf',f'trim=start_frame={a-s}:end_frame={b-s},setpts=PTS-STARTPTS','-c:v','libsvtav1','-preset',P,'-crf',int(C)+6 if ph else C,'-g','999','-pix_fmt','yuv420p10le','-svtav1-params',f'tune=0:film-grain={14 if ph else 9}:film-grain-denoise=1:lp=2:scd=0:enable-overlays=0',*T,'-video_track_timescale',12288,q+'.tmp.mp4'); os.rename(q+'.tmp.mp4',q); return os.path.getsize(q)
     N=only or range(len(CUTS))
     with ThreadPoolExecutor(2) as ex: z=list(ex.map(one,N))
     print('4K AV1 合計 %.1fMB'%(sum(z)/1e6),'全体の見込み %.0fMB'%(sum(z)/1e6*END/sum(E[n+1]-E[n] for n in N)))
