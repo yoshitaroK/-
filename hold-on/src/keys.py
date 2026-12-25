@@ -157,8 +157,12 @@ def _share(Ua,Va,Da,Ca,Oa,Ub,Vb,Db,Cb,Ob,e0,e1,R,Q,G,VA,VB,VO,DO): # 前後の2�
             if fa: ua-=SH*2 if la else SH; Ua[y,x]=ua
             if fb: ub-=SH*2 if lb else SH; Ub[y,x]=ub
             pa=pb=0; ja=min(max(int(Va[y,x]*.5+.25),0),ch-1); ia=min(max(int(ua*.5+.25),0),cw-1); jb=min(max(int(Vb[y,x]*.5+.25),0),ch-1); ib=min(max(int(ub*.5+.25),0),cw-1)
-            if da<1e29: wa=e0*Ca[ja,ia]; pa=Oa[ja,ia]
-            if db<1e29: wb=e1*Cb[jb,ib]; pb=Ob[jb,ib]
+            if da<1e29: # もとの画の端では、もう1枚へなめらかに移る
+                wa=e0*Ca[ja,ia]; pa=Oa[ja,ia]; b=min(ua,2.*cw-ua,Va[y,x],2.*ch-Va[y,x])
+                if b<48. and ua>-1e7: wa*=max(b/48.,.003)
+            if db<1e29:
+                wb=e1*Cb[jb,ib]; pb=Ob[jb,ib]; b=min(ub,2.*cw-ub,Vb[y,x],2.*ch-Vb[y,x])
+                if b<48. and ub>-1e7: wb*=max(b/48.,.003)
             if -2e8<ua<-1e7: wa=e0; pa=0
             if -2e8<ub<-1e7: wb=e1; pb=0
             if y&1 and x&1: # 動きのぶれのために、速さと奥行きを半分の大きさで残す
