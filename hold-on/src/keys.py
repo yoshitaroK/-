@@ -119,7 +119,7 @@ def _move(P,D,V0,V1,E,k,M,f,sh,zo,I,em,X,Y,Z): # 位置 P + k[0]D + k[1]V0 + k[2
     for n in range(1,q+1):
         for x in range(w+2*q): X[q-n,x]=X[q,x]; Y[q-n,x]=Y[q,x]-2*n*zo[0]; Z[q-n,x]=Z[q,x]; X[q+h-1+n,x]=X[q+h-1,x]; Y[q+h-1+n,x]=Y[q+h-1,x]+2*n*zo[0]; Z[q+h-1+n,x]=Z[q+h-1,x]
 @njit(**FM)
-def _raster(X,Y,Z,Fr,U,V,D,U2,V2,D2,lim): # 格子を張り直す。U,V: もとの画の場所(画素)、D: 奥行き(手前が勝つ)。すけた縁(Fr)は別の層(U2,V2,D2)に置き、下の層には「ここは背景」と記す(U=-1e8)
+def _raster(X,Y,Z,Fr,U,V,D,U2,V2,D2,lim,mir): # mir: 引きのばされる所を、うしろの面の模様の折り返しで埋める(砂の地面が、くしの歯のようなすじにならないように)。格子を張り直す。U,V: もとの画の場所(画素)、D: 奥行き(手前が勝つ)。すけた縁(Fr)は別の層(U2,V2,D2)に置き、下の層には「ここは背景」と記す(U=-1e8)
     HH,WW=U.shape; h,w=X.shape; lay=D2.shape[0]>1; nb=72; lo=np.empty(h-1,np.float32); hi=np.empty(h-1,np.float32)
     for j in prange(h-1):
         a=1e9; b=-1e9
@@ -139,7 +139,7 @@ def _raster(X,Y,Z,Fr,U,V,D,U2,V2,D2,lim): # 格子を張り直す。U,V: もと�
                 xa=X[j,i]; xb=X[j,i+1]; xc=X[j+1,i]; xd=X[j+1,i+1]; xn=min(xa,xb,xc,xd); xx=max(xa,xb,xc,xd)
                 if xx<.5 or xn>WW-.5: continue
                 za=Z[j,i]; zb=Z[j,i+1]; zc=Z[j+1,i]; zd=Z[j+1,i+1]; zn=min(za,zb,zc,zd); zx=max(za,zb,zc,zd)
-                fl=0.; uf=vf=-1.; big=xx-xn>lim or mx-mn>lim; fr=lay and (Fr[j,i] or Fr[j,i+1] or Fr[j+1,i] or Fr[j+1,i+1])
+                fl=0.; uf=vf=-1.; ta=tb=tc=td=0.; sx=sy=0.; big=xx-xn>lim or mx-mn>lim; fr=lay and (Fr[j,i] or Fr[j,i+1] or Fr[j+1,i] or Fr[j+1,i+1])
                 if fr and big and (zx>=9e5 or zx>zn*1.012 or xx-xn>9. or mx-mn>9.): continue
                 if zn<9e5 and zx>=9e5: # 物の縁と、何もない所のさかい
                     if big: continue
@@ -155,6 +155,17 @@ def _raster(X,Y,Z,Fr,U,V,D,U2,V2,D2,lim): # 格子を張り直す。U,V: もと�
                         if zc<b_: b_=zc; kn=2
                         if zd<b_: b_=zd; kn=3
                         uf=2.*(i-PD)+.5+2*(kf&1)+3*((kf&1)-(kn&1)); vf=2.*(j-PD)+.5+2*(kf>>1)+3*((kf>>1)-(kn>>1))
+                        if mir and uf>0:
+                            xf=xa if kf==0 else xb if kf==1 else xc if kf==2 else xd; yf=ya if kf==0 else yb if kf==1 else yc if kf==2 else yd; xm=xa if kn==0 else xb if kn==1 else xc if kn==2 else xd; ym=ya if kn==0 else yb if kn==1 else yc if kn==2 else yd; k=1.
+                            for _ in range(4): # 折り返した先も、うしろの面であること
+                                ok=True; zq=zx
+                                for g_ in (.17,.34,.5,.67,.84,1.,1.1):
+                                    i_=int((uf+k*g_*(xf-xm)-.5)*.5)+PD; j_=int((vf+k*g_*(yf-ym)-.5)*.5)+PD
+                                    if i_<0 or j_<0 or i_>=w or j_>=h or abs(Z[j_,i_]-zq)>.04*zq: ok=False; break
+                                    zq=Z[j_,i_]
+                                if ok: sx=k*(xf-xm); sy=k*(yf-ym); break
+                                k*=.5
+                            c_=.5*(zn+zx); ta=0. if za>c_ else 1.; tb=0. if zb>c_ else 1.; tc=0. if zc>c_ else 1.; td=0. if zd>c_ else 1.
                     za=zb=zc=zd=zx*1.002
                 if fl==0 and abs(xd-xb-xc+xa)+abs(yd-yb-yc+ya)<.06: # ほとんどの所はそろった四角。まとめて張る
                     ex=xb-xa; ey=yb-ya; gx=xc-xa; gy=yc-ya; ar=ex*gy-gx*ey
@@ -175,7 +186,8 @@ def _raster(X,Y,Z,Fr,U,V,D,U2,V2,D2,lim): # 格子を張り直す。U,V: もと�
                     x0,Y0,z0,u0,v0=xa,ya,za,2.*(i-PD)+.5,2.*(j-PD)+.5
                     if t==0: x1,Y1,z1,u1,v1=xb,yb,zb,u0+2,v0; x2,Y2,z2,u2,v2=xd,yd,zd,u0+2,v0+2
                     else: x1,Y1,z1,u1,v1=xd,yd,zd,u0+2,v0+2; x2,Y2,z2,u2,v2=xc,yc,zc,u0,v0+2
-                    if fl>0 and uf>0: u0=u1=u2=uf; v0=v1=v2=vf
+                    if fl>0 and uf>0:
+                        q0_,q1_,q2_=(ta,tb,td) if t==0 else (ta,td,tc); u0=uf+q0_*sx; u1=uf+q1_*sx; u2=uf+q2_*sx; v0=vf+q0_*sy; v1=vf+q1_*sy; v2=vf+q2_*sy
                     ar=(x1-x0)*(Y2-Y0)-(x2-x0)*(Y1-Y0)
                     if abs(ar)<1e-7: continue
                     iv=1/ar; p0=max(y0,int(np.ceil(min(Y0,Y1,Y2)-.501))); p1=min(y1-1,int(np.floor(max(Y0,Y1,Y2)-.499))); q0=max(0,int(np.ceil(min(x0,x1,x2)-.501))); q1=min(WW-1,int(np.floor(max(x0,x1,x2)-.499)))
@@ -504,7 +516,7 @@ def calm(v,p,n,hp,hn,k): # 止まっているものが急に動き出すとき�
     N=lambda a: np.sqrt((a*a).sum(-1)); return v*np.minimum(1.,k*np.minimum(N(p)/hp,N(n)/hn)/np.maximum(N(v),1e-9))[...,None]
 E0=np.zeros((1,1,3),np.float32)
 class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景。live(P,t) → その瞬間のゆれ
-    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,lim=0,**k): s.lim=lim; s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
+    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,lim=0,mir=False,**k): s.mir=bool(mir); s.lim=lim; s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
     def key(s,i):
         if i not in s.c:
             for j in list(s.c):
@@ -535,7 +547,7 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
             e=L(K.P,t); ed=E0
             if e is None: e=E0
             else: z0=L(K.P,tk); e=np.ascontiguousarray(e-z0,np.float32); ed=np.ascontiguousarray(L(K.P,t+hd)-z0,np.float32)
-            _move(K.P,D,v0,v1,e,np.array([0.,0.,0.] if still else [k0,h10,h11]),M,float(f),sh,zo,K.I,K.em,*s.g); _raster(*s.g,K.fr,*m,*m2,5.5); _move(K.P,D,v0,v1,ed,np.array([0.,0.,0.] if still else [kd,g10,g11]),Md,float(fd),shd,zo,K.I,K.em,*s.gd); q=np.s_[PD:-PD,PD:-PD]; np.subtract(s.gd[0][q],s.g[0][q],out=vl[...,0]); np.subtract(s.gd[1][q],s.g[1][q],out=vl[...,1]); vl*=2; vl[K.em>0]=0
+            _move(K.P,D,v0,v1,e,np.array([0.,0.,0.] if still else [k0,h10,h11]),M,float(f),sh,zo,K.I,K.em,*s.g); _raster(*s.g,K.fr,*m,*m2,5.5,s.mir); _move(K.P,D,v0,v1,ed,np.array([0.,0.,0.] if still else [kd,g10,g11]),Md,float(fd),shd,zo,K.I,K.em,*s.gd); q=np.s_[PD:-PD,PD:-PD]; np.subtract(s.gd[0][q],s.g[0][q],out=vl[...,0]); np.subtract(s.gd[1][q],s.g[1][q],out=vl[...,1]); vl*=2; vl[K.em>0]=0
         dA=A.rims(h01,True); dB=B.rims(1-h01,False) # いちばん近い静止画からの、手前の面の動き(画素)
         ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,s.far,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
         if ho.sum(): fill(s.o,ho)
