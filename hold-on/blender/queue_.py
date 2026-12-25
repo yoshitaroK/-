@@ -8,7 +8,7 @@ SP={'hand':['run_hand.py'],'handx':['run_hand.py','extra'],'embrace':['run_embra
 PF={'embrace':'embr_A','home':'hand_H','hand':'hand_[AB]','handx':'hand_[AB]'}; EH=['175.6','176.5','178.5','181']; HL=['228.85','229.05','229.25','229.42','229.6','229.95','230.35']
 ALL=dict(hand=32,handx=35,embrace=31,embraceH=4,home=7,homeH=8,names=4,rest=5,fire=3,fur=5,climb=13,stand=13,sav=12,canopy=4,line1=7,line2=9,line3=4,line4=5,line5=9,mud=2,ash=2,print=13,wmud=36,wash=96) # 場面ごとの枚数
 MEM=dict(hand=7.5,handx=6.1,embrace=6.2,embraceH=7.5,home=6.2,homeH=7.5,line4=6.5,line5=6.5,rest=6.5) # 使うメモリ(GiB)
-DEF,CM,CAP=5.9,5.4,13.0; CMX={'22':6.7,'19':6.9}; VM=3.6; CRF=os.environ.setdefault('CRF','34') # CM: 書き出し(python と ffmpeg)、VM: ページ用の圧縮
+DEF,CM,CAP=5.9,5.4,13.0; CMX={'22':6.7,'19':6.9,**{str(n):6.8 for n in range(5)}}; VM=3.6; CRF=os.environ.setdefault('CRF','34') # CM: 書き出し(python と ffmpeg)、VM: ページ用の圧縮
 def count(g):
     if g.startswith('embrace'): n=sum(os.path.exists(f'{HB}kf/embr_A_{t}.npz') for t in EH); return n if g[-1]=='H' else len(glob.glob(HB+'kf/embr_A_[0-9]*.npz'))-n
     if g.startswith('home'): n=sum(os.path.exists(f'{HB}kf/hand_H_{t}.npz') for t in HL); return len(glob.glob(HB+'kf/hand_H_[0-9]*.npz'))-n if g[-1]=='H' else n

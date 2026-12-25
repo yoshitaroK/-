@@ -5,9 +5,9 @@ from fx import *
 # ---- 手 ----
 class Hand:
     def __init__(s):
-        A=[1.5,4.5,7.5,10.5,13.5,16.5,17.5,17.85,18.2,18.55,18.9,19.25,19.6,19.9,20.05,20.2,20.35,20.5,20.65,20.8,21.1,21.4,21.7,21.87,22.05,22.45,24.6,26.4,28.4]; s.A=Seq('hand_A',A,bg=s.bg,roll=1); s.B=Seq('hand_B',[27.8,30.6,33.,36.,39.4,42.6],bg=s.bg); r=np.random.default_rng(4); n=26; s.d=(r.normal(3000,520,n),r.normal(560,330,n),r.uniform(70,210,n),r.uniform(.02,.16,n),r.uniform(0,6.28,n)); s.c={}
-    def bg(s,M,f,t,warm=1.):
-        c='B' if t>28.1 else 'A'; k=float(ss(5,14,t)); q=np.random.default_rng(1); o=np.empty((H//4,W//4,3),np.float32); o[:]=(.004,.006,.010); x,y,r,a,p=s.d; dx=(-260 if c=='B' else 0)+14*(t%99)*(.25); tw=1+.10*np.sin(t*.7+p); X=np.r_[(x+dx+20*np.sin(t*.13+p))/4,(420+dx)/4,(150+dx)/4]; Y=np.r_[(y+12*np.cos(t*.11+p))/4,105,225]; R=np.r_[r/4,130,95]; a=a*np.where((c=='B')&(y>1000)&(y<1650)&(x>2300),0.,1.); C=np.r_[np.array([[1,.46,.16]])*(a*tw*k*warm)[:,None],[[.008,.0145,.033],[.008,.0145,.033]]]
+        A=[1.5,4.5,7.5,10.5,13.5,16.5,17.5,17.85,18.2,18.55,18.9,19.25,19.6,19.9,20.05,20.2,20.35,20.5,20.65,20.8,21.1,21.4,21.7,21.87,22.05,22.45,24.6,26.4,28.4]; s.A=Seq('hand_A',A,bg=lambda M,f,t: s.bg(M,f,t,'A'),roll=1); s.B=Seq('hand_B',[27.8,30.6,33.,36.,39.4,42.6],bg=lambda M,f,t: s.bg(M,f,t,'B')); r=np.random.default_rng(4); n=26; s.d=(r.normal(3000,520,n),r.normal(560,330,n),r.uniform(70,210,n),r.uniform(.02,.16,n),r.uniform(0,6.28,n)); s.c={}
+    def bg(s,M,f,t,c,warm=1.): # c: A, B それぞれの背景(重なる間に、灯りが急に動かないように)
+        k=float(ss(5,14,t)); q=np.random.default_rng(1); o=np.empty((H//4,W//4,3),np.float32); o[:]=(.004,.006,.010); x,y,r,a,p=s.d; dx=(-260 if c=='B' else 0)+14*(t%99)*(.25); tw=1+.10*np.sin(t*.7+p); X=np.r_[(x+dx+20*np.sin(t*.13+p))/4,(420+dx)/4,(150+dx)/4]; Y=np.r_[(y+12*np.cos(t*.11+p))/4,105,225]; R=np.r_[r/4,130,95]; a=a*np.where((c=='B')&(y>1000)&(y<1650)&(x>2300),0.,1.); C=np.r_[np.array([[1,.46,.16]])*(a*tw*k*warm)[:,None],[[.008,.0145,.033],[.008,.0145,.033]]]
         discs(o,X.astype(np.float32),Y.astype(np.float32),R.astype(np.float32),C.astype(np.float32),np.ones(len(X),np.float32),np.full(len(X),.25,np.float32),True); o=cv2.GaussianBlur(o,(0,0),2.2); return cv2.resize(o,(W,H),interpolation=cv2.INTER_CUBIC)
     def one(s,t,q): return q.frame(t,1.+.0008*np.sin(t*.5),.0006*np.sin(t*.9),.0008*np.sin(t*.7+1))
     def __call__(s,t):
