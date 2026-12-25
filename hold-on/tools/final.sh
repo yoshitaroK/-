@@ -5,7 +5,7 @@ n=$(ls $H/seg/[0-9][0-9][0-9][0-9][0-9].mkv 2>/dev/null | wc -l); [ "$n" = 36 ] 
 step(){ python3 tools/export.py "$1" >> $L 2>&1 && echo "$1 できた $(date +%T)" >> $L || echo "$1 だめ" >> $L; }
 step master; step audio
 python3 tools/check.py $H/qa > $H/qa.log 2>&1 &
-step fhd; step small
+step fhd; python3 tools/suboff.py $H/out/HoldOn_4K.mp4 $H/out/HoldOn_1080p.mp4 >> $L 2>&1; step small
 # 自動の圧縮(blender/queue_.py)と同じ断片を同時に作らないように、新しい仕事を止めて、動いている分が終わるのを待つ
 touch $H/pause; while pgrep -f "tools/export.py av1:" > /dev/null; do sleep 2; done
 step av1; rm -f $H/pause

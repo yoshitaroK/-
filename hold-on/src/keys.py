@@ -498,6 +498,8 @@ def on_plane(K,D,St,Ds,zn): # 隠れている所のうち、平らな地面の�
     f=(c[0]+c[1]*np.arange(W)/W)[None].astype(np.float32)+(c[2]*np.arange(H)/H)[:,None].astype(np.float32); p=((K>0)&(np.abs(D*f-1)<=.06)&(D<=zn)).astype(np.uint8); K=cv2.morphologyEx(p,cv2.MORPH_CLOSE,np.ones((31,1),np.uint8))&(K>0).astype(np.uint8); D[(K>0)&(p==0)]=(1/np.maximum(f,1e-3))[(K>0)&(p==0)] # 上下が地面なら、奥行きがまちがっている数行も地面
     if 'PLN' in os.environ: print('面',np.round(c,3),'残り',float(np.abs(P@c-Z).mean()),int(np.count_nonzero(K)))
     return K
+def filled(m): # 裂け目を、となりの面の点でうめた所(指している場所が、ちょうど画素のまん中になる)
+    U,V,D=m; h=lambda A: np.abs(A-np.floor(A)-.5)<1e-3; k=(h(U)&h(V)&(D<9e5)).astype(np.uint8); return cv2.morphologyEx(k,cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))&(D<9e5).astype(np.uint8)
 def far_state(m0,m1,m2,zn):
     r=[]
     for m,q in zip((m0,m1),m2): S=np.empty((H,W),np.uint8); _state(*m,q[2],zn,S); _unsky(S,m[2],skyline(S)); r.append(S)
@@ -695,7 +697,7 @@ def calm(v,p,n,hp,hn,k): # 止まっているものが急に動き出すとき�
 E0=np.zeros((1,1,3),np.float32); NK0=np.zeros((1,1),np.uint8)
 def unseen(m,f,b): U,V,D=m; return ((f|(D>1e29)|((U>-1e7)&((U<2)|(U>W-2)|(V<2)|(V>H-2)))).astype(np.uint8)*b).astype(np.uint8) # この静止画には写っていない所(人のかげ・画の外)に、目じるし b
 class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景。live(P,t) → その瞬間のゆれ
-    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,lim=0,mir=False,gr=False,nk=0,**k): s.nk=nk; s.mir=bool(mir); s.gr=gr or 'GRALL' in os.environ; s.lim=lim; s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
+    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,lim=0,mir=False,gr=False,nk=0,bk=None,**k): s.nk=nk; s.bk=bk; s.mir=bool(mir); s.gr=gr or 'GRALL' in os.environ; s.lim=lim; s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
     def key(s,i):
         if i not in s.c:
             for j in list(s.c):
@@ -732,6 +734,11 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
             if e is None: e=E0
             else: z0=L(K.P,tk); e=np.ascontiguousarray(e-z0,np.float32); ed=np.ascontiguousarray(L(K.P,t+hd)-z0,np.float32)
             _move(K.P,D,v0,v1,e,np.array([0.,0.,0.] if still else [k0,h10,h11]),M,float(f),sh,zo,K.I,K.em,*s.g); _raster(*s.g,K.fr,*m,*m2,5.5,s.mir); _move(K.P,D,v0,v1,ed,np.array([0.,0.,0.] if still else [kd,g10,g11]),Md,float(fd),shd,zo,K.I,K.em,*s.gd); q=np.s_[PD:-PD,PD:-PD]; np.subtract(s.gd[0][q],s.g[0][q],out=vl[...,0]); np.subtract(s.gd[1][q],s.g[1][q],out=vl[...,1]); vl*=2; vl[K.em>0]=0
+        if s.bk and s.bk[0]<=t<s.bk[1]: # 片方の静止画に本物の背景が見えている所を、もう片方の「引きのばした面」でふさがない(手首と親指のすき間が、一瞬で小さくなって見えた)
+            q_=[]
+            for (a_,b_,K_) in ((s.m[0],s.m[1],A),(s.m[1],s.m[0],B)): al=K_.op if K_.op.shape==(H,W) else cv2.resize(K_.op.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); q_.append((a_[2]>=9e5)&(a_[2]<1e29)&(filled(b_)>0)&(al<.1))
+            for (b_,b2),q in zip(((s.m[1],s.m2[1]),(s.m[0],s.m2[0])),q_): b_[0][q]=-1e8; b_[1][q]=0.; b_[2][q]=9.5e5; b2[2][q]=1e30
+            if 'PLN' in os.environ: print('背景を見せた画素',[int(q.sum()) for q in q_],A.op.shape,float(A.op.max()))
         dA=A.rims(h01,True); dB=B.rims(1-h01,False) # いちばん近い静止画からの、手前の面の動き(画素)
         ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; gr=(s.mir or s.gr) and not still and not os.environ.get('NOGR'); fa,fb=(m0[0]>SH*.5,m1[0]>SH*.5) if gr or s.nk else (None,None); s.st=far_state(m0,m1,s.m2,float(s.nk)) if s.nk and not still and nc==4 and 'NOGR' not in os.environ else None; NK=NK0 if s.st is None else unseen(m0,fa,1)|unseen(m1,fb,2); hd_=((fa|(m0[2]>1e29))&(fb|(m1[2]>1e29))&(fa|fb)).astype(np.uint8) if gr or s.st is not None else None; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,s.far,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
         if ho.sum(): fill(s.o,ho)
