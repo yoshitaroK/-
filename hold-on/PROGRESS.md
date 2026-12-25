@@ -43,7 +43,7 @@
 - 本物の写真は 1940, 1923, 1906, 約1867, 約1862, 約1855, 約1855年の7枚(`src/photos.py`)。人には手を加えない
 - 全場面の組み立ては `src/shots.py`(時間割 `SC`)、`src/scenes.py`、`src/forest.py`、`src/plains.py`、`src/fire.py`、`src/earth.py`
 - 音楽と効果音ずみ(`music/`)。史実はすべて確認ずみ。見るためのページ `page/index.html` と表紙 `page/poster.jpg`、書き出しの道具 `tools/export.py` `tools/pieces.py` もできている。検品の道具は `tools/check.py`
-- **最後に時間が余ったら(40分以上)**: 手の場面のいちばん大事な瞬間(19.9〜20.8秒)に静止画を3枚足す。準備ずみ: `cd blender && python3 run_hand.py extra`(となりの動きの情報も自動で直す)のあと、区間2を書き出し直す
+- 手の場面のいちばん大事な瞬間(19.9〜20.8秒)には静止画を3枚足してある(20.05、20.35、20.65秒。`run_hand.py extra`、区間2に入っている)
 
 ## 描画と書き出しの列(止まっていたら、これを裏で動かす。できた分は飛ばす。1回2時間まで)
 ```
