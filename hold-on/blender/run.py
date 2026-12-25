@@ -18,7 +18,7 @@ X={ # ほかの場面: (名前, 下ごしらえ, 描画) の並び。下ごし�
  'fire':[(a,lambda f:['camp.py',f,1],lambda f,o,a=a:['sc_camp.py',f,a,o,4096,1456,24]) for a in ('f1','f2','n')],
  'fur':tm([140.8,144.,147.,150.,153.4],lambda f,t,p,q:['fur.py',f,3],lambda f,t,o:['sc_fur.py',f,t,o,*HI,10]),
  'climb':ap('climb',[131.8,133.,133.8,134.4,135.1,135.9,136.8,137.8,138.5,139.2,139.9,140.6,141.4]),
- 'stand':ap('stand',[152.8,154.4,155.2,155.8,156.4,157.,157.7,158.5,159.4,160.3,161.2,162.2],furl,lambda t:True),
+ 'stand':ap('stand',[152.8,154.4,155.2,155.8,156.4,156.7,157.,157.7,158.5,159.4,160.3,161.2,162.2],furl,lambda t:True),
  'sav':[(f'{k}{e}',(lambda f,t=t:['apes.py','stand',f,2,'-',t,'-']) if e else (lambda f:None),lambda f,o,k=k,e=e:['sc_savanna.py',o[:-len(f'{k}{e}')],*((4608,2592) if k>1 else (2304,1296)),12,k,*((f,e) if e else ())]) for e,t,N in (('A','153.6',(2,1,0)),('B','161.2',(2,1,0)),('','',(3,4,5,6,7,8))) for k in N], # 草の層
  'canopy':[(f'{t:g}',lambda f:None,lambda f,o,t=t:['sc_canopy.py',f'{t:g}',o,*HI,10]) for t in (122.8,124.6,126.4,128.2)],
 }

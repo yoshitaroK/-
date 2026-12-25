@@ -48,7 +48,7 @@ class Canopy: # 123〜132秒: 朝の尾根(計算の絵)→ 雨林の中(写真)
         if k>0: b=finish(s.inner(t),int(t*24),ev=.80,con=1.30,sat=1.12,vig=.45,bl=.09,hal=.04,thr=.9).copy()
         return a if b is None else b if a is None else a*(1-k)+b*k
 class Climb: # 132〜141秒
-    def __init__(s): s.S=Seq('climb',[131.8,133.,133.8,134.4,135.1,135.9,136.8,137.8,138.5,139.2,139.9,140.6,141.4],bg=s.bg,back=40.,margin=60); s.P=Pano(2)
+    def __init__(s): s.S=Seq('climb',[131.8,133.,133.8,134.4,135.1,135.9,136.8,137.8,138.5,139.2,139.9,140.6,141.4],bg=s.bg,back=40.,margin=60,roll=1); s.P=Pano(2)
     def bg(s,M,f,t):
         Mi=np.linalg.inv(M); c=Mi[:3,3]; d=-Mi[:3,2]; yaw=np.degrees(np.arctan2(d[0],d[1])); pit=np.degrees(np.arcsin(d[2])); o=s.P(148+yaw+np.degrees(c[0]/14.),16+pit-np.degrees((c[2]-1.)/14.),2*np.degrees(np.arctan(W/2/f)),roll=4.,w=W//2,h=H//2); o=cv2.GaussianBlur(o,(0,0),7.); l=o.mean(-1,keepdims=True); o=(l+(o-l)*.80)*np.array([.165,.185,.145],np.float32); o=o/(1+o*.42); o=cv2.resize(o,(W,H),interpolation=cv2.INTER_CUBIC); fogm(o,t,R256,np.array([.165,.190,.125],np.float32),-.2,1.2,.52,.0009,.05); return o
     def __call__(s,t):

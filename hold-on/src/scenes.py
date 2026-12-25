@@ -16,7 +16,7 @@ class Savanna(Out): # 空 → 奥の草と木の層 →(人)
         for k in range(8,2,-1): s.pl.draw(o,k,M,f,t)
         return o
 class Stand: # 153〜162秒: 草原で立ち上がる
-    T=[152.8,154.4,155.2,155.8,156.4,157.,157.7,158.5,159.4,160.3,161.2,162.2]
+    T=[152.8,154.4,155.2,155.8,156.4,156.7,157.,157.7,158.5,159.4,160.3,161.2,162.2]
     def __init__(s): s.S=Savanna('stand',s.T,'qwantani_sunset',gain=.40,skytint=(1.12,.95,.78),sun=(-3.,7.2),glow=.55,fog=(360.,6.,0.,.95,(.92,.55,.28),(.03,.03,.035)),rays=.08); r=np.random.default_rng(9); n=1500; s.p=(r.uniform(157.2,161.6,n),r.normal(.02,.20,n),r.uniform(.25,1.32,n),r.normal(0,.10,n),r.uniform(0,6.28,(n,3)),r.uniform(.5,1.5,n),r.uniform(1.6,3.6,n))
     def __call__(s,t):
         o=s.S.frame(t); M,f=s.S.cam; [s.S.pl.draw(o,k,M,f,t,float(ss(154.6,158.2,t))) for k in (2,1,0)]; a,x,z,y,p,b,l=s.p; d=t-a; m=(d>0)&(d<l); # 抜けた毛が、金色の光の粒になって風に流れる
