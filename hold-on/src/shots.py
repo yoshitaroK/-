@@ -90,7 +90,9 @@ class Fin: # plains.py の場面に仕上げをつける
         k={'mud':1.,'print':fade(t,74.9,75.05,80.0,80.8),'ash':fade(t,105.,106.3,116.,117.)}[s.n]; o=s.S.frame(t)
         if s.n=='mud': y=np.arange(H,dtype=np.float32)/H; o=o*((1-.80*(1-ss(.05,.47,y)))[:,None,None]*(1-(1-ss(0.,.45,y))[:,None,None]*np.array([.26,.20,.0],np.float32))) # 暮れていく空
         if s.n!='print': dust(o,t,60,17,(1.,.80,.62),amp=.05,r=(1.2,5.))
-        return finish(o,int(t*24),bl=.06,hal=.03,**{**s.g,'ev':s.g['ev']+ev(k)})
+        g=dict(s.g)
+        if s.n=='print': q=float(ss(76.25,76.75,t)); m=lambda a,b: a+(b-a)*q; g.update(ev=m(.50,-.18),con=m(1.45,1.62),sat=m(1.30,1.22),tint=tuple(m(a,b) for a,b in zip((1.14,.99,.84),(1.05,1.,.93)))) # ぬれた泥は夕方の色、かわいた砂は締まった昼の色
+        return finish(o,int(t*24),bl=.06,hal=.03,**{**g,'ev':g['ev']+ev(k)})
 SC=[ # 場面: 名前, 始まり, 終わり(重なった所は溶けて変わる), 作り方
  ('hand',0,42,Hand),('photo',42,57,Photos),('names',57,66.3,Tablet),('mud',65.7,75,lambda:Fin('mud')),('print',75,80.9,lambda:Fin('print')),('rest',80.9,93,_sc('scenes','Rest')),('fire',93,105,_sc('scenes','Fire_')),('ash',105,117,lambda:Fin('ash')),('dark',117,122.9,Dark),
  ('canopy',122.9,132,_sc('forest','Canopy')),('climb',132,141.3,_sc('forest','Climb')),('fur',140.8,153.3,_sc('forest','Fur')),('stand',152.8,162.2,_sc('scenes','Stand')),('embr',161.9,180.7,_sc('scenes','Embrace')),
