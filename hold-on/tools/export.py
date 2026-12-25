@@ -15,7 +15,9 @@ def srt(): # ページの日本語字幕(page/index.html の JA)から、渡す�
     J=ast.literal_eval(re.search(r'const JA=(\[\[.*?\]\]);',open(D+'/../page/index.html',encoding='utf-8').read(),re.S).group(1)); f=lambda t: f'{int(t//3600):02d}:{int(t//60%60):02d}:{int(t%60):02d},{int(round(t%1*1000)):03d}'
     open(H+'/ja.srt','w',encoding='utf-8').write(''.join(f'{i+1}\n{f(a)} --> {f(b)}\n{x}\n\n' for i,(a,b,x) in enumerate(J))); print('字幕',len(J))
 SUB=['-c:s','mov_text','-metadata:s:s:0','language=jpn','-metadata:s:s:0','title=日本語','-disposition:s:0','0']
-def master(): srt(); ff(*lst(),'-i',H+'/mus/music.wav','-i',H+'/ja.srt','-map','0:v','-map','1:a','-map','2:s','-c:v','copy','-tag:v','hvc1','-c:a','aac','-b:a','320k',*SUB,'-t',END/24,*META,'-movflags','+faststart','-video_track_timescale',12288,M)
+def master(): # 2回目の setts: mkv のミリ秒の端数をなくし、コマの間隔をぴったり 1/24 秒にする(1回目で1/12288秒きざみにしてから)
+    srt(); q=M+'.tmp.mp4'; ff(*lst(),'-i',H+'/mus/music.wav','-i',H+'/ja.srt','-map','0:v','-map','1:a','-map','2:s','-c:v','copy','-c:a','aac','-b:a','320k','-c:s','mov_text','-t',END/24,'-video_track_timescale',12288,q)
+    ff('-i',q,'-map','0','-c','copy','-bsf:v','setts=pts=round(PTS*TB*24)/(24*TB):dts=round(DTS*TB*24)/(24*TB)','-tag:v','hvc1',*SUB[2:],*META,'-movflags','+faststart','-video_track_timescale',12288,M); os.remove(q)
 def fhd(): ff('-i',M,'-map','0:v','-map','0:a','-map','0:s?',*SUB,'-vf',f'scale=1920:1080:{SC},format=yuv420p','-c:v','libx264','-preset','medium','-crf','17','-maxrate','20M','-bufsize','30M','-profile:v','high','-level','4.1','-g','48',*T,'-c:a','copy',*META,'-movflags','+faststart',O+'/HoldOn_1080p.mp4')
 def audio(): ff('-i',H+'/mus/music.wav','-c:a','aac','-b:a','160k','-t',END/24,A)
 def small(): ff('-i',O+'/HoldOn_1080p.mp4','-i',A,'-map','0:v','-map','1:a','-vf',f'scale=960:540:{SC}','-c:v','libx264','-preset','slow','-crf','27','-maxrate','1100k','-bufsize','2200k','-profile:v','high','-g','96',*T,'-c:a','copy','-movflags','+faststart',O+'/page/small.mp4')

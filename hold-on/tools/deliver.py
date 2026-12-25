@@ -1,0 +1,6 @@
+"""送れる大きさ(1つ400MiBまで)に収めた、渡す用の2つを作る: python3 deliver.py hd|uhd  hd: 1080p(H.264)、uhd: 4K(HEVC 10ビット、約12Mbps)。もとの高画質版は $H/out/ に残す"""
+import sys,os; A=sys.argv[1]; sys.argv=[sys.argv[0]]; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import export as X
+D=X.H+'/deliver'; os.makedirs(D,exist_ok=True); C=['-map','0:a','-map','0:s','-c:a','copy','-c:s','copy','-metadata:s:s:0','language=jpn','-metadata:s:s:0','title=日本語','-disposition:s:0','0',*X.META,'-movflags','+faststart','-video_track_timescale',12288]
+if A=='hd': o=D+'/HoldOn_1080p.mp4'; X.ff('-i',X.O+'/HoldOn_1080p.mp4','-map','0:v',*C,'-c:v','libx264','-preset',os.environ.get('PRE','fast'),'-crf','20','-maxrate','16M','-bufsize','30M','-profile:v','high','-level','4.1','-g','48','-pix_fmt','yuv420p',*X.T,o)
+else: o=D+'/HoldOn_4K.mp4'; X.ff('-i',X.M,'-map','0:v',*C,'-c:v','libx265','-preset',os.environ.get('PRE','veryfast'),'-b:v',os.environ.get('RATE','12300k'),'-pix_fmt','yuv420p10le','-x265-params','log-level=error:keyint=72:min-keyint=24:open-gop=0:vbv-maxrate=45000:vbv-bufsize=70000:colorprim=bt709:transfer=bt709:colormatrix=bt709:aq-mode=3','-tag:v','hvc1',*X.T,o)
+import subprocess; subprocess.run([sys.executable,os.path.dirname(os.path.abspath(__file__))+'/suboff.py',o],check=True); n=os.path.getsize(o)/2**20; print(o,'%.1f MiB'%n,'' if n<398 else '大きすぎる'); assert n<398
