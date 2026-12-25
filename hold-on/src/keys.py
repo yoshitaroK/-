@@ -307,12 +307,13 @@ def _mk(N): # N: 色の数(3 か 4)。数を決めうちにすると速い
     return _mix
 _mix3,_mix4=_mk(3),_mk(4)
 @njit(**FM)
-def _fringe(o,A,B,Da,Ua2,Va2,Da2,Db,Ub2,Vb2,Db2,R,e0,e1,VA,VB,VO,DO,NK): # すけた縁(産毛・髪・輪郭)を、うしろの面の上に重ねる
+def _fringe(o,A,B,Da,Ua2,Va2,Da2,Db,Ub2,Vb2,Db2,R,e0,e1,VA,VB,VO,DO,NK,lo,hi): # すけた縁(産毛・髪・輪郭)を、うしろの面の上に重ねる
     h,w=R.shape; hh,ww=A.shape[:2]; f=np.float32; h_=f(.5); f2,f3,f4,f5=f(2),f(3),f(4),f(5); l_,u_=f(.98),f(1.02); s_=1/(e0+e1); e0=f(e0*s_); e1=f(e1*s_); ch,cw=VA.shape[:2]
     for y in prange(h):
         F=np.empty(4,np.float32)
         for x in range(w):
             da=Da2[y,x]; db=Db2[y,x]; d1=Da[y,x]; d2=Db[y,x]; dd=d1 if R[y,x]>.5 else d2; ka=da<1e29 and da<d1*1.004 and (da<dd*1.012 or dd>9e5) and e0>f(.004); kb=db<1e29 and db<d2*1.004 and (db<dd*1.012 or dd>9e5) and e1>f(.004)
+            ka=ka and lo<=da<hi; kb=kb and lo<=db<hi # lo,hi: この奥行きの縁だけを重ねる
             if not (ka or kb): continue
             F[0]=F[1]=F[2]=F[3]=0; full=NK.shape[0]>1 and ((ka and not kb and NK[y,x]&2) or (kb and not ka and NK[y,x]&1)) # もう1枚に写っていない所(人のかげ・画の外)では、写っているほうだけで縁を作る(地平線のぼけが、段になって欠けた)
             for k in range(2):
@@ -397,6 +398,98 @@ def _ground(o,K,D,of,V): # 前後どちらの静止画でも隠れている地�
             if K[y,x]:
                 for c in range(nc): o[y,x,c]=V[k,c]
                 k+=1
+@njit(**FM)
+def _rows(o,C,V): # 人のかげで、どちらの静止画にも写っていない遠くの地面と地平線(C=2)を、同じ行の、写っている遠く(C=1)の色でつなぐ
+    h,w,nc=o.shape
+    for y in prange(h):
+        n=0; e=np.zeros((400,2),np.int64); x=0
+        while x<w and n<400: # 写っている遠くの、続いている所
+            if C[y,x]!=1: x+=1; continue
+            a=x
+            while x<w and C[y,x]==1: x+=1
+            if x-a>=12: e[n,0]=a; e[n,1]=x; n+=1
+        if n==0: continue
+        cl=np.zeros(nc,np.float32); cr=np.zeros(nc,np.float32); x=0; k=0
+        while x<w:
+            if C[y,x]!=2: x+=1; continue
+            a=x
+            while x<w and C[y,x]==2: x+=1
+            while k<n and e[k,1]<=a: k+=1
+            L=k-1; Rr=k if k<n else -1 # 左と右の、いちばん近い所
+            for c in range(nc): cl[c]=0; cr[c]=0
+            if L>=0:
+                j1=e[L,1]-2; j0=max(e[L,0],j1-24)
+                for c in range(nc):
+                    for j in range(j0,j1): cl[c]+=o[y,j,c]
+                    cl[c]/=j1-j0
+            if Rr>=0:
+                j0=e[Rr,0]+2; j1=min(e[Rr,1],j0+24)
+                for c in range(nc):
+                    for j in range(j0,j1): cr[c]+=o[y,j,c]
+                    cr[c]/=j1-j0
+            for i in range(a,x):
+                p=1./(i-e[L,1]+12.)**2 if L>=0 else 0.; q=1./(e[Rr,0]-i+12.)**2 if Rr>=0 else 0.; t=1./(p+q)
+                for c in range(nc): o[y,i,c]=(p*cl[c]+q*cr[c])*t
+                V[y,i]=1
+@njit(**FM)
+def _state(U,V,D,D2,zn,S): # 1枚の静止画から見た、その画素: 0 何もない 1 手前 2 遠くの地面 3 空 4 遠くの縁(地平線のぼけ) 5 手前の毛のうしろ 6 引きのばした所 7 小さな裂け目 8 画の外
+    h,w=D.shape
+    for y in prange(h):
+        a=0; b=w-1
+        while a<w and D[y,a]>1e29: a+=1
+        while b>=0 and D[y,b]>1e29: b-=1
+        for x in range(w):
+            u=U[y,x]; d=D[y,x]
+            if x<a or x>b: S[y,x]=8
+            elif d>1e29: S[y,x]=0
+            elif u>SH*.5: S[y,x]=1 if d<zn else 7 if u>SH*1.5 else 6
+            elif u<-1e7: S[y,x]=5 if D2[y,x]<zn else 4 if D2[y,x]<1e29 else 3
+            elif u<2 or u>w-2 or V[y,x]<2 or V[y,x]>h-2: S[y,x]=8
+            else: S[y,x]=1 if d<zn else 2 if d<9e5 else 5 if D2[y,x]<zn else 3
+@njit(**FM)
+def _top(S,T): # 1枚の静止画の中で、空のすぐ下に遠くの地面(か、そのぼけた縁)がある行。その静止画だけで見た、本当の地平線
+    h,w=S.shape
+    for x in prange(w):
+        T[x]=1e9
+        for y in range(0,h-9):
+            if S[y,x]==3 and (S[y+1,x]==4 or S[y+1,x]==2):
+                k=0
+                for j in range(y+1,y+9):
+                    if S[j,x]==2 or S[j,x]==4 or S[j,x]==7: k+=1
+                if k==8: T[x]=y+1; break
+def skyline(S): # 列ごとの地平線の行。見えない列は、左右の見えている列からつなぐ
+    w=S.shape[1]; t=np.empty(w); _top(S,t); x=np.nonzero(t<1e8)[0]
+    if len(x)<80: return np.full(w,1e9)
+    y=t[x]; k=np.ones(len(x),bool)
+    for e in (60.,30.,24.):
+        c=np.polyfit(x[k]/w,y[k],1); k=np.abs(np.polyval(c,x/w)-y)<e
+        if k.sum()<80: return np.full(w,1e9)
+    return np.interp(np.arange(w),x[k],y[k])+4.
+@njit(**FM)
+def _unsky(S,D,HL): # 自分の地平線より下に見えている空は、人のかげで地面が抜けた所。「何もない」にもどす
+    h,w=D.shape
+    for y in prange(h):
+        for x in range(w):
+            if S[y,x]==3 and y>HL[x]: S[y,x]=0; D[y,x]=1e30
+@njit(**FM)
+def _class(A,B,R,D,zn,C):
+    h,w=D.shape
+    for y in prange(h):
+        for x in range(w):
+            a=A[y,x]; b=B[y,x]; d=D[y,x]
+            if d<zn: C[y,x]=0
+            elif (a==2 and (R[y,x]>=.5 or b!=2)) or b==2 or a==4 or b==4: C[y,x]=1
+            elif (a==3 and (b==3 or b==8)) or (b==3 and a==8): C[y,x]=1
+            elif (a==7 or b==7) and d<9e5: C[y,x]=3
+            else: C[y,x]=2
+def rows(o,A,B,R,D,zn):
+    C=np.empty(D.shape,np.uint8); _class(A,B,R,D,zn,C); n=cv2.resize((C==0).astype(np.uint8),(W//4,H//4),interpolation=cv2.INTER_NEAREST); q=np.ones((13,13),np.uint8); n=cv2.resize(cv2.erode(cv2.dilate(n,q),q),(W,H),interpolation=cv2.INTER_NEAREST); C[(C==2)&(n>0)&(D>1e29)]=0 # 体の中の細いすき間は、体の色のまま
+    C[(cv2.dilate((C==2).astype(np.uint8),np.ones((3,11),np.uint8))>0)&(C==1)]=2; V=np.zeros(C.shape,np.uint8); g=o.copy(); _rows(g,C,V)
+    if V.any(): k=V.astype(np.float32); m=np.maximum(cv2.GaussianBlur(k,(1,9),0,sigmaY=1.6),1e-4); g=cv2.GaussianBlur(g*k[...,None],(1,9),0,sigmaY=1.6)/m[...,None]; e=np.clip((np.maximum(np.abs(g[...,3]-o[...,3]),np.abs(g[...,1]-o[...,1])/(np.maximum(o[...,1],g[...,1])+.02))-.05)/.10,0,1)*k; o+=(g-o)*cv2.GaussianBlur(e,(0,0),1.2)[...,None]*k[...,None]
+def far_state(m0,m1,m2,zn):
+    r=[]
+    for m,q in zip((m0,m1),m2): S=np.empty((H,W),np.uint8); _state(*m,q[2],zn,S); _unsky(S,m[2],skyline(S)); r.append(S)
+    return r
 def ground(o,K,D):
     n=np.count_nonzero(K,axis=1); of=np.r_[0,np.cumsum(n)]
     if of[-1]==0: return
@@ -590,7 +683,7 @@ def calm(v,p,n,hp,hn,k): # 止まっているものが急に動き出すとき�
 E0=np.zeros((1,1,3),np.float32); NK0=np.zeros((1,1),np.uint8)
 def unseen(m,f,b): U,V,D=m; return ((f|(D>1e29)|((U>-1e7)&((U<2)|(U>W-2)|(V<2)|(V>H-2)))).astype(np.uint8)*b).astype(np.uint8) # この静止画には写っていない所(人のかげ・画の外)に、目じるし b
 class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景。live(P,t) → その瞬間のゆれ
-    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,lim=0,mir=False,gr=False,nk=False,**k): s.nk=nk; s.mir=bool(mir); s.gr=gr or 'GRALL' in os.environ; s.lim=lim; s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
+    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,lim=0,mir=False,gr=False,nk=0,**k): s.nk=nk; s.mir=bool(mir); s.gr=gr or 'GRALL' in os.environ; s.lim=lim; s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
     def key(s,i):
         if i not in s.c:
             for j in list(s.c):
@@ -628,12 +721,15 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
             else: z0=L(K.P,tk); e=np.ascontiguousarray(e-z0,np.float32); ed=np.ascontiguousarray(L(K.P,t+hd)-z0,np.float32)
             _move(K.P,D,v0,v1,e,np.array([0.,0.,0.] if still else [k0,h10,h11]),M,float(f),sh,zo,K.I,K.em,*s.g); _raster(*s.g,K.fr,*m,*m2,5.5,s.mir); _move(K.P,D,v0,v1,ed,np.array([0.,0.,0.] if still else [kd,g10,g11]),Md,float(fd),shd,zo,K.I,K.em,*s.gd); q=np.s_[PD:-PD,PD:-PD]; np.subtract(s.gd[0][q],s.g[0][q],out=vl[...,0]); np.subtract(s.gd[1][q],s.g[1][q],out=vl[...,1]); vl*=2; vl[K.em>0]=0
         dA=A.rims(h01,True); dB=B.rims(1-h01,False) # いちばん近い静止画からの、手前の面の動き(画素)
-        ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; gr=(s.mir or s.gr) and not still and not os.environ.get('NOGR'); fa,fb=(m0[0]>SH*.5,m1[0]>SH*.5) if gr or s.nk else (None,None); NK=unseen(m0,fa,1)|unseen(m1,fb,2) if s.nk and not still and nc==4 and 'NOGR' not in os.environ else NK0; hd_=((fa|(m0[2]>1e29))&(fb|(m1[2]>1e29))&(fa|fb)).astype(np.uint8) if gr else None; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,s.far,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
+        ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; gr=(s.mir or s.gr) and not still and not os.environ.get('NOGR'); fa,fb=(m0[0]>SH*.5,m1[0]>SH*.5) if gr or s.nk else (None,None); s.st=far_state(m0,m1,s.m2,float(s.nk)) if s.nk and not still and nc==4 and 'NOGR' not in os.environ else None; NK=NK0 if s.st is None else unseen(m0,fa,1)|unseen(m1,fb,2); hd_=((fa|(m0[2]>1e29))&(fb|(m1[2]>1e29))&(fa|fb)).astype(np.uint8) if gr else None; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,s.far,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
         if ho.sum(): fill(s.o,ho)
         if not still and s.rl: relight(s.o,A.im,B.im,m0,m1,R,Q,G,(1-u)**2*(1+2*u),h01,*((s.rl,1-float(ss(8.,24.,min(dA,dB)))) if s.rl is not True else ()))
         if gr: ground(s.o,hd_,np.where(R>=.5,m0[2],m1[2])) # 前後どちらでも隠れている地面
         if not still: _seam1(*m0[:2],*m1[:2],R,s.E,ho)
-        if nc==4: _fringe(s.o,A.im,B.im,m0[2],*s.m2[0],m1[2],*s.m2[1],R,(1-u)**2*(1+2*u),h01,*s.vl,s.vo,s.do,NK)
+        if nc==4:
+            fr=lambda N,lo,hi: _fringe(s.o,A.im,B.im,m0[2],*s.m2[0],m1[2],*s.m2[1],R,(1-u)**2*(1+2*u),h01,*s.vl,s.vo,s.do,N,lo,hi)
+            if NK is NK0: fr(NK,0.,1e30)
+            else: fr(NK,s.nk,1e30); rows(s.o,*s.st,R,np.where(R>=.5,m0[2],m1[2]),s.nk); fr(NK0,0.,s.nk) # 遠くの縁 → 人のかげの地平線をつなぐ → 手前の縁(毛)
         if not still: of=np.r_[0,np.cumsum(ho)]; of[-1] and _seam2(s.o,s.E,ho,of,np.empty((of[-1],nc),np.float32)) # すけた縁を重ねてからなじませる(先にやると輪郭の内側に細い線が出る)
         if s.dof and not still: s.feather()
         TV=np.zeros((-(-H//32),-(-W//32),2),np.float32); _tiles(s.vo,TV); s.fast=float(np.hypot(TV[...,0],TV[...,1]).max())
