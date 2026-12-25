@@ -54,7 +54,7 @@ class Climb: # 132〜141秒
     def __call__(s,t):
         o=s.S.frame(t); a=s.S.o[...,3]; shafts(o,W*.80,-H*.45,0.,1.5,(1.,.86,.52),dec=.984,n=100,M=cv2.resize(np.maximum(o.mean(-1)-.28,0)*(1-np.clip(a,0,1)),(W//8,H//8),interpolation=cv2.INTER_AREA)[...,None]*1.6,near=np.clip(a,0,1)); dust(o,t,180,6,(1.,.90,.58),amp=.20,r=(1.2,9.),v=(10.,-3.)); return finish(o,int(t*24),ev=.50,con=1.60,sat=1.30,vig=.40,tint=(1.05,1.,.88),bl=.08,hal=.04,thr=.9)
 class Fur: # 141〜153秒: 母の毛をにぎる子の手
-    def __init__(s): s.S=Seq('fur',[140.8,144.,147.,150.,153.4],bg=s.bg,live=s.live,back=90.,margin=64,sheet=7); s.P=Pano(8); r=np.random.default_rng(12); n=46; s.d=(r.uniform(-200,4200,n),r.uniform(-200,1900,n),r.uniform(45,150,n)**1.0,r.lognormal(-.2,.7,n),r.uniform(0,6.28,(n,2)),r.random(n))
+    def __init__(s): s.S=Seq('fur',[140.8,144.,147.,150.,153.4],bg=s.bg,live=s.live,back=90.,margin=64,sheet=7,soft=3); s.P=Pano(8); r=np.random.default_rng(12); n=46; s.d=(r.uniform(-200,4200,n),r.uniform(-200,1900,n),r.uniform(45,150,n)**1.0,r.lognormal(-.2,.7,n),r.uniform(0,6.28,(n,2)),r.random(n))
     def live(s,P,t): # 息づかいと、登るときのゆれ(cm)
         b=np.sin(2*np.pi*t/3.4); g=np.sin(2*np.pi*t/1.7+.6); d=np.zeros_like(P); k=np.clip((3.2-P[...,2])/6.,0,1); d[...,2]=.055*b*k+.02*g; d[...,1]=.045*g+.02*np.sin(P[...,0]*.5+t*2.1)*k; d[...,0]=.03*np.sin(2*np.pi*t/3.4+1.)+.02*np.sin(P[...,1]*.6+t*2.6)*k; return d.astype(np.float32)
     def bg(s,M,f,t):
