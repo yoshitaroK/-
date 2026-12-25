@@ -18,11 +18,12 @@ def steps(n):
 def build(n,out,s=1):
     P,ny,nx=grid(n,s); X,Y=P[:,0],P[:,1]; Q=np.c_[X,Y,0*X]; far=np.hypot(X,Y-(-.56 if n=='print' else 0)); k=lambda d: np.clip(1.6-far/d,0,1)
     if n=='mud': g=.030*noise(Q*.16,1)+.012*noise(Q*.55,2)+.0045*fbm(Q,2.6,3,3)*k(30)+.0016*fbm(Q,14.,3,5)*k(12); lv=-.004; a=(Q[:,:2]-np.array(MUD['P'])); d=np.array(MUD['d']); q_=a@np.array([-d[1],d[0]])+.5*noise(np.c_[a@d*.35,0*X,0*X],8); pm=np.exp(-(q_/1.15)**4); rb=np.clip((-q_-.42)/.75,0,1)*np.clip((8.5+q_)/3.5,0,1); g=g*(1-.82*pm)*(1-.55*rb)+.0085*pm-.003*(1-pm)-.0135*rb*(1-pm*.6) # 右手は浅い水ぎわ。歩く姿が映る
-    if n=='ash': g=.05*noise(Q*.10,1)+.018*noise(Q*.45,2)+.005*fbm(Q,3.,3,3)*k(40)+.0016*fbm(Q,22.,3,5)*k(14); lv=-9
+    base=0. # 大きな起伏。足の下でも残す(消すと、跡がまわりより高くなってしまう)
+    if n=='ash': base=.05*noise(Q*.10,1)+.018*noise(Q*.45,2); g=base+.005*fbm(Q,3.,3,3)*k(40)+.0016*fbm(Q,22.,3,5)*k(14); lv=-9
     if n=='print': g=.0035*noise(Q*6,1)+.0016*fbm(Q,22.,4,2)+.0006*fbm(Q,110.,3,7); lv=-.0125
     if n in ('ash','print'): # 雨つぶの跡
         r=np.random.default_rng(4); m=dict(ash=14000,print=900)[n]; A=r.uniform([-7,2.5],[7,14],(m,2)) if n=='ash' else r.uniform([-.42,-.34],[.42,.36],(m,2)); R=r.uniform(.006,.016,m) if n=='ash' else r.uniform(.0022,.0062,m); from scipy.spatial import cKDTree; T=cKDTree(A); d,i=T.query(Q[:,:2],k=3); 
         for j in range(3): q=d[:,j]/R[i[:,j]]; g+=R[i[:,j]]*(-.20*np.clip(1-q*q,0,1)+.10*np.exp(-((q-1.12)/.22)**2))*(.6 if n=='print' else 1.)
     D=press(X,Y,steps(n)); flat=np.clip(1+D/.012,0,1) if n!='mud' else np.clip(1+D/.02,.2,1); q=np.arange(ny*nx).reshape(ny,nx); F=np.stack([q[:-1,:-1],q[:-1,1:],q[1:,1:],q[1:,:-1]],-1).reshape(-1,4)
-    l,t,f=CAM[n]; np.savez(out,V0=np.c_[X,Y,g].astype(np.float32),V=np.c_[X,Y,g*flat+D].astype(np.float32),F=F,D=D.astype(np.float32),cam=np.r_[l,t,f],level=lv); print(n,ny,nx,len(P))
+    l,t,f=CAM[n]; np.savez(out,V0=np.c_[X,Y,g].astype(np.float32),V=np.c_[X,Y,base+(g-base)*flat+D].astype(np.float32),F=F,D=D.astype(np.float32),cam=np.r_[l,t,f],level=lv); print(n,ny,nx,len(P))
 if __name__=='__main__': build(sys.argv[1],sys.argv[2],float(sys.argv[3]))
