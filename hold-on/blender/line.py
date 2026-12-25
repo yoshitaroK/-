@@ -33,7 +33,7 @@ def main(sc,out,t,tp=None,tn=None):
         for n,k,sd in (('a',FULL,5),('b',OLD+[OLD[0],OLD[4]],3),('c',SEG['mix'],9)): put(n,k,sd,wind=(.04,.08))
     if sc in ('line4','line5'):
         for n,k,sd in (('a',FULL,5),('b',OLD+[OLD[0],OLD[4]],3),('c',SEG['mix'],9)):
-            V,F,C,x,M=seg(n,k,sd,t,wind=(.06,.10)); V=V-np.array([x.min(),0,0]); o.update({f'{n}_V':V.astype(np.float32),f'{n}_F':F,f'{n}_C':C[:,:4],f'{n}_dn':np.zeros_like(V,np.float16),f'{n}_dp':np.zeros_like(V,np.float16)}); o[n+'_L']=x.max()-x.min()+.70
+            V,F,C,x,M=seg(n,k,sd,t,wind=(.06,.10)); V=V-np.array([x.min(),0,0]); o.update({f'{n}_T':C[:,4],f'{n}_V0':seg(n,k,sd,0.,wind=(.06,.10))[0].astype(np.float32),f'{n}_V':V.astype(np.float32),f'{n}_F':F,f'{n}_C':C[:,:4],f'{n}_dn':np.zeros_like(V,np.float16),f'{n}_dp':np.zeros_like(V,np.float16)}); o[n+'_L']=x.max()-x.min()+.70
         ins=[]; r=np.random.default_rng(2)
         for i,(x0,x1) in ({'line4':[(0,(-95,130))],'line5':[(0,(-60,90)),(1,(-90,120)),(2,(-130,160)),(3,(-190,220)),(4,(-270,300)),(5,(-390,420)),(6,(-560,590)),(7,(-820,850)),(8,(-1100,1100))]}[sc]): # 稜線ごとに、列を曲がりにそって並べる
             X=np.linspace(x0,x1,6000); Y=cy(i,X); s=np.r_[0,np.cumsum(np.hypot(np.diff(X),np.diff(Y)))]; ps=[0.]; ns=[]
