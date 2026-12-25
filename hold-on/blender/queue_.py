@@ -6,7 +6,7 @@ $H/pause があれば新しい仕事を始めない。$H/yield を作ると、�
 import os,sys,subprocess,time,glob,resource; D=os.path.dirname(os.path.abspath(__file__)); HB=os.environ.get('HB','/tmp/claude-0/s/475846330181/scratchpad/h')+'/'
 SP={'hand':['run_hand.py'],'embrace':['run_embrace.py'],'embraceH':['run_embrace.py','hi'],'home':['run_home.py']}
 PF={'embrace':'embr_A','home':'hand_H','hand':'hand_[AB]'}; EH=['175.6','176.5','178.5','181']
-ALL=dict(hand=32,embrace=30,embraceH=4,home=15,names=4,rest=5,fire=3,fur=5,climb=13,stand=12,sav=12,canopy=4,line1=7,line2=9,line3=4,line4=4,line5=9,mud=2,ash=2,print=13,wmud=36,wash=96) # 場面ごとの枚数
+ALL=dict(hand=32,embrace=31,embraceH=4,home=15,names=4,rest=5,fire=3,fur=5,climb=13,stand=12,sav=12,canopy=4,line1=7,line2=9,line3=4,line4=4,line5=9,mud=2,ash=2,print=13,wmud=36,wash=96) # 場面ごとの枚数
 MEM=dict(hand=10.9,embrace=6.4,embraceH=10.9,home=10.9,line4=7.4,line5=7.4) # 使うメモリ(GB)
 DEF,CM,CAP=6.2,4.4,14.8; VM=4.; CRF=os.environ.setdefault('CRF','34')
 def count(g):
