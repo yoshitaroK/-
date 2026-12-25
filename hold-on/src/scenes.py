@@ -1,7 +1,7 @@
 """洞窟(rest)・立ち上がる(stand)・肌の上の手(reach, held)・手をつなぐ列(line1〜5)・最後の手(home)・終わり(end)"""
 from outdoor import *; from fx import *; from plates import Plates; from plains import zoom,vn,R256; from forest import fogm; from lake import Lake
 class Rest: # 81〜93秒
-    def __init__(s): s.S=Seq('rest',[80.8,84.2,90.6,92.,93.4],back=300.); yy,xx=np.mgrid[0:H//8,0:W//8].astype(np.float32); x,y=xx/(W/8),yy/(H/8); d=((x+.05)*.52-(y+.12)*.60); l=(x+.05)*.75+(y+.12)*.66; s.m=(np.exp(-(d/(.13+.24*l))**2)*np.exp(-l*.9)*ss(-.05,.25,l)).astype(np.float32)
+    def __init__(s): s.S=Seq('rest',[80.8,84.2,90.6,92.,93.4],back=300.,soft=7,dof=(102.5,(.20,-.02,.10))); yy,xx=np.mgrid[0:H//8,0:W//8].astype(np.float32); x,y=xx/(W/8),yy/(H/8); d=((x+.05)*.52-(y+.12)*.60); l=(x+.05)*.75+(y+.12)*.66; s.m=(np.exp(-(d/(.13+.24*l))**2)*np.exp(-l*.9)*ss(-.05,.25,l)).astype(np.float32)
     def __call__(s,t):
         o=s.S.frame(t); n=np.empty((H//8,W//8),np.float32); noise2(n,t*.045,t*.02,.011,.013,RN); m=s.m*(.25+1.25*np.clip(n*1.7-.35,0,1)); addw(o,cv2.resize(m.astype(np.float32),(W,H),interpolation=cv2.INTER_CUBIC),np.array([1.,.77,.50],np.float32)*.050); dust(o,t,300,11,(1.,.80,.54),amp=.30,r=(1.3,6.5),v=(5.,3.),wt=s.m*2.2,life=11.)
         return finish(o,int(t*24),ev=.42+ev(fade(t,80.9,82.6,92.2,93.)),con=1.22,sat=1.04,vig=.46,gr=.014,bl=.06,hal=.03,thr=1.)

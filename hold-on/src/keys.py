@@ -98,12 +98,23 @@ def _raster(X,Y,Z,Fr,U,V,D,U2,V2,D2,lim): # 格子を張り直す。U,V: もと�
                 xa=X[j,i]; xb=X[j,i+1]; xc=X[j+1,i]; xd=X[j+1,i+1]; xn=min(xa,xb,xc,xd); xx=max(xa,xb,xc,xd)
                 if xx<.5 or xn>WW-.5: continue
                 za=Z[j,i]; zb=Z[j,i+1]; zc=Z[j+1,i]; zd=Z[j+1,i+1]; zn=min(za,zb,zc,zd); zx=max(za,zb,zc,zd)
-                fl=0.; big=xx-xn>lim or mx-mn>lim; fr=lay and (Fr[j,i] or Fr[j,i+1] or Fr[j+1,i] or Fr[j+1,i+1])
+                fl=0.; uf=vf=-1.; big=xx-xn>lim or mx-mn>lim; fr=lay and (Fr[j,i] or Fr[j,i+1] or Fr[j+1,i] or Fr[j+1,i+1])
                 if fr and big and (zx>=9e5 or zx>zn*1.012 or xx-xn>9. or mx-mn>9.): continue
                 if zn<9e5 and zx>=9e5: # 物の縁と、何もない所のさかい
                     if big: continue
                     za=zb=zc=zd=zn
-                elif big and zn<9e5 and (zx>zn*1.012 or xx-xn>9. or mx-mn>9.): fl=SH*2 if xx-xn<64. and mx-mn<64. else SH; za=zb=zc=zd=zx*1.002 # 引きのばされて、奥行きも続いていない所。ほかに何も写っていないときだけ使う
+                elif big and zn<9e5 and (zx>zn*1.012 or xx-xn>9. or mx-mn>9.): # 引きのばされて、奥行きも続いていない所。ほかに何も写っていないときだけ使う
+                    fl=SH*2 if xx-xn<64. and mx-mn<64. else SH; kf=0; kn=0; uf=-1.
+                    if zx>zn*1.012: # うしろの面の色で埋める(手前の色が、くしの歯のようにのびないように)
+                        a=za; b_=za
+                        if zb>a: a=zb; kf=1
+                        if zc>a: a=zc; kf=2
+                        if zd>a: a=zd; kf=3
+                        if zb<b_: b_=zb; kn=1
+                        if zc<b_: b_=zc; kn=2
+                        if zd<b_: b_=zd; kn=3
+                        uf=2.*(i-PD)+.5+2*(kf&1)+3*((kf&1)-(kn&1)); vf=2.*(j-PD)+.5+2*(kf>>1)+3*((kf>>1)-(kn>>1))
+                    za=zb=zc=zd=zx*1.002
                 if fl==0 and abs(xd-xb-xc+xa)+abs(yd-yb-yc+ya)<.06: # ほとんどの所はそろった四角。まとめて張る
                     ex=xb-xa; ey=yb-ya; gx=xc-xa; gy=yc-ya; ar=ex*gy-gx*ey
                     if abs(ar)<1e-6: continue
@@ -123,6 +134,7 @@ def _raster(X,Y,Z,Fr,U,V,D,U2,V2,D2,lim): # 格子を張り直す。U,V: もと�
                     x0,Y0,z0,u0,v0=xa,ya,za,2.*(i-PD)+.5,2.*(j-PD)+.5
                     if t==0: x1,Y1,z1,u1,v1=xb,yb,zb,u0+2,v0; x2,Y2,z2,u2,v2=xd,yd,zd,u0+2,v0+2
                     else: x1,Y1,z1,u1,v1=xd,yd,zd,u0+2,v0+2; x2,Y2,z2,u2,v2=xc,yc,zc,u0,v0+2
+                    if fl>0 and uf>0: u0=u1=u2=uf; v0=v1=v2=vf
                     ar=(x1-x0)*(Y2-Y0)-(x2-x0)*(Y1-Y0)
                     if abs(ar)<1e-7: continue
                     iv=1/ar; p0=max(y0,int(np.ceil(min(Y0,Y1,Y2)-.501))); p1=min(y1-1,int(np.floor(max(Y0,Y1,Y2)-.499))); q0=max(0,int(np.ceil(min(x0,x1,x2)-.501))); q1=min(WW-1,int(np.floor(max(x0,x1,x2)-.499)))
@@ -363,8 +375,13 @@ def _blur(o,V,D,T,out): # 半開きのシャッター(180度)ぶん、動いた�
                 u=f*(1. if d<=vq else max(0.,1-(d-vq)))/(2*vq)+g*(1. if d<=vp else max(0.,1-(d-vp)))/(2*vp); u*=m/n; ws+=u
                 for c in range(nc): S[c]+=o[j,i,c]*u
             for c in range(nc): out[y,x,c]=S[c]/ws
+def settle(z,dn,dp): # ピントの外れた輪郭では、奥行きが画素ごとにばらつく。なめらかな輪郭にそろえ、動きもその面のものにする
+    q=np.ascontiguousarray(z,np.float32)
+    for _ in range(6): q=cv2.medianBlur(q,5)
+    bad=np.abs(z/q-1)>.012; D=np.dstack([dn,dp]).astype(np.float32); M=np.dstack([cv2.medianBlur(cv2.medianBlur(np.ascontiguousarray(D[...,c]),5),5) for c in range(6)]); D[bad]=M[bad]; return np.where(bad,q,z).astype(np.float32),np.ascontiguousarray(D[...,:3]),np.ascontiguousarray(D[...,3:])
 class Key:
-    def __init__(s,path,back=330.,margin=48,sheet=0): # back: 何もない所の奥行き(cm) sheet: 毛並みのように細かいものを、なめらかな1枚の布として動かす(ならす幅、半分の画の画素)
+    def __init__(s,path,back=330.,margin=48,sheet=0,soft=0): # soft: ピントの外れた輪郭のにじみの幅(半分の画の画素)。にじみごと手前の面と動かす
+        # back: 何もない所の奥行き(cm) sheet: 毛並みのように細かいものを、なめらかな1枚の布として動かす(ならす幅、半分の画の画素)
         d=np.load(path); c=d['cam']; im=d['rgb'].astype(np.float32); q=W/c[17]; s.M=c[:16].reshape(4,4); s.f=c[16]*q; s.sx,s.sy=c[19]*q,c[20]*q; s.im=im if im.shape[1]==W else np.maximum(cv2.resize(im,(W,H),interpolation=cv2.INTER_CUBIC),0)
         R=lambda a,i=cv2.INTER_NEAREST: a if a.shape[1]==W//2 else cv2.resize(a,(W//2,H//2),interpolation=i)
         z=d['z'].copy(); dn=d['dn'].astype(np.float32); dp=d['dp'].astype(np.float32)
@@ -379,13 +396,15 @@ class Key:
             for q in (sheet,sheet*4,sheet*16): # 細かい所から順に、まだ埋まっていない所を広いならしで埋める
                 n=max(1,int(q//6)); sz=(W//2//n,H//2//n); f=lambda a: cv2.GaussianBlur(cv2.resize(a,sz,interpolation=cv2.INTER_AREA) if n>1 else a,(0,0),q/n); g=lambda a: cv2.resize(a,(W//2,H//2),interpolation=cv2.INTER_LINEAR) if n>1 else a; w=g(f(k0)); v=np.dstack([g(f(X[...,c]*k0)) for c in range(7)])/np.maximum(w,1e-4)[...,None]; t=np.clip(w/.25,0,1)*(1-Wt); Y+=v*t[...,None]; Wt+=t
             Y+=(1-Wt)[...,None]*((X*k0[...,None]).sum((0,1))/max(k0.sum(),1)); ws=cv2.GaussianBlur(sk.astype(np.float32),(0,0),1.)[...,None]*(sk>0)[...,None]; Xm=np.dstack([cv2.medianBlur(X[...,c].copy(),3) for c in range(7)]); Y=Y*(1-ws)+Xm*ws; s.sk=sk; z=Y[...,0]; dn=Y[...,1:4].copy(); dp=Y[...,4:7].copy(); no=np.zeros_like(no); s.em[:]=0
-        m3=lambda q: cv2.medianBlur(np.ascontiguousarray(q,np.float32),3); z,dn,dp=m3(z),m3(dn),m3(dp); s.im=np.ascontiguousarray(s.im,np.float32); s.op=np.ones(z.shape,np.uint8) if s.im.shape[2]==3 else (s.im[...,3].reshape(H//2,2,W//2,2).min((1,3))>.99).astype(np.uint8); s.op=np.ones_like(s.op) if sheet else s.op; s.z=z.astype(np.float32); s.no=no; s.dn=np.ascontiguousarray(dn,np.float32); s.dp=np.ascontiguousarray(dp,np.float32); s.I=None
+        m3=lambda q: cv2.medianBlur(np.ascontiguousarray(q,np.float32),3); z,dn,dp=m3(z),m3(dn),m3(dp); s.nr=soft or 2
+        if soft: z,dn,dp=settle(z,dn,dp)
+        s.im=np.ascontiguousarray(s.im,np.float32); s.op=np.ones(z.shape,np.uint8) if s.im.shape[2]==3 else (s.im[...,3].reshape(H//2,2,W//2,2).min((1,3))>.99).astype(np.uint8); s.op=np.ones_like(s.op) if sheet else s.op; s.z=z.astype(np.float32); s.no=no; s.dn=np.ascontiguousarray(dn,np.float32); s.dp=np.ascontiguousarray(dp,np.float32); s.I=None
     def rim(s): # 動きのちがう面のさかい目のまわりは、色がまざっている。もう1枚にきれいに写っていれば、そちらを使う(背景のない切り抜きの画には使わない)
         if s.em.mean()>.002: return
         S=np.zeros(s.z.shape,np.uint8); _rim(s.z,s.dn,s.dp,s.em,float(s.f),S)
         s.cf[cv2.dilate(S,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))>0]*=.003
     def ready(s): # 奥行きを直しおえてから、1回だけ
-        if s.I is None: s.I=np.empty(s.z.shape,np.int32); _near(s.z,2,s.I); w=s.z.shape[1]; s.cf=np.where((s.I!=np.arange(s.I.size,dtype=np.int32).reshape(s.I.shape))&~s.no,.04,1.).astype(np.float32); _split(s.z,s.dn,s.dp,s.em,float(s.f),s.I,s.cf); s.rim(); s.P=np.ascontiguousarray(world(s),np.float32); s.fr=np.pad(((s.op==0)&(s.em==0)).astype(np.uint8),PD,mode='edge'); s.still=max(float(np.abs(s.dn).max()),float(np.abs(s.dp).max()))<1e-7
+        if s.I is None: s.I=np.empty(s.z.shape,np.int32); _near(s.z,s.nr,s.I); w=s.z.shape[1]; s.cf=np.where((s.I!=np.arange(s.I.size,dtype=np.int32).reshape(s.I.shape))&~s.no,.04,1.).astype(np.float32); _split(s.z,s.dn,s.dp,s.em,float(s.f),s.I,s.cf); s.rim(); s.P=np.ascontiguousarray(world(s),np.float32); s.fr=np.pad(((s.op==0)&(s.em==0)).astype(np.uint8),PD,mode='edge'); s.still=max(float(np.abs(s.dn).max()),float(np.abs(s.dp).max()))<1e-7
         return s
 def world(K): h,w=H//2,W//2; u=(np.arange(w,dtype=np.float32)+.5)*2-W/2+K.sx; v=(np.arange(h,dtype=np.float32)+.5)*2-H/2-K.sy; P=np.stack([(u[None]/K.f)*K.z,-(v[:,None]/K.f)*K.z,-K.z],-1); Mi=np.linalg.inv(K.M).astype(np.float32); return P@Mi[:3,:3].T+Mi[:3,3]
 def herm(a,b,m0,m1,h,u): return a+(b-a)*(u*u*(3-2*u))+h*(m0*(u-2*u*u+u**3)+m1*(u**3-u*u))
@@ -396,7 +415,7 @@ def slope(p,a,n,hp,hn): # 前後の点から、その点での速さ
     return ((n-a)/hn*hp+(a-p)/hp*hn)/(hp+hn)
 E0=np.zeros((1,1,3),np.float32)
 class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景。live(P,t) → その瞬間のゆれ
-    def __init__(s,name,times,bg=None,live=None,rl=True,**k): s.rl=rl; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
+    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,**k): s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
     def key(s,i):
         if i not in s.c:
             for j in list(s.c):
@@ -416,6 +435,8 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
             T=s.t; n=len(T); h=T[i+1]-T[i]; a0=(slope(A.dp,0*A.dn,A.dn,T[i]-T[i-1],h) if i else A.dn/h)*h; b1=(slope(B.dp,0*B.dn,B.dn,h,T[i+2]-T[i+1]) if i+2<n else -B.dp/h)*h; a0,b1=np.ascontiguousarray(a0,np.float32),np.ascontiguousarray(b1,np.float32); a1=np.empty_like(a0); b0=np.empty_like(a0)
             _fetch(A.P,A.dn,B.M,B.f,np.array([B.sx,B.sy]),B.z,b1,a1); _fetch(B.P,B.dp,A.M,A.f,np.array([A.sx,A.sy]),A.z,a0,b0); m=np.abs(b0-B.dp)<1e-12; b0=np.where(m,-B.dp,b0).astype(np.float32); s.v={i:(a0,a1,b0,b1)}
         return s.v[i]
+    def feather(s): # ピントの外れた面の輪郭を、静止画と同じくらいぼかす。dof: (ぼけの係数, ピントの合う点)
+        k,F=s.dof; M=s.cam[0]; zf=float(np.linalg.norm(M[:3,:3]@np.array(F)+M[:3,3])); el=lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n)); z=cv2.erode(s.do,el(9)); m=((s.E.reshape(H//2,2,W//2,2).max((1,3))>0)&(k*np.abs(z-zf)/(z*zf)>3.5)&(z<1e5)).astype(np.float32); m=cv2.GaussianBlur(cv2.dilate(m,el(9)),(0,0),1.6); m=cv2.resize(m,(W,H),interpolation=cv2.INTER_LINEAR)[...,None]; s.o[:]=s.o*(1-m)+cv2.GaussianBlur(s.o,(0,0),2.8)*m
     def frame(s,t,zx=1.,ox=0.,oy=0.):
         T=s.t; n=len(T); i=int(np.clip(np.searchsorted(T,t,side='right')-1,0,max(0,n-2))); u=float(np.clip((t-T[i])/(T[i+1]-T[i]),0,1)) if n>1 else 0.; A=s.key(i).ready(); B=s.key(min(i+1,n-1)).ready(); nc=A.im.shape[2]; M,f,sh=s.camera(i,u); s.cam=(M,f)
         if s.o is None or s.o.shape[2]!=nc: s.o=np.empty((H,W,nc),np.float32); g=(H//2+2*PD,W//2+2*PD); s.g=[np.empty(g,np.float32) for _ in range(3)]; s.m=[[np.empty((H,W),np.float32) for _ in range(3)] for _ in range(2)]; s.w=[np.empty((H,W),np.float32) for _ in range(3)]; s.gd=[np.empty(g,np.float32) for _ in range(3)]; s.vl=[np.zeros((H//2,W//2,2),np.float32) for _ in range(2)]; s.vo=np.zeros((H//2,W//2,2),np.float32); s.do=np.zeros((H//2,W//2),np.float32); s.E=np.zeros((H,W),np.uint8); s.m2=[[np.empty((H,W) if nc==4 else (1,1),np.float32) for _ in range(3)] for _ in range(2)]
@@ -432,6 +453,7 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
         if not still: _seam1(*m0[:2],*m1[:2],R,s.E,ho)
         if nc==4: _fringe(s.o,A.im,B.im,m0[2],*s.m2[0],m1[2],*s.m2[1],R,(1-u)**2*(1+2*u),h01,*s.vl,s.vo,s.do)
         if not still: of=np.r_[0,np.cumsum(ho)]; of[-1] and _seam2(s.o,s.E,ho,of,np.empty((of[-1],nc),np.float32)) # すけた縁を重ねてからなじませる(先にやると輪郭の内側に細い線が出る)
+        if s.dof and not still: s.feather()
         TV=np.zeros((-(-H//32),-(-W//32),2),np.float32); _tiles(s.vo,TV); s.fast=float(np.hypot(TV[...,0],TV[...,1]).max())
         if s.fast>1.3:
             if getattr(s,'o2',None) is None or s.o2.shape!=s.o.shape: s.o2=np.empty_like(s.o)
