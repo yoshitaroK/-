@@ -7,8 +7,8 @@ import os,sys,subprocess,time,glob,resource; D=os.path.dirname(os.path.abspath(_
 SP={'hand':['run_hand.py'],'handx':['run_hand.py','extra'],'embrace':['run_embrace.py'],'embraceH':['run_embrace.py','hi'],'home':['run_home.py']}
 PF={'embrace':'embr_A','home':'hand_H','hand':'hand_[AB]','handx':'hand_[AB]'}; EH=['175.6','176.5','178.5','181']
 ALL=dict(hand=32,handx=35,embrace=31,embraceH=4,home=15,names=4,rest=5,fire=3,fur=5,climb=13,stand=12,sav=12,canopy=4,line1=7,line2=9,line3=4,line4=4,line5=9,mud=2,ash=2,print=13,wmud=36,wash=96) # 場面ごとの枚数
-MEM=dict(hand=10.9,handx=6.4,embrace=6.4,embraceH=10.9,home=10.9,line4=7.4,line5=7.4) # 使うメモリ(GB)
-DEF,CM,CAP=6.2,4.4,14.8; VM=4.; CRF=os.environ.setdefault('CRF','34')
+MEM=dict(hand=10.9,handx=6.4,embrace=6.4,embraceH=10.9,home=10.9,line4=7.4,line5=7.4,rest=8.4) # 使うメモリ(GB)
+DEF,CM,CAP=6.2,4.4,14.8; CMX={'22':6.6}; VM=4.; CRF=os.environ.setdefault('CRF','34')
 def count(g):
     if g.startswith('embrace'): n=sum(os.path.exists(f'{HB}kf/embr_A_{t}.npz') for t in EH); return n if g[-1]=='H' else len(glob.glob(HB+'kf/embr_A_[0-9]*.npz'))-n
     return len(glob.glob(f'{HB}kf/{g}/[0-9]*.npz' if g in ('wmud','wash') else f'{HB}kf/{PF.get(g,g)}_[0-9]*.npz' if g in ('embrace','home','hand','handx') else f'{HB}kf/{g}_*.npz'))
@@ -71,7 +71,7 @@ if __name__=='__main__':
                 if used+m<=CAP and free()>m-.5:
                     out=HB+f'log/{g}.log'; R.append(('k',G,subprocess.Popen(['nice','-n','0',sys.executable]+([f'{D}/{SP[g][0]}']+SP[g][1:] if g in SP else [f'{D}/run.py',g]),env=dict(os.environ,ONE='1',LIM=G if ':' in G else ''),stdout=open(out,'w'),stderr=subprocess.STDOUT,start_new_session=True),time.time(),m,out,count(g))); used+=m
                 else: wait=True
-            s=None if wait else comp(cs,bad) or piece(cs,bad); cm=VM if s and s[0]=='v' else CM
+            s=None if wait else comp(cs,bad) or piece(cs,bad); cm=VM if s and s[0]=='v' else CMX.get(s,CM)
             if s and len(cs)<(1 if ks or G else 2) and used+cm<=CAP and free()>cm-.4:
                 out=HB+f'log/seg{s}.log'; R.append(('c',s,subprocess.Popen(['nice','-n','7' if s[0]=='v' else '0',sys.executable]+([D+'/../tools/export.py',f'av1:{s[1:]}'] if s[0]=='v' else [D+'/../src/shots.py','render',s,s]),cwd=HB,stdout=open(out,'w'),stderr=subprocess.STDOUT,start_new_session=True),time.time(),cm,out,0))
             if not R and not G and not s: idle+=1
