@@ -7,7 +7,7 @@ import os,sys,subprocess,time,glob,resource; D=os.path.dirname(os.path.abspath(_
 SP={'hand':'run_hand.py','embrace':'run_embrace.py','home':'run_home.py'}
 PF={'embrace':'embr_A','home':'hand_H','hand':'hand_[AB]'}
 ALL=dict(hand=32,embrace=32,home=13,names=4,rest=5,fire=3,fur=5,climb=13,stand=12,sav=12,canopy=4,line1=7,line2=9,line3=4,line4=4,line5=9,mud=2,ash=2,print=13,wmud=36,wash=96) # 場面ごとの枚数
-MEM=dict(hand=10.9,embrace=10.9,home=10.9) # 使うメモリ(GB)
+MEM=dict(hand=10.9,embrace=10.9,home=10.9,line4=7.4,line5=7.4) # 使うメモリ(GB)
 DEF,CM,CAP=6.2,4.4,14.8; VM=4.; CRF=os.environ.setdefault('CRF','34')
 def count(g): return len(glob.glob(f'{HB}kf/{g}/[0-9]*.npz' if g in ('wmud','wash') else f'{HB}kf/{PF.get(g,g)}_[0-9]*.npz' if g in ('embrace','home','hand') else f'{HB}kf/{g}_*.npz'))
 def hold(): # 1枚ごとに呼ぶ。止める・ゆずる

@@ -71,9 +71,32 @@ class Mud:
         p=s.p; o=s.o; reveal(p.I[0],p.I[1],s.T,t,o,.16,.22); a_=MUD['v']*(t-MUD['t0'])-s.OFF; r=np.array(MUD['P'])+s.d*a_; X,Y,z=p.px(*r,float(np.interp(a_,s.ga,s.gz))); S=sprite(f'{KF_()}wmud/{int(round((t-MUD["t0"])*24))%36:03d}.npz'); q=S.shape[0]/1400; cx,cy=700*q,1234*q; k=(p.f/z)/(s.f*q/s.dp); hh=int(1.75*p.f/z); w=int(.75*p.f/z)
         j=(s.St<t)&(s.St>t-4.1); mirror(o,p.X,p.Y,p.Z,-.004,S,cx,cy,k,X,Y,max(0,int(Y-.08*hh)),min(H,int(Y+hh*1.1)),max(0,int(X-w*3)),min(W,int(X+w*3)),2.05,s.St[j].astype(np.float32),s.S[j,0].astype(np.float32),s.S[j,1].astype(np.float32),t,R256,1.)
         o=o.copy(); haze(o,p.a,p.z,s.sky,1500.,s.hc); q_,x0,y0=place(S,cx,cy,X,Y,k); put(o,q_,x0,y0); return zoom(o,1+.05*(t-66)/9,W*.60,H*.42)
+@njit(**FM)
+def _along(a,o,ys,xs,m,T,D): # 縁の面で縦にのびた模様を、縁にそってならし、平らな地面の粒をのせる
+    h,w=m.shape; dh,dw=D.shape
+    for i in prange(len(ys)):
+        y0,x0=ys[i],xs[i]; s0=s1=s2=q=0.
+        for sg in (-1.,1.):
+            y,x=float(y0),float(x0)
+            for k in range(26):
+                yi,xi=int(y+.5),int(x+.5)
+                if yi<0 or xi<0 or yi>=h or xi>=w: break
+                e=(1.-k/26.)*(m[yi,xi]+.001)*(1. if k else .5); s0+=a[yi,xi,0]*e; s1+=a[yi,xi,1]*e; s2+=a[yi,xi,2]*e; q+=e; ty,tx=T[yi,xi,0],T[yi,xi,1]; y+=sg*ty*1.4; x+=sg*tx*1.4
+        g=D[y0%dh,x0%dw]/q; b=m[y0,x0]; o[y0,x0,0]=a[y0,x0,0]*(1-b)+s0*g*b; o[y0,x0,1]=a[y0,x0,1]*(1-b)+s1*g*b; o[y0,x0,2]=a[y0,x0,2]*(1-b)+s2*g*b
+def rim(z,c): # 奥行きから高さをもどして、切り立った面の場所と、縁の向きを出す
+    h,w=z.shape; M=np.linalg.inv(c[:16].reshape(4,4).astype(np.float64)); f,W_,H_=c[16:19]; k=W_/w; X,Y=np.meshgrid((np.arange(w)+.5)*k-W_/2,H_/2-(np.arange(h)+.5)*k); Q=(np.stack([X/f,Y/f,-np.ones_like(X)],-1)*z[...,None])@M[:3,:3].T+M[:3,3]; m=np.zeros((h,w))
+    for ax in (0,1): d=np.diff(Q,axis=ax); s=np.abs(d[...,2])/(np.hypot(d[...,0],d[...,1])+1e-7); p=[(0,1),(0,0)] if ax==0 else [(0,0),(0,1)]; m=np.maximum(m,np.pad(s,p))
+    m=cv2.morphologyEx(np.clip((m-1.0)/1.2,0,1).astype(np.float32),cv2.MORPH_CLOSE,np.ones((5,5))); m=cv2.GaussianBlur(cv2.dilate(m,np.ones((3,3))),(0,0),1.2); q=cv2.GaussianBlur(Q[...,2].astype(np.float32),(0,0),3.); gy,gx=np.gradient(q); n=np.hypot(gy,gx)+1e-9; up=lambda a: cv2.resize(a.astype(np.float32),(w*2,h*2),interpolation=cv2.INTER_LINEAR)
+    return up(m),np.stack([up(gx/n),up(-gy/n)],-1)
 class Print:
     def __init__(s): # 一つの足あと。日が何度もめぐって、かわいていく
-        g=lambda n: (lambda a: a if a.shape[1]==W else np.maximum(cv2.resize(a,(W,H),interpolation=cv2.INTER_CUBIC),0))(np.load(f'{KF_()}print_{n}.npz')['rgb'].astype(np.float32)); s.g=g; s.w=g('wet'); s.c={}
+        g=lambda n: (lambda a: a if a.shape[1]==W else np.maximum(cv2.resize(a,(W,H),interpolation=cv2.INTER_CUBIC),0))(np.load(f'{KF_()}print_{n}.npz')['rgb'].astype(np.float32)); s.g=lambda n: g(n) if n=='wet' else s.dry(n); s.w=g('wet'); s.c={}; s.r=None
+    def dry(s,n):
+        z=np.load(f'{KF_()}print_{n}.npz'); a=z['rgb'].astype(np.float32)
+        if a.shape[1]==z['z'].shape[1]*2:
+            if s.r is None: m,T=rim(z['z'],z['cam']); s.r=(m,T,*[q.astype(np.int64) for q in np.nonzero(m>.02)])
+            m,T,ys,xs=s.r; h,w=m.shape; q=a[int(h*.06):int(h*.42),int(w*.60):int(w*.94)].mean(-1); D=np.clip(q/cv2.GaussianBlur(q,(0,0),7),.45,1.6); D=np.hstack([D,D[:,::-1]]); D=np.vstack([D,D[::-1]]); o=a.copy(); _along(a,o,ys,xs,m,T,D.astype(np.float32)); a=o
+        return a if a.shape[1]==W else np.maximum(cv2.resize(a,(W,H),interpolation=cv2.INTER_CUBIC),0)
     def day(s,k):
         k=float(np.clip(k,0,11)); i=int(min(k,10)); u=k-i
         for j in list(s.c):
