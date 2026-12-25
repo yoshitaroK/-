@@ -1,11 +1,12 @@
 """書き出した区間($H/seg/*.mkv)をつないで仕上げる。python3 export.py master|small|hd|av1|join|page [出力フォルダ]
 master: 渡す用の4K(HEVC 10bit、再圧縮なし)と1080p(H.264)。av1: ページ用の4K(5秒ほどずつ、CRF=)。hd: ページ用の1080p。join/page: 分割してページのフォルダを作る"""
-import sys,os,re,subprocess,glob,time; from concurrent.futures import ThreadPoolExecutor
+import sys,os,re,subprocess,glob,time,shutil; from concurrent.futures import ThreadPoolExecutor
 D=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,D); from pieces import CUTS,END,S
 H=os.environ.get('HB','/tmp/claude-0/s/475846330181/scratchpad/h'); O=sys.argv[2] if len(sys.argv)>2 else H+'/out'; os.makedirs(O+'/page',exist_ok=True); os.makedirs(H+'/av1',exist_ok=True)
 T='-color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv'.split(); SC='out_color_matrix=bt709:in_color_matrix=bt709:in_range=tv:out_range=tv:flags=lanczos+accurate_rnd'
 META=['-metadata','title=Hold On','-metadata','comment=Made with programs written by Claude. Photographs: Library of Congress; Cleveland Museum of Art (CC0). Earth: NASA. Skies and textures: Poly Haven (CC0). Piano: Salamander Grand Piano, Alexander Holm (CC BY 3.0)']
-def ff(*a): t=time.time(); subprocess.run(['nice','-n',os.environ.get('NICE','5'),'ffmpeg','-y','-v','error']+[str(x) for x in a],check=True); print(os.path.basename(str(a[-1])),'%.0f秒'%(time.time()-t),f'{os.path.getsize(a[-1])/1e6:.1f}MB' if os.path.exists(a[-1]) else '',flush=True)
+PFX=['setpriv','--bounding-set','-sys_nice'] if os.geteuid()==0 and shutil.which('setpriv') else [] # SVT-AV1 は root だと最優先で動いて、ほかの描画を止めてしまうので、その権限を外す
+def ff(*a): t=time.time(); subprocess.run(PFX+['nice','-n',os.environ.get('NICE','5'),'ffmpeg','-y','-v','error']+[str(x) for x in a],check=True); print(os.path.basename(str(a[-1])),'%.0f秒'%(time.time()-t),f'{os.path.getsize(a[-1])/1e6:.1f}MB' if os.path.exists(a[-1]) else '',flush=True)
 seg=lambda a: f'{H}/seg/{a:05d}.mkv'
 def lst():
     m=[seg(a) for a in S[:-1] if not os.path.exists(seg(a))]; assert not m,('まだない',m[:5],len(m)); p=H+'/seg/list.txt'; open(p,'w').write(''.join(f"file '{seg(a)}'\n" for a in S[:-1])); return ['-f','concat','-safe','0','-i',p]
@@ -17,7 +18,7 @@ def small(): ff('-i',O+'/HoldOn_1080p.mp4','-i',A,'-map','0:v','-map','1:a','-vf
 def hd():
     for p in (1,2): ff('-i',M,'-i',A,'-map','0:v',*([] if p==1 else ['-map','1:a','-c:a','copy']),'-vf',f'scale=1920:1080:{SC},hqdn3d=1.2:1.2:2.5:2.5,format=yuv420p','-c:v','libx264','-preset','medium' if p==1 else 'slow','-profile:v','high','-level','4.0','-aq-mode','3','-b:v',os.environ.get('KHD','3900k'),'-maxrate','14M','-bufsize','20M','-qcomp','.7','-g','999','-force_key_frames',KEY,*T,'-pass',p,'-passlogfile',H+'/av1/p_hd',*(['-f','null','/dev/null'] if p==1 else ['-movflags',FR,'-video_track_timescale',12288,H+'/av1/hd.mp4']))
 def av1(only=None): # 5秒ほどの断片ごとに、2つずつ並べて圧縮
-    C=os.environ.get('CRF','36'); P=os.environ.get('PRE','6'); E=CUTS+[END]
+    C=os.environ.get('CRF','36'); P=os.environ.get('PRE','10'); E=CUTS+[END]
     def one(n):
         a,b=E[n],E[n+1]; q=f'{H}/av1/{n:02d}_{C}.mp4'
         if os.path.exists(q): return os.path.getsize(q)

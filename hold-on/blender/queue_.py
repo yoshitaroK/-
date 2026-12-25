@@ -67,11 +67,11 @@ if __name__=='__main__':
             if not ks and G:
                 g=G.partition(':')[0]; m=MEM.get(g,DEF)
                 if used+m<=CAP and free()>m-.5:
-                    out=HB+f'log/{g}.log'; R.append(('k',G,subprocess.Popen(['nice','-n','12',sys.executable]+([f'{D}/{SP[g]}'] if g in SP else [f'{D}/run.py',g]),env=dict(os.environ,ONE='1',LIM=G if ':' in G else ''),stdout=open(out,'w'),stderr=subprocess.STDOUT,start_new_session=True),time.time(),m,out,count(g))); used+=m
+                    out=HB+f'log/{g}.log'; R.append(('k',G,subprocess.Popen(['nice','-n','0',sys.executable]+([f'{D}/{SP[g]}'] if g in SP else [f'{D}/run.py',g]),env=dict(os.environ,ONE='1',LIM=G if ':' in G else ''),stdout=open(out,'w'),stderr=subprocess.STDOUT,start_new_session=True),time.time(),m,out,count(g))); used+=m
                 else: wait=True
             s=None if wait else comp(cs,bad) or piece(cs,bad); cm=VM if s and s[0]=='v' else CM
             if s and len(cs)<(1 if ks or G else 2) and used+cm<=CAP and free()>cm-.4:
-                out=HB+f'log/seg{s}.log'; R.append(('c',s,subprocess.Popen(['nice','-n','12',sys.executable]+([D+'/../tools/export.py',f'av1:{s[1:]}'] if s[0]=='v' else [D+'/../src/shots.py','render',s,s]),cwd=HB,stdout=open(out,'w'),stderr=subprocess.STDOUT,start_new_session=True),time.time(),cm,out,0))
+                out=HB+f'log/seg{s}.log'; R.append(('c',s,subprocess.Popen(['nice','-n','7' if s[0]=='v' else '0',sys.executable]+([D+'/../tools/export.py',f'av1:{s[1:]}'] if s[0]=='v' else [D+'/../src/shots.py','render',s,s]),cwd=HB,stdout=open(out,'w'),stderr=subprocess.STDOUT,start_new_session=True),time.time(),cm,out,0))
             if not R and not G and not s: idle+=1
             else: idle=0
             if idle>20: log('全部おわり'); break
