@@ -485,7 +485,19 @@ def _class(A,B,R,D,zn,C):
 def rows(o,A,B,R,D,zn):
     C=np.empty(D.shape,np.uint8); _class(A,B,R,D,zn,C); n=cv2.resize((C==0).astype(np.uint8),(W//4,H//4),interpolation=cv2.INTER_NEAREST); q=np.ones((13,13),np.uint8); n=cv2.resize(cv2.erode(cv2.dilate(n,q),q),(W,H),interpolation=cv2.INTER_NEAREST); C[(C==2)&(n>0)&(D>1e29)]=0 # 体の中の細いすき間は、体の色のまま
     C[(cv2.dilate((C==2).astype(np.uint8),np.ones((3,11),np.uint8))>0)&(C==1)]=2; V=np.zeros(C.shape,np.uint8); g=o.copy(); _rows(g,C,V)
+    if V.any(): # 地面の行ごとの色のちがいが、人のわきに横線になって出るのをならす
+        yy=np.nonzero(V.any(1))[0]; xx=np.nonzero(V.any(0))[0]; q=np.s_[yy[0]:yy[-1]+1,xx[0]:xx[-1]+1]; k=((V[q]>0)&(g[q][...,3]>.98)).astype(np.float32); K=k[...,None]>0; b=np.ones((15,1),np.uint8)
+        t=cv2.erode(np.where(K,cv2.dilate(np.where(K,g[q],np.float32(-1e9)),b),np.float32(1e9)),b); g[q]=np.where(K,cv2.GaussianBlur(np.where(K,t,np.float32(0)),(1,41),0,sigmaY=8.)/np.maximum(cv2.GaussianBlur(k,(1,41),0,sigmaY=8.),1e-4)[...,None],g[q])
     if V.any(): k=V.astype(np.float32); m=np.maximum(cv2.GaussianBlur(k,(1,9),0,sigmaY=1.6),1e-4); g=cv2.GaussianBlur(g*k[...,None],(1,9),0,sigmaY=1.6)/m[...,None]; e=np.clip((np.maximum(np.abs(g[...,3]-o[...,3]),np.abs(g[...,1]-o[...,1])/(np.maximum(o[...,1],g[...,1])+.02))-.05)/.10,0,1)*k; o+=(g-o)*cv2.GaussianBlur(e,(0,0),1.2)[...,None]*k[...,None]
+def on_plane(K,D,St,Ds,zn): # 隠れている所のうち、平らな地面の上だけを残す(人の体の色を地面でぬらないように)。地面の面は、写っている遠くの地面から決める
+    P=[]; Z=[]
+    for S,d in zip(St,Ds): q=S[::8,::8]==2; y,x=np.nonzero(q); P.append(np.stack([np.ones(len(x)),x*8/W,y*8/H],1)); Z.append(1/d[::8,::8][q].astype(np.float64))
+    P=np.concatenate(P); Z=np.concatenate(Z); K=K.copy()
+    if len(Z)<200: K[:]=0; return K
+    c=np.linalg.lstsq(P,Z,rcond=None)[0]; k=np.abs(P@c-Z)<.01; c=np.linalg.lstsq(P[k],Z[k],rcond=None)[0] if k.sum()>200 else c
+    f=(c[0]+c[1]*np.arange(W)/W)[None].astype(np.float32)+(c[2]*np.arange(H)/H)[:,None].astype(np.float32); p=((K>0)&(np.abs(D*f-1)<=.06)&(D<=zn)).astype(np.uint8); K=cv2.morphologyEx(p,cv2.MORPH_CLOSE,np.ones((31,1),np.uint8))&(K>0).astype(np.uint8); D[(K>0)&(p==0)]=(1/np.maximum(f,1e-3))[(K>0)&(p==0)] # 上下が地面なら、奥行きがまちがっている数行も地面
+    if 'PLN' in os.environ: print('面',np.round(c,3),'残り',float(np.abs(P@c-Z).mean()),int(np.count_nonzero(K)))
+    return K
 def far_state(m0,m1,m2,zn):
     r=[]
     for m,q in zip((m0,m1),m2): S=np.empty((H,W),np.uint8); _state(*m,q[2],zn,S); _unsky(S,m[2],skyline(S)); r.append(S)
@@ -721,9 +733,10 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
             else: z0=L(K.P,tk); e=np.ascontiguousarray(e-z0,np.float32); ed=np.ascontiguousarray(L(K.P,t+hd)-z0,np.float32)
             _move(K.P,D,v0,v1,e,np.array([0.,0.,0.] if still else [k0,h10,h11]),M,float(f),sh,zo,K.I,K.em,*s.g); _raster(*s.g,K.fr,*m,*m2,5.5,s.mir); _move(K.P,D,v0,v1,ed,np.array([0.,0.,0.] if still else [kd,g10,g11]),Md,float(fd),shd,zo,K.I,K.em,*s.gd); q=np.s_[PD:-PD,PD:-PD]; np.subtract(s.gd[0][q],s.g[0][q],out=vl[...,0]); np.subtract(s.gd[1][q],s.g[1][q],out=vl[...,1]); vl*=2; vl[K.em>0]=0
         dA=A.rims(h01,True); dB=B.rims(1-h01,False) # いちばん近い静止画からの、手前の面の動き(画素)
-        ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; gr=(s.mir or s.gr) and not still and not os.environ.get('NOGR'); fa,fb=(m0[0]>SH*.5,m1[0]>SH*.5) if gr or s.nk else (None,None); s.st=far_state(m0,m1,s.m2,float(s.nk)) if s.nk and not still and nc==4 and 'NOGR' not in os.environ else None; NK=NK0 if s.st is None else unseen(m0,fa,1)|unseen(m1,fb,2); hd_=((fa|(m0[2]>1e29))&(fb|(m1[2]>1e29))&(fa|fb)).astype(np.uint8) if gr else None; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,s.far,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
+        ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; gr=(s.mir or s.gr) and not still and not os.environ.get('NOGR'); fa,fb=(m0[0]>SH*.5,m1[0]>SH*.5) if gr or s.nk else (None,None); s.st=far_state(m0,m1,s.m2,float(s.nk)) if s.nk and not still and nc==4 and 'NOGR' not in os.environ else None; NK=NK0 if s.st is None else unseen(m0,fa,1)|unseen(m1,fb,2); hd_=((fa|(m0[2]>1e29))&(fb|(m1[2]>1e29))&(fa|fb)).astype(np.uint8) if gr or s.st is not None else None; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,s.far,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
         if ho.sum(): fill(s.o,ho)
         if not still and s.rl: relight(s.o,A.im,B.im,m0,m1,R,Q,G,(1-u)**2*(1+2*u),h01,*((s.rl,1-float(ss(8.,24.,min(dA,dB)))) if s.rl is not True else ()))
+        if s.st is not None and not gr: D_=np.where(R>=.5,m0[2],m1[2]); ground(s.o,on_plane(hd_,D_,s.st,(m0[2],m1[2]),float(s.nk)),D_)
         if gr: ground(s.o,hd_,np.where(R>=.5,m0[2],m1[2])) # 前後どちらでも隠れている地面
         if not still: _seam1(*m0[:2],*m1[:2],R,s.E,ho)
         if nc==4:
