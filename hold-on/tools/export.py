@@ -1,6 +1,6 @@
 """書き出した区間($H/seg/*.mkv)をつないで仕上げる。python3 export.py master|small|hd|av1|join|page [出力フォルダ]
 master: 渡す用の4K(HEVC 10bit、再圧縮なし)と1080p(H.264)。av1: ページ用の4K(5秒ほどずつ、CRF=)。hd: ページ用の1080p。join/page: 分割してページのフォルダを作る"""
-import sys,os,re,subprocess,glob,time,shutil; from concurrent.futures import ThreadPoolExecutor
+import sys,os,re,subprocess,glob,time,shutil,ast; from concurrent.futures import ThreadPoolExecutor
 D=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,D); from pieces import CUTS,END,S
 H=os.environ.get('HB','/tmp/claude-0/s/475846330181/scratchpad/h'); O=sys.argv[2] if len(sys.argv)>2 else H+'/out'; os.makedirs(O+'/page',exist_ok=True); os.makedirs(H+'/av1',exist_ok=True)
 T='-color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv'.split(); SC='out_color_matrix=bt709:in_color_matrix=bt709:in_range=tv:out_range=tv:flags=lanczos+accurate_rnd'
@@ -11,8 +11,12 @@ seg=lambda a: f'{H}/seg/{a:05d}.mkv'
 def lst():
     m=[seg(a) for a in S[:-1] if not os.path.exists(seg(a))]; assert not m,('まだない',m[:5],len(m)); p=H+'/seg/list.txt'; open(p,'w').write(''.join(f"file '{seg(a)}'\n" for a in S[:-1])); return ['-f','concat','-safe','0','-i',p]
 M=O+'/HoldOn_4K.mp4'; A=H+'/out_audio.m4a'; KEY=','.join(f'{max(0,c/24-.01):.4f}' for c in CUTS); FR='+frag_keyframe+empty_moov+default_base_moof+negative_cts_offsets'
-def master(): ff(*lst(),'-i',H+'/mus/music.wav','-map','0:v','-map','1:a','-c:v','copy','-tag:v','hvc1','-c:a','aac','-b:a','320k','-t',END/24,*META,'-movflags','+faststart','-video_track_timescale',12288,M)
-def fhd(): ff('-i',M,'-vf',f'scale=1920:1080:{SC},format=yuv420p','-c:v','libx264','-preset','medium','-crf','17','-maxrate','20M','-bufsize','30M','-profile:v','high','-level','4.1','-g','48',*T,'-c:a','copy',*META,'-movflags','+faststart',O+'/HoldOn_1080p.mp4')
+def srt(): # ページの日本語字幕(page/index.html の JA)から、渡す用の映像に入れる字幕(はじめは消えている)を作る
+    J=ast.literal_eval(re.search(r'const JA=(\[\[.*?\]\]);',open(D+'/../page/index.html',encoding='utf-8').read(),re.S).group(1)); f=lambda t: f'{int(t//3600):02d}:{int(t//60%60):02d}:{int(t%60):02d},{int(round(t%1*1000)):03d}'
+    open(H+'/ja.srt','w',encoding='utf-8').write(''.join(f'{i+1}\n{f(a)} --> {f(b)}\n{x}\n\n' for i,(a,b,x) in enumerate(J))); print('字幕',len(J))
+SUB=['-c:s','mov_text','-metadata:s:s:0','language=jpn','-metadata:s:s:0','title=日本語','-disposition:s:0','0']
+def master(): srt(); ff(*lst(),'-i',H+'/mus/music.wav','-i',H+'/ja.srt','-map','0:v','-map','1:a','-map','2:s','-c:v','copy','-tag:v','hvc1','-c:a','aac','-b:a','320k',*SUB,'-t',END/24,*META,'-movflags','+faststart','-video_track_timescale',12288,M)
+def fhd(): ff('-i',M,'-map','0:v','-map','0:a','-map','0:s?',*SUB,'-vf',f'scale=1920:1080:{SC},format=yuv420p','-c:v','libx264','-preset','medium','-crf','17','-maxrate','20M','-bufsize','30M','-profile:v','high','-level','4.1','-g','48',*T,'-c:a','copy',*META,'-movflags','+faststart',O+'/HoldOn_1080p.mp4')
 def audio(): ff('-i',H+'/mus/music.wav','-c:a','aac','-b:a','160k','-t',END/24,A)
 def small(): ff('-i',O+'/HoldOn_1080p.mp4','-i',A,'-map','0:v','-map','1:a','-vf',f'scale=960:540:{SC}','-c:v','libx264','-preset','slow','-crf','27','-maxrate','1100k','-bufsize','2200k','-profile:v','high','-g','96',*T,'-c:a','copy','-movflags','+faststart',O+'/page/small.mp4')
 def hd(): # 1080p の渡す用があれば、そこから(4Kを2回ほどく時間がいらない)
