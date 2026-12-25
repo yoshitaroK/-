@@ -165,12 +165,12 @@ def _share(Ua,Va,Da,Ca,Oa,Ub,Vb,Db,Cb,Ob,e0,e1,R,Q,G,VA,VB,VO,DO): # 前後の2�
             else: q=0.
             s=wa+wb; r=wa/s if s>0 else -1.; R[y,x]=r; Q[y,x]=q; G[y,x]=r*q
 @njit(**FM)
-def _ratio(A,B,Ua,Va,Ub,Vb,Da,Db,Q,SA,SB): # 両方に写っている所で、前後の画の明るさの比を 16画素の区画ごとに測る
+def _ratio(A,B,Ua,Va,Ub,Vb,Da,Db,Q,R,e0,SA,SB): # 本当に両方に写っている所(引きのばされた面は除く)で、前後の画の明るさの比を 16画素の区画ごとに測る
     h,w=Q.shape; hh,ww=A.shape[:2]; th,tw=SA.shape[:2]
     for ty in prange(th):
         for y in range(ty*16+1,min(h,ty*16+16),3):
             for x in range(1,w,3):
-                if Q[y,x]<=0 or Da[y,x]>9e5 or Db[y,x]>9e5: continue
+                if Q[y,x]<=0 or abs(R[y,x]-e0)>.03 or Da[y,x]>9e5 or Db[y,x]>9e5: continue
                 i=min(max(int(Ua[y,x]),0),ww-1); j=min(max(int(Va[y,x]),0),hh-1); k=min(max(int(Ub[y,x]),0),ww-1); l=min(max(int(Vb[y,x]),0),hh-1); tx=x>>4
                 for c in range(3): SA[ty,tx,c]+=min(A[j,i,c],8.); SB[ty,tx,c]+=min(B[l,k,c],8.)
 @njit(**FM)
@@ -187,7 +187,7 @@ def _relight(o,K,R,Q,G,e0,e1): # 片方の画だけで埋めた所の明るさ�
             for c in range(3): r=(K[j,i,c]*(1-u)+K[j,i+1,c]*u)*(1-v)+(K[j+1,i,c]*(1-u)+K[j+1,i+1,c]*u)*v; o[y,x,c]*=(e0+e1*r)/(g+(1-g)*r)
 def relight(o,A,B,m0,m1,R,Q,G,e0,e1):
     if min(e0,e1)<.01: return
-    n=(-(-H//16),-(-W//16),3); SA,SB=np.zeros(n,np.float32),np.zeros(n,np.float32); _ratio(A,B,*m0[:2],*m1[:2],m0[2],m1[2],Q,SA,SB); q=lambda S: cv2.GaussianBlur(S,(0,0),1.6)+.02*cv2.GaussianBlur(S,(0,0),7.); k=np.clip((q(SB)+.02)/(q(SA)+.02),.35,2.8).astype(np.float32); _relight(o,k,R,Q,G,e0,e1)
+    n=(-(-H//16),-(-W//16),3); SA,SB=np.zeros(n,np.float32),np.zeros(n,np.float32); _ratio(A,B,*m0[:2],*m1[:2],m0[2],m1[2],Q,R,e0,SA,SB); q=lambda S: cv2.GaussianBlur(S,(0,0),1.6)+.02*cv2.GaussianBlur(S,(0,0),7.); k=np.clip((q(SB)+.02)/(q(SA)+.02),.35,2.8).astype(np.float32); _relight(o,k,R,Q,G,e0,e1)
 def _mk(N): # N: 色の数(3 か 4)。数を決めうちにすると速い
     @njit(**FM)
     def _mix(A,B,Ua,Va,Ub,Vb,R,Q,G,out,ho):
@@ -383,7 +383,7 @@ def slope(p,a,n,hp,hn): # 前後の点から、その点での速さ
     return ((n-a)/hn*hp+(a-p)/hp*hn)/(hp+hn)
 E0=np.zeros((1,1,3),np.float32)
 class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景。live(P,t) → その瞬間のゆれ
-    def __init__(s,name,times,bg=None,live=None,**k): s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
+    def __init__(s,name,times,bg=None,live=None,rl=True,**k): s.rl=rl; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
     def key(s,i):
         if i not in s.c:
             for j in list(s.c):
@@ -415,7 +415,8 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
             _move(K.P,D,v0,v1,e,np.array([0.,0.,0.] if still else [k0,h10,h11]),M,float(f),sh,zo,K.I,K.em,*s.g); _raster(*s.g,K.fr,*m,*m2,5.5); _move(K.P,D,v0,v1,ed,np.array([0.,0.,0.] if still else [kd,g10,g11]),Md,float(fd),shd,zo,K.I,K.em,*s.gd); q=np.s_[PD:-PD,PD:-PD]; np.subtract(s.gd[0][q],s.g[0][q],out=vl[...,0]); np.subtract(s.gd[1][q],s.g[1][q],out=vl[...,1]); vl*=2; vl[K.em>0]=0
         ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
         if ho.sum(): fill(s.o,ho)
-        if not still: relight(s.o,A.im,B.im,m0,m1,R,Q,G,(1-u)**2*(1+2*u),h01); _seam1(*m0[:2],*m1[:2],R,s.E,ho)
+        if not still and s.rl: relight(s.o,A.im,B.im,m0,m1,R,Q,G,(1-u)**2*(1+2*u),h01)
+        if not still: _seam1(*m0[:2],*m1[:2],R,s.E,ho)
         if nc==4: _fringe(s.o,A.im,B.im,m0[2],*s.m2[0],m1[2],*s.m2[1],R,(1-u)**2*(1+2*u),h01,*s.vl,s.vo,s.do)
         if not still: of=np.r_[0,np.cumsum(ho)]; of[-1] and _seam2(s.o,s.E,ho,of,np.empty((of[-1],nc),np.float32)) # すけた縁を重ねてからなじませる(先にやると輪郭の内側に細い線が出る)
         TV=np.zeros((-(-H//32),-(-W//32),2),np.float32); _tiles(s.vo,TV); s.fast=float(np.hypot(TV[...,0],TV[...,1]).max())
