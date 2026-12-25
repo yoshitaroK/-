@@ -5,7 +5,10 @@ n=$(ls $H/seg/*.mkv 2>/dev/null | wc -l); [ "$n" = 36 ] || { echo "区間が足�
 step(){ python3 tools/export.py "$1" >> $L 2>&1 && echo "$1 できた $(date +%T)" >> $L || echo "$1 だめ" >> $L; }
 step master; step audio
 python3 tools/check.py $H/qa > $H/qa.log 2>&1 &
-step fhd; step small; step av1
+step fhd; step small
+# 自動の圧縮(blender/queue_.py)と同じ断片を同時に作らないように、新しい仕事を止めて、動いている分が終わるのを待つ
+touch $H/pause; while pgrep -f "tools/export.py av1:" > /dev/null; do sleep 2; done
+step av1; rm -f $H/pause
 # ページ全体の上限(256MiB)に収まるように、1080p の画質を決める
 export KHD=$(python3 -c "import glob,os; u=sum(os.path.getsize(p) for p in glob.glob('$H/av1/[0-9][0-9]_34.mp4')); m=os.path.getsize('$H/out/page/small.mp4') if os.path.exists('$H/out/page/small.mp4') else 34e6; print('%dk'%min(4600,int((264e6-u-m-12e6)*8/252/1000)))"); echo "KHD=$KHD" >> $L
 step hd; step join; step page; wait
