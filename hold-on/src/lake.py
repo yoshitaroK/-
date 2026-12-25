@@ -30,19 +30,19 @@ N_=np.zeros((1,1),np.float32)
 class Lake(Out): # sun: 太陽の方角。path: 光の道の強さ(芯, まわり)
     def __init__(s,name,times,sky,path=(3.2,.55),haze=1500.,dk=(.010,.008,.009),amp=1.,sway=.6,**k):
         s.src=name; s.name=name+'w'; s.path=path; s.wh=haze; s.dk=np.array(dk,np.float64); s.wv=waves(); s.wv[:,4]*=amp; s.sway=sway; s.mp=None; s.sky=Sky(sky,k.get('gain',1.),k.get('skytint',(1,1,1)),rot=k.get('skyrot',0.)); [s.split(t) for t in times if os.path.exists(f'{KY.KF}{name}_{t:g}.npz')]; super().__init__(name+'w',times,sky,**k)
-    def water(s,o,M,f,t,g=None,amp=1.,sun=True,sx=0.,sy=0.,maps=(N_,N_)):
+    def pond(s,o,M,f,t,g=None,amp=1.,sun=True,sx=0.,sy=0.,maps=(N_,N_)):
         M=np.ascontiguousarray(M,np.float64); R=np.ascontiguousarray(np.linalg.inv(M[:3,:3])); C=-R@M[:3,3]; w=s.wv.copy(); w[:,4]*=amp; sc=np.r_[1.,.56,.26,s.path if sun else (0.,0.)].astype(np.float64); _lake(o,s.sky.S,R,C,float(f),float(sx),float(sy),*[float(q) for q in s.sky.a],s.sky.g.astype(np.float64) if g is None else np.array(g,np.float64),float(s.sky.rot),float(s.sky.hz),float(t),w,*[float(q) for q in (s.sun if hasattr(s,'sun') else (0.,5.))],sc,s.wh if sun else 1e12,s.dk if sun else 0*s.dk,M,*maps); return o
     def split(s,t): # 静止画 → 人と、映った人だけ(透過)。水と空は抜く
         p=f'{KY.KF}{s.src}_{t:g}.npz'; q=f'{KY.KF}{s.name}_{t:g}.npz'
         if os.path.exists(q) and os.path.getmtime(q)>os.path.getmtime(p): return
         d=np.load(p); K=Key(p,back=2e4); P=world(K); C=np.linalg.inv(K.M)[:3,3]; m=(np.abs(P[...,2])<.03+.0015*K.z)|(K.z>200); mw=cv2.resize(m.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); dr=P-C.astype(np.float32); u=-C[1]/np.maximum(dr[...,1],1e-3)
-        E=s.water(np.zeros((H,W,3),np.float32),K.M,K.f,0.,g=(1,1,1),amp=0.,sun=False,sx=K.sx,sy=K.sy); lum=np.array([.2126,.7152,.0722],np.float32); L=K.im[...,:3]@lum; e=E@lum; r=L/np.maximum(e,1e-4); ok=(mw>.99)&(e>1e-4); rows=np.array([np.percentile(r[y][ok[y]],78) if ok[y].sum()>300 else np.nan for y in range(0,H,8)]); i=np.arange(len(rows)); g=~np.isnan(rows); rows=cv2.GaussianBlur(np.interp(i,i[g],rows[g]).astype(np.float32)[:,None],(0,0),3.)[:,0]; rn=np.interp(np.arange(H),i*8+0.,rows).astype(np.float32)[:,None]; T=np.clip((r/rn-.20)/.38,0,1); T=T*T*(3-2*T); near=cv2.dilate((mw>.5).astype(np.uint8),np.ones((5,5),np.uint8)); T=np.where((near>0)&(e>1e-4),T,0).astype(np.float32)
+        E=s.pond(np.zeros((H,W,3),np.float32),K.M,K.f,0.,g=(1,1,1),amp=0.,sun=False,sx=K.sx,sy=K.sy); lum=np.array([.2126,.7152,.0722],np.float32); L=K.im[...,:3]@lum; e=E@lum; h0=int(np.argmax((e>1e-4).mean(1)>.5)); e[max(0,h0-10):h0]=e[h0+1]; r=L/np.maximum(e,1e-4); ok=(mw>.99)&(e>1e-4); rows=np.array([np.percentile(r[y][ok[y]],78) if ok[y].sum()>300 else np.nan for y in range(0,H,8)]); i=np.arange(len(rows)); g=~np.isnan(rows); rows=cv2.GaussianBlur(np.interp(i,i[g],rows[g]).astype(np.float32)[:,None],(0,0),3.)[:,0]; rn=np.interp(np.arange(H),i*8+0.,rows).astype(np.float32)[:,None]; T=np.clip((r/rn-.20)/.38,0,1); T=T*T*(3-2*T); near=cv2.dilate((mw>.5).astype(np.uint8),np.ones((5,5),np.uint8)); T=np.where((near>0)&(e>1e-4),T,0).astype(np.float32)
         far=cv2.resize((m&(C[2]+dr[...,2]*u<-2.2)&(P[...,1]<0)).astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); T=np.maximum(T,far) # 人の背より上が映る所には、人はいない
         a0=K.im[...,3]; a=a0*(1-T); im=K.im[...,:3]*(1-T)[...,None]; z=np.where(m,K.z*u,K.z).astype(np.float32); no=a[::2,::2]<.02; z=np.where(no,1e9,z).astype(np.float32); dn=K.dn*(~m)[...,None]; dp=K.dp*(~m)[...,None]; s.dbg=(r/rn,T); b=f'{q[:-4]}.{os.getpid()}.tmp.npz'
         np.savez(b,rgb=np.minimum(im,60.).astype(np.float16),z=z,dn=dn.astype(np.float16),dp=dp.astype(np.float16),cam=d['cam'],a=(np.clip(a,0,1)*255+.5).astype(np.uint8)); os.replace(b,q)
     def back(s,M,f,t):
         o=super().back(M,f,t)
         if s.mp is None: s.mp=[np.empty((H,W),np.float32) for _ in range(2)]
-        X,Y=s.mp; w=s.wv.copy(); s.water(o,M,f,t,maps=(X,Y)); i=np.arange(W,dtype=np.float32); d=np.abs(Y-np.arange(H,dtype=np.float32)[:,None]).max(1); y0=int(np.argmax(d>.02)) if (d>.02).any() else H
+        X,Y=s.mp; w=s.wv.copy(); s.pond(o,M,f,t,maps=(X,Y)); i=np.arange(W,dtype=np.float32); d=np.abs(Y-np.arange(H,dtype=np.float32)[:,None]).max(1); y0=int(np.argmax(d>.02)) if (d>.02).any() else H
         if y0<H: j=np.arange(y0,H,dtype=np.float32)[:,None]; q=s.sway; A,B=X[y0:],Y[y0:]; A[:]=i+(A-i)*q; B[:]=j+(B-j)*q; s.o[y0:]=cv2.remap(s.o,A,B,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE) # 映った人の影を、さざ波で揺らす
         return o
