@@ -15,8 +15,9 @@ def master(): ff(*lst(),'-i',H+'/mus/music.wav','-map','0:v','-map','1:a','-c:v'
 def fhd(): ff('-i',M,'-vf',f'scale=1920:1080:{SC},format=yuv420p','-c:v','libx264','-preset','medium','-crf','17','-maxrate','20M','-bufsize','30M','-profile:v','high','-level','4.1','-g','48',*T,'-c:a','copy',*META,'-movflags','+faststart',O+'/HoldOn_1080p.mp4')
 def audio(): ff('-i',H+'/mus/music.wav','-c:a','aac','-b:a','160k','-t',END/24,A)
 def small(): ff('-i',O+'/HoldOn_1080p.mp4','-i',A,'-map','0:v','-map','1:a','-vf',f'scale=960:540:{SC}','-c:v','libx264','-preset','slow','-crf','27','-maxrate','1100k','-bufsize','2200k','-profile:v','high','-g','96',*T,'-c:a','copy','-movflags','+faststart',O+'/page/small.mp4')
-def hd():
-    for p in (1,2): ff('-i',M,'-i',A,'-map','0:v',*([] if p==1 else ['-map','1:a','-c:a','copy']),'-vf',f'scale=1920:1080:{SC},hqdn3d=1.2:1.2:2.5:2.5,format=yuv420p','-c:v','libx264','-preset','medium' if p==1 else 'slow','-profile:v','high','-level','4.0','-aq-mode','3','-b:v',os.environ.get('KHD','3900k'),'-maxrate','14M','-bufsize','20M','-qcomp','.7','-g','999','-force_key_frames',KEY,*T,'-pass',p,'-passlogfile',H+'/av1/p_hd',*(['-f','null','/dev/null'] if p==1 else ['-movflags',FR,'-video_track_timescale',12288,H+'/av1/hd.mp4']))
+def hd(): # 1080p の渡す用があれば、そこから(4Kを2回ほどく時間がいらない)
+    I=O+'/HoldOn_1080p.mp4'; I=I if os.path.exists(I) else M
+    for p in (1,2): ff('-i',I,'-i',A,'-map','0:v',*([] if p==1 else ['-map','1:a','-c:a','copy']),'-vf',f'scale=1920:1080:{SC},hqdn3d=1.2:1.2:2.5:2.5,format=yuv420p','-c:v','libx264','-preset','medium' if p==1 else 'slow','-profile:v','high','-level','4.0','-aq-mode','3','-b:v',os.environ.get('KHD','3900k'),'-maxrate','14M','-bufsize','20M','-qcomp','.7','-g','999','-force_key_frames',KEY,*T,'-pass',p,'-passlogfile',H+'/av1/p_hd',*(['-f','null','/dev/null'] if p==1 else ['-movflags',FR,'-video_track_timescale',12288,H+'/av1/hd.mp4']))
 def av1(only=None): # 5秒ほどの断片ごとに、2つずつ並べて圧縮
     C=os.environ.get('CRF','36'); P=os.environ.get('PRE','10'); E=CUTS+[END]
     def one(n):
