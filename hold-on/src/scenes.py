@@ -45,7 +45,7 @@ class Home: # 222〜239秒: いまの、新しい手
     def __call__(s,t):
         o=s.S.frame(t,1.+.0008*np.sin(t*.5),.0006*np.sin(t*.9),.0008*np.sin(t*.7+1)); w=1-float(ss(221.6,225.6,t)); dust(o,t,110,15,(1.,.80,.50),amp=.22,r=(1.5,9.),v=(5.,-7.))
         if w>0: d=np.hypot(np.arange(W,dtype=np.float32)[None]-W*.62,np.arange(H,dtype=np.float32)[:,None]-H*.29); o+=((w**1.7*(2.6*np.exp(-(d/1500)**1.2)+.30))[...,None]*np.array([1.,.46,.115],np.float32)).astype(np.float32) # 地球の朝の光が、まだ残っている
-        return finish(o,int(t*24),ev=.45+ev(1-float(ss(236.6,239.6,t))),con=1.06,sat=1.03+.12*w,vig=.34,gr=.014,bl=.09,hal=.03,thr=1.2)
+        return finish(o,int(t*24),ev=.32+ev(1-float(ss(236.6,239.6,t))),con=1.30,sat=1.12+.08*w,vig=.34,gr=.014,bl=.09,hal=.03,thr=1.2)
 class End: # 終わりの闇。三つの心音
     def __init__(s): yy,xx=np.mgrid[0:H,0:W].astype(np.float32); s.g=np.exp(-(((xx-W/2)/(W*.36))**2+((yy-H*.50)/(H*.46))**2))[...,None]*np.array([.046,.013,.007],np.float32)
     def __call__(s,t): k=sum(np.exp(-((t-a)/.07)**2 if t<a else -((t-a)/.24))*g for b in (246.,247.,248.) for a,g in ((b,1.),(b+.27,.6))); return finish((s.g*np.float32(k)).astype(np.float32),int(t*24),ev=0.,con=1.,sat=1.,vig=0.,gr=.008,bl=0)
