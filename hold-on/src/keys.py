@@ -500,9 +500,11 @@ def slope(p,a,n,hp,hn): # 前後の点から、その点での速さ
     if p is None: return (n-a)/hn
     if n is None: return (a-p)/hp
     return ((n-a)/hn*hp+(a-p)/hp*hn)/(hp+hn)
+def calm(v,p,n,hp,hn,k): # 止まっているものが急に動き出すとき、動く前に逆へ振れないように、速さを、前後の遅いほうの k 倍までにする
+    N=lambda a: np.sqrt((a*a).sum(-1)); return v*np.minimum(1.,k*np.minimum(N(p)/hp,N(n)/hn)/np.maximum(N(v),1e-9))[...,None]
 E0=np.zeros((1,1,3),np.float32)
 class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景。live(P,t) → その瞬間のゆれ
-    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,**k): s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
+    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,lim=0,**k): s.lim=lim; s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
     def key(s,i):
         if i not in s.c:
             for j in list(s.c):
@@ -519,7 +521,7 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
         q=herm(v[1],v[2],slope(v[0],v[1],v[2],hp,h),slope(v[1],v[2],v[3],h,hn),h,u); R=Ro.from_rotvec(q[:3]).as_matrix()@R0; M=np.eye(4); M[:3,:3]=R; M[:3,3]=-R@q[3:6]; return M,q[6],q[7:9]
     def speed(s,i,A,B): # この区間の始めと終わりの速さ×長さ。A から見たもの、B から見たもの
         if i not in s.v:
-            T=s.t; n=len(T); h=T[i+1]-T[i]; a0=(slope(A.dp,0*A.dn,A.dn,T[i]-T[i-1],h) if i else A.dn/h)*h; b1=(slope(B.dp,0*B.dn,B.dn,h,T[i+2]-T[i+1]) if i+2<n else -B.dp/h)*h; a0,b1=np.ascontiguousarray(a0,np.float32),np.ascontiguousarray(b1,np.float32); a1=np.empty_like(a0); b0=np.empty_like(a0)
+            T=s.t; n=len(T); h=T[i+1]-T[i]; g=lambda K,hp,hn: (lambda v: calm(v,K.dp,K.dn,hp,hn,s.lim) if s.lim else v)(slope(K.dp,0*K.dn,K.dn,hp,hn)); a0=(g(A,T[i]-T[i-1],h) if i else A.dn/h)*h; b1=(g(B,h,T[i+2]-T[i+1]) if i+2<n else -B.dp/h)*h; a0,b1=np.ascontiguousarray(a0,np.float32),np.ascontiguousarray(b1,np.float32); a1=np.empty_like(a0); b0=np.empty_like(a0)
             _fetch(A.P,A.dn,B.M,B.f,np.array([B.sx,B.sy]),B.z,b1,a1); _fetch(B.P,B.dp,A.M,A.f,np.array([A.sx,A.sy]),A.z,a0,b0); m=np.abs(b0-B.dp)<1e-12; b0=np.where(m,-B.dp,b0).astype(np.float32); s.v={i:(a0,a1,b0,b1)}
         return s.v[i]
     def feather(s): # ピントの外れた面の輪郭を、静止画と同じくらいぼかす。dof: (ぼけの係数, ピントの合う点)
