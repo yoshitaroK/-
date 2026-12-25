@@ -1,5 +1,5 @@
 """洞窟(rest)・立ち上がる(stand)・肌の上の手(reach, held)・手をつなぐ列(line1〜5)・最後の手(home)・終わり(end)"""
-from outdoor import *; from fx import *; from plates import Plates; from plains import zoom,vn,R256; from forest import fogm
+from outdoor import *; from fx import *; from plates import Plates; from plains import zoom,vn,R256; from forest import fogm; from lake import Lake
 class Rest: # 81〜93秒
     def __init__(s): s.S=Seq('rest',[80.8,84.2,90.6,92.,93.4],back=300.); yy,xx=np.mgrid[0:H//8,0:W//8].astype(np.float32); x,y=xx/(W/8),yy/(H/8); d=((x+.05)*.52-(y+.12)*.60); l=(x+.05)*.75+(y+.12)*.66; s.m=(np.exp(-(d/(.13+.24*l))**2)*np.exp(-l*.9)*ss(-.05,.25,l)).astype(np.float32)
     def __call__(s,t):
@@ -29,11 +29,11 @@ class Embrace: # 162〜180秒
 LN={ # 列の仕上げ: 時刻, 空, 引数, 仕上げ
  'line1':([179.9,180.7,181.5,182.4,183.4,184.6,186.1],'rocky_ridge',dict(gain=.36,skytint=(1.22,.86,.58),sun=(0,5.2),glow=1.15,fog=(120.,6.,0.,.70,(1.0,.55,.26),(.02,.022,.03)),rays=.55),dict(ev=-.25,con=1.42,sat=1.42,vig=.38)),
  'line2':([185.9,186.6,187.35,188.1,188.85,189.6,190.35,191.1,192.1],'industrial_sunset_02',dict(gain=.30,skytint=(1.20,.90,.73),sun=(0,4.),glow=.7,fog=(500.,7.,0.,.70,(1.0,.50,.24),(.02,.022,.03)),rays=.16),dict(ev=.05,con=1.48,sat=1.35,vig=.38)),
- 'line3':([191.9,194.,196.1,198.1],'belfast_sunset',dict(gain=.24,skytint=(1.18,.91,.80),sun=(-7.,4.),glow=.6,fog=(700.,6.,0.,.45,(.9,.55,.36)),rays=.10,water=.001),dict(ev=.05,con=1.46,sat=1.40,vig=.34)),
+ 'line3':([191.9,194.,196.1,198.1],'belfast_sunset',dict(gain=.24,skytint=(1.18,.91,.80),sun=(-7.,4.),glow=.6,fog=(700.,6.,0.,.45,(.9,.55,.36)),rays=.10),dict(ev=.05,con=1.46,sat=1.40,vig=.34)),
  'line4':([197.9,200.,202.1,204.1],'rocky_ridge',dict(gain=.50,sun=(62.,9.),glow=.0,skyrot=0.,fog=(900.,40.,-20.,.70,(1.1,.66,.36),(.05,.05,.06)),rays=0.),dict(ev=.42,con=1.38,sat=1.28,vig=.34)),
  'line5':([203.9,204.8,205.7,206.6,207.5,208.5,209.7,211.2,213.2],'kloppenheim_06',dict(gain=.62,skytint=(1.10,.97,.84),glow=1.5,fog=(330.,8.,2.,.90,(1.15,.60,.27)),rays=.85,sun=(0,5.2)),dict(ev=.02,con=1.36,sat=1.20,vig=.34))}
 class Line_:
-    def __init__(s,n): T,sk,a,s.g=LN[n]; s.n=n; s.S=Out(n,T,sk,**a)
+    def __init__(s,n): T,sk,a,s.g=LN[n]; s.n=n; s.S=(Lake if n=='line3' else Out)(n,T,sk,**a)
     def __call__(s,t):
         o=s.S.frame(min(t,s.S.t[-1])); 
         if s.n in ('line1','line2'): dust(o,t,140,31 if s.n=='line1' else 32,(1.,.70,.36),amp=.35,r=(1.2,9.),v=(16.,-6.))

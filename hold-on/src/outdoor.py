@@ -22,7 +22,7 @@ class Out(Seq):
     def key(s,i):
         new=i not in s.c; K=super().key(i)
         if new and s.water: # 水面に映ったものは、映った先の奥行きで動かす
-            P=world(K); c=-np.linalg.inv(K.M)[:3,:3]@K.M[:3,3]*1.; C=np.linalg.inv(K.M)[:3,3]; zr=K.z.copy(); m=(np.abs(P[...,2])<.03)&(K.z<1e4); d=P-C.astype(np.float32); u=(s.water-C[1])/np.maximum(d[...,1],1e-3); zz=C[2]+d[...,2]*u; hit=m&(zz<0)&(zz>-2.1); zw=np.where(hit,K.z*u,np.where(m,2e4,K.z)).astype(np.float32) # かすみは水面までの距離でかけるので、置きかえは最後に
+            P=world(K); c=-np.linalg.inv(K.M)[:3,:3]@K.M[:3,3]*1.; C=np.linalg.inv(K.M)[:3,3]; zr=K.z.copy(); m=(np.abs(P[...,2])<.03)&(K.z<1e4); d=P-C.astype(np.float32); u=(s.water-C[1])/np.maximum(d[...,1],1e-3); zz=C[2]+d[...,2]*u; l_=cv2.resize(K.im[...,:3].max(-1),(m.shape[1],m.shape[0]),interpolation=cv2.INTER_AREA); near=cv2.GaussianBlur(cv2.dilate(np.where(m,np.minimum(l_,16.),0).astype(np.float32),np.ones((3,241),np.uint8)),(0,0),8.); hit=m&(zz<0)&(zz>-2.1)&(l_<.40*near); zw=np.where(hit,K.z*u,np.where(m,2e4,K.z)).astype(np.float32) # かすみは水面までの距離でかけるので、置きかえは最後に
         if new and s.water: K.im[...,:3]*=1+(s.wg-1)*cv2.resize(((np.abs(P[...,2])<.03+.0015*zr)|(zr>200)).astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR)[...,None]; glint(K.im) # 水に映る空を、背景の空と同じ明るさと色にそろえてから、太陽を直す
         if new: np.minimum(K.im,9.,out=K.im) # 太陽の照り返しで人がかき消えないように
         if new and s.fog:
@@ -46,7 +46,7 @@ def glint(im,cap=3.6,c=(1.,.56,.27),top=700.): # 水に映った太陽は、鏡�
     mx=im[...,:3].max(-1); h=np.log(np.maximum(mx/cap,1.))/np.log(top/cap); h=np.minimum(h,1.).astype(np.float32)
     if h.max()<.02: return
     m=cv2.GaussianBlur((h>.02).astype(np.float32),(0,0),sigmaX=5.,sigmaY=3.); q=cv2.GaussianBlur(h,(0,0),sigmaX=7.,sigmaY=4.); w=cv2.resize(cv2.GaussianBlur(cv2.resize(h,(W//4,H//4),interpolation=cv2.INTER_AREA),(0,0),16.),(W,H),interpolation=cv2.INTER_LINEAR); c=np.array(c,np.float32)
-    im[...,:3]*=np.minimum(1,cap/np.maximum(mx,1e-6))[...,None]; g=im[...,:3]@np.array([.2126,.7152,.0722],np.float32); im[...,:3]=im[...,:3]*(1-m[...,None])+(m*np.maximum(g,cap*.45+3.4*q))[...,None]*c+(w*.9*np.clip(im[...,3],0,1))[...,None]*c
+    im[...,:3]*=np.minimum(1,cap/np.maximum(mx,1e-6))[...,None]; im[...,:3]=im[...,:3]*(1-m[...,None])+(m*(cap*.92+3.4*q))[...,None]*c+(w*.9*np.clip(im[...,3],0,1))[...,None]*c
 @njit(**FM)
 def fogmix(I,F,G,c,b):
     for y in prange(I.shape[0]):
