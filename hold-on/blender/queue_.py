@@ -1,14 +1,14 @@
 """描画と書き出しを、空きメモリを見ながら自動で回す: python3 queue_.py
 $H/order.txt … 描く場面の順番(空白区切り、途中で書きかえてよい)。場面:3 と書くと、その場面が3枚になるまで
 $H/comp.txt  … 4Kで書き出してよい区間の番号(shots.py の SEG)。前から順に、描画と並べて1つずつ(描画がなければ2つずつ)書き出す
-  番号のほかに av と書くと、描く場面がなくなったあと、できた区間をページ用の AV1 にも圧縮する(環境変数 CRF)
+  番号のほかに av と書くと、軽い静止画のとなりで(静止画がなくなったあとは2つずつ)、できた区間をページ用の AV1 にも圧縮する(環境変数 CRF)
 $H/pause があれば新しい仕事を始めない。$H/yield を作ると、いまの1枚のあとで順番を読み直す。記録は $H/queue.log"""
 import os,sys,subprocess,time,glob,resource; D=os.path.dirname(os.path.abspath(__file__)); HB=os.environ.get('HB','/tmp/claude-0/s/475846330181/scratchpad/h')+'/'
 SP={'hand':'run_hand.py','embrace':'run_embrace.py','home':'run_home.py'}
 PF={'embrace':'embr_A','home':'hand_H','hand':'hand_[AB]'}
 ALL=dict(hand=32,embrace=32,home=13,names=4,rest=5,fire=3,fur=5,climb=13,stand=12,sav=12,canopy=4,line1=7,line2=9,line3=4,line4=4,line5=9,mud=2,ash=2,print=13,wmud=36,wash=96) # 場面ごとの枚数
 MEM=dict(hand=10.9,embrace=10.9,home=10.9) # 使うメモリ(GB)
-DEF,CM,CAP=6.2,4.4,14.8; VM=2.9; CRF=os.environ.setdefault('CRF','34')
+DEF,CM,CAP=6.2,4.4,14.8; VM=4.; CRF=os.environ.setdefault('CRF','34')
 def count(g): return len(glob.glob(f'{HB}kf/{g}/[0-9]*.npz' if g in ('wmud','wash') else f'{HB}kf/{PF.get(g,g)}_[0-9]*.npz' if g in ('embrace','home','hand') else f'{HB}kf/{g}_*.npz'))
 def hold(): # 1枚ごとに呼ぶ。止める・ゆずる
     while os.path.exists(HB+'pause'): time.sleep(3)
@@ -69,7 +69,7 @@ if __name__=='__main__':
                 if used+m<=CAP and free()>m-.5:
                     out=HB+f'log/{g}.log'; R.append(('k',G,subprocess.Popen(['nice','-n','12',sys.executable]+([f'{D}/{SP[g]}'] if g in SP else [f'{D}/run.py',g]),env=dict(os.environ,ONE='1',LIM=G if ':' in G else ''),stdout=open(out,'w'),stderr=subprocess.STDOUT,start_new_session=True),time.time(),m,out,count(g))); used+=m
                 else: wait=True
-            s=None if wait else comp(cs,bad) or (None if G else piece(cs,bad)); cm=VM if s and s[0]=='v' else CM
+            s=None if wait else comp(cs,bad) or piece(cs,bad); cm=VM if s and s[0]=='v' else CM
             if s and len(cs)<(1 if ks or G else 2) and used+cm<=CAP and free()>cm-.4:
                 out=HB+f'log/seg{s}.log'; R.append(('c',s,subprocess.Popen(['nice','-n','12',sys.executable]+([D+'/../tools/export.py',f'av1:{s[1:]}'] if s[0]=='v' else [D+'/../src/shots.py','render',s,s]),cwd=HB,stdout=open(out,'w'),stderr=subprocess.STDOUT,start_new_session=True),time.time(),cm,out,0))
             if not R and not G and not s: idle+=1

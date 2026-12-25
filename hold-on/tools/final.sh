@@ -5,6 +5,8 @@ n=$(ls $H/seg/*.mkv 2>/dev/null | wc -l); [ "$n" = 36 ] || { echo "区間が足�
 step(){ python3 tools/export.py "$1" >> $L 2>&1 && echo "$1 できた $(date +%T)" >> $L || echo "$1 だめ" >> $L; }
 step master; step audio
 python3 tools/check.py $H/qa > $H/qa.log 2>&1 &
-step fhd & P1=$!; step hd & P2=$!; wait $P1; step small; wait $P2
-step av1; step join; step page; wait
+step fhd; step small; step av1
+# ページ全体の上限(256MiB)に収まるように、1080p の画質を決める
+export KHD=$(python3 -c "import glob,os; u=sum(os.path.getsize(p) for p in glob.glob('$H/av1/[0-9][0-9]_34.mp4')); m=os.path.getsize('$H/out/page/small.mp4') if os.path.exists('$H/out/page/small.mp4') else 34e6; print('%dk'%min(4600,int((264e6-u-m-12e6)*8/252/1000)))"); echo "KHD=$KHD" >> $L
+step hd; step join; step page; wait
 grep -c だめ $L; tail -4 $L; tail -3 $H/qa.log
