@@ -361,6 +361,47 @@ def _fill(o,ho,of,V): # どちらにも写っていない小さなすき間を�
             k+=1
 def fill(o,ho): of=np.r_[0,np.cumsum(ho)]; _fill(o,ho,of,np.empty((max(1,of[-1]),o.shape[2]),np.float32)); return o
 @njit(**FM)
+def _ground(o,K,D,of,V): # 前後どちらの静止画でも隠れている地面(K)を、まわりの同じ奥行きの地面の色でなめらかに埋める。引きのばすと、人の縁の明るい毛の色が、すじになってのびた
+    h,w,nc=o.shape
+    for y in prange(h):
+        k=of[y]
+        if of[y+1]==k: continue
+        S=np.empty((32,nc),np.float32); Wt=np.empty(32,np.float32); L=np.empty(32,np.float32)
+        for x in range(w):
+            if K[y,x]==0: continue
+            z=D[y,x]; n=0
+            for a in range(32):
+                ca=np.cos(a*np.pi/16+.05); sa=np.sin(a*np.pi/16+.05); r=1.; run=0
+                while r<200.:
+                    i=int(x+.5+ca*r); j=int(y+.5+sa*r)
+                    if i<0 or j<0 or i>=w or j>=h: break
+                    run=run+1 if K[j,i]==0 and abs(D[j,i]/z-1.)<.06 else 0
+                    if run>=5:
+                        L[n]=0.
+                        for c in range(nc): S[n,c]=o[j,i,c]; L[n]+=o[j,i,c]
+                        Wt[n]=1./(r+6.)**2; n+=1; break
+                    r+=1.+r*.05
+            for c in range(nc): V[k,c]=o[y,x,c]
+            if n>2:
+                q=np.argsort(L[:n]); t=Wt[:n].sum(); u=0.; g=0.
+                for c in range(nc): V[k,c]=0.
+                for m in q: # 明るすぎる色(毛の縁)と暗すぎる色(人)は使わない
+                    b=max(min(u+Wt[m],.70*t)-max(u,.15*t),0.); u+=Wt[m]; g+=b
+                    for c in range(nc): V[k,c]+=b*S[m,c]
+                for c in range(nc): V[k,c]/=g
+            k+=1
+    for y in prange(h):
+        k=of[y]
+        if of[y+1]==k: continue
+        for x in range(w):
+            if K[y,x]:
+                for c in range(nc): o[y,x,c]=V[k,c]
+                k+=1
+def ground(o,K,D):
+    n=np.count_nonzero(K,axis=1); of=np.r_[0,np.cumsum(n)]
+    if of[-1]==0: return
+    _ground(o,K,D,of,np.empty((of[-1],o.shape[2]),np.float32)); y=np.nonzero(n)[0]; c=np.nonzero(K.any(0))[0]; q=np.s_[max(y[0]-12,0):y[-1]+13,max(c[0]-12,0):c[-1]+13]; k=(K[q]>0).astype(np.float32); m=cv2.GaussianBlur(k,(0,0),3.)[...,None]; o[q]=np.where(k[...,None]>0,cv2.GaussianBlur(o[q]*k[...,None],(0,0),3.)/np.maximum(m,1e-4),o[q])
+@njit(**FM)
 def _fetch(P,D,M,f,sh,zb,F,out): # 動いた先の点の速さを、となりの静止画から読む。見えていなければ平均の速さ
     h,w=zb.shape
     for y in prange(h):
@@ -548,7 +589,7 @@ def calm(v,p,n,hp,hn,k): # 止まっているものが急に動き出すとき�
     N=lambda a: np.sqrt((a*a).sum(-1)); return v*np.minimum(1.,k*np.minimum(N(p)/hp,N(n)/hn)/np.maximum(N(v),1e-9))[...,None]
 E0=np.zeros((1,1,3),np.float32)
 class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景。live(P,t) → その瞬間のゆれ
-    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,lim=0,mir=False,**k): s.mir=bool(mir); s.lim=lim; s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
+    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,lim=0,mir=False,gr=False,**k): s.mir=bool(mir); s.gr=gr or 'GRALL' in os.environ; s.lim=lim; s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
     def key(s,i):
         if i not in s.c:
             for j in list(s.c):
@@ -586,9 +627,10 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
             else: z0=L(K.P,tk); e=np.ascontiguousarray(e-z0,np.float32); ed=np.ascontiguousarray(L(K.P,t+hd)-z0,np.float32)
             _move(K.P,D,v0,v1,e,np.array([0.,0.,0.] if still else [k0,h10,h11]),M,float(f),sh,zo,K.I,K.em,*s.g); _raster(*s.g,K.fr,*m,*m2,5.5,s.mir); _move(K.P,D,v0,v1,ed,np.array([0.,0.,0.] if still else [kd,g10,g11]),Md,float(fd),shd,zo,K.I,K.em,*s.gd); q=np.s_[PD:-PD,PD:-PD]; np.subtract(s.gd[0][q],s.g[0][q],out=vl[...,0]); np.subtract(s.gd[1][q],s.g[1][q],out=vl[...,1]); vl*=2; vl[K.em>0]=0
         dA=A.rims(h01,True); dB=B.rims(1-h01,False) # いちばん近い静止画からの、手前の面の動き(画素)
-        ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,s.far,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
+        ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; gr=(s.mir or s.gr) and not still and not os.environ.get('NOGR'); fa,fb=(m0[0]>SH*.5,m1[0]>SH*.5) if gr else (None,None); hd_=((fa|(m0[2]>1e29))&(fb|(m1[2]>1e29))&(fa|fb)).astype(np.uint8) if gr else None; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,s.far,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
         if ho.sum(): fill(s.o,ho)
         if not still and s.rl: relight(s.o,A.im,B.im,m0,m1,R,Q,G,(1-u)**2*(1+2*u),h01,*((s.rl,1-float(ss(8.,24.,min(dA,dB)))) if s.rl is not True else ()))
+        if gr: ground(s.o,hd_,np.where(R>=.5,m0[2],m1[2])) # 前後どちらでも隠れている地面
         if not still: _seam1(*m0[:2],*m1[:2],R,s.E,ho)
         if nc==4: _fringe(s.o,A.im,B.im,m0[2],*s.m2[0],m1[2],*s.m2[1],R,(1-u)**2*(1+2*u),h01,*s.vl,s.vo,s.do)
         if not still: of=np.r_[0,np.cumsum(ho)]; of[-1] and _seam2(s.o,s.E,ho,of,np.empty((of[-1],nc),np.float32)) # すけた縁を重ねてからなじませる(先にやると輪郭の内側に細い線が出る)
