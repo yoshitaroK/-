@@ -14,6 +14,15 @@ def _near(z,r,I): # 縁のまわりは、手前の面といっしょに動かす
                     if z[j,i]<b: b=z[j,i]; p=j*w+i
             I[y,x]=p
 @njit(**FM)
+def _rim(z,dn,dp,em,f,S): # 動きのちがう面のさかい目
+    h,w=z.shape
+    for y in prange(1,h-1):
+        for x in range(1,w-1):
+            if em[y,x]: continue
+            e=0.
+            for c in range(3): e=max(e,abs(dn[y,x+1,c]-dn[y,x-1,c]),abs(dn[y+1,x,c]-dn[y-1,x,c]),abs(dp[y,x+1,c]-dp[y,x-1,c]),abs(dp[y+1,x,c]-dp[y-1,x,c]))
+            if e*f>2.4*z[y,x]: S[y,x]=1
+@njit(**FM)
 def _split(z,dn,dp,em,f,I,C): # 輪郭では、ぼけやにじみで手前と奥の動きがまざって記録される。まざりぐあいから、どちらの面の画素かを決めて、その面の動きにそろえる
     h,w=z.shape; S=np.zeros((h,w),np.uint8)
     for y in prange(1,h-1):
@@ -371,8 +380,12 @@ class Key:
                 n=max(1,int(q//6)); sz=(W//2//n,H//2//n); f=lambda a: cv2.GaussianBlur(cv2.resize(a,sz,interpolation=cv2.INTER_AREA) if n>1 else a,(0,0),q/n); g=lambda a: cv2.resize(a,(W//2,H//2),interpolation=cv2.INTER_LINEAR) if n>1 else a; w=g(f(k0)); v=np.dstack([g(f(X[...,c]*k0)) for c in range(7)])/np.maximum(w,1e-4)[...,None]; t=np.clip(w/.25,0,1)*(1-Wt); Y+=v*t[...,None]; Wt+=t
             Y+=(1-Wt)[...,None]*((X*k0[...,None]).sum((0,1))/max(k0.sum(),1)); ws=cv2.GaussianBlur(sk.astype(np.float32),(0,0),1.)[...,None]*(sk>0)[...,None]; Xm=np.dstack([cv2.medianBlur(X[...,c].copy(),3) for c in range(7)]); Y=Y*(1-ws)+Xm*ws; s.sk=sk; z=Y[...,0]; dn=Y[...,1:4].copy(); dp=Y[...,4:7].copy(); no=np.zeros_like(no); s.em[:]=0
         m3=lambda q: cv2.medianBlur(np.ascontiguousarray(q,np.float32),3); z,dn,dp=m3(z),m3(dn),m3(dp); s.im=np.ascontiguousarray(s.im,np.float32); s.op=np.ones(z.shape,np.uint8) if s.im.shape[2]==3 else (s.im[...,3].reshape(H//2,2,W//2,2).min((1,3))>.99).astype(np.uint8); s.op=np.ones_like(s.op) if sheet else s.op; s.z=z.astype(np.float32); s.no=no; s.dn=np.ascontiguousarray(dn,np.float32); s.dp=np.ascontiguousarray(dp,np.float32); s.I=None
+    def rim(s): # 動きのちがう面のさかい目のまわりは、色がまざっている。もう1枚にきれいに写っていれば、そちらを使う(背景のない切り抜きの画には使わない)
+        if s.em.mean()>.002: return
+        S=np.zeros(s.z.shape,np.uint8); _rim(s.z,s.dn,s.dp,s.em,float(s.f),S)
+        s.cf[cv2.dilate(S,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))>0]*=.003
     def ready(s): # 奥行きを直しおえてから、1回だけ
-        if s.I is None: s.I=np.empty(s.z.shape,np.int32); _near(s.z,2,s.I); w=s.z.shape[1]; s.cf=np.where((s.I!=np.arange(s.I.size,dtype=np.int32).reshape(s.I.shape))&~s.no,.04,1.).astype(np.float32); _split(s.z,s.dn,s.dp,s.em,float(s.f),s.I,s.cf); s.P=np.ascontiguousarray(world(s),np.float32); s.fr=np.pad(((s.op==0)&(s.em==0)).astype(np.uint8),PD,mode='edge'); s.still=max(float(np.abs(s.dn).max()),float(np.abs(s.dp).max()))<1e-7
+        if s.I is None: s.I=np.empty(s.z.shape,np.int32); _near(s.z,2,s.I); w=s.z.shape[1]; s.cf=np.where((s.I!=np.arange(s.I.size,dtype=np.int32).reshape(s.I.shape))&~s.no,.04,1.).astype(np.float32); _split(s.z,s.dn,s.dp,s.em,float(s.f),s.I,s.cf); s.rim(); s.P=np.ascontiguousarray(world(s),np.float32); s.fr=np.pad(((s.op==0)&(s.em==0)).astype(np.uint8),PD,mode='edge'); s.still=max(float(np.abs(s.dn).max()),float(np.abs(s.dp).max()))<1e-7
         return s
 def world(K): h,w=H//2,W//2; u=(np.arange(w,dtype=np.float32)+.5)*2-W/2+K.sx; v=(np.arange(h,dtype=np.float32)+.5)*2-H/2-K.sy; P=np.stack([(u[None]/K.f)*K.z,-(v[:,None]/K.f)*K.z,-K.z],-1); Mi=np.linalg.inv(K.M).astype(np.float32); return P@Mi[:3,:3].T+Mi[:3,3]
 def herm(a,b,m0,m1,h,u): return a+(b-a)*(u*u*(3-2*u))+h*(m0*(u-2*u*u+u**3)+m1*(u**3-u*u))
