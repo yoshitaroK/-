@@ -384,9 +384,9 @@ def settle(z,dn,dp): # ピントの外れた輪郭では、奥行きが画素ご
     for _ in range(6): q=cv2.medianBlur(q,5)
     bad=np.abs(z/q-1)>.012; D=np.dstack([dn,dp]).astype(np.float32); M=np.dstack([cv2.medianBlur(cv2.medianBlur(np.ascontiguousarray(D[...,c]),5),5) for c in range(6)]); D[bad]=M[bad]; return np.where(bad,q,z).astype(np.float32),np.ascontiguousarray(D[...,:3]),np.ascontiguousarray(D[...,3:])
 class Key:
-    def __init__(s,path,back=330.,margin=48,sheet=0,soft=0): # soft: ピントの外れた輪郭のにじみの幅(半分の画の画素)。にじみごと手前の面と動かす
+    def __init__(s,path,back=330.,margin=48,sheet=0,soft=0,cut=0): # cut: 切り抜きの画でも rim を使う soft: ピントの外れた輪郭のにじみの幅(半分の画の画素)。にじみごと手前の面と動かす
         # back: 何もない所の奥行き(cm) sheet: 毛並みのように細かいものを、なめらかな1枚の布として動かす(ならす幅、半分の画の画素)
-        d=np.load(path); c=d['cam']; im=d['rgb'].astype(np.float32); q=W/c[17]; s.M=c[:16].reshape(4,4); s.f=c[16]*q; s.sx,s.sy=c[19]*q,c[20]*q; s.im=im if im.shape[1]==W else np.maximum(cv2.resize(im,(W,H),interpolation=cv2.INTER_CUBIC),0)
+        s.cut=cut or 'CUTRIM' in os.environ; d=np.load(path); c=d['cam']; im=d['rgb'].astype(np.float32); q=W/c[17]; s.M=c[:16].reshape(4,4); s.f=c[16]*q; s.sx,s.sy=c[19]*q,c[20]*q; s.im=im if im.shape[1]==W else np.maximum(cv2.resize(im,(W,H),interpolation=cv2.INTER_CUBIC),0)
         R=lambda a,i=cv2.INTER_NEAREST: a if a.shape[1]==W//2 else cv2.resize(a,(W//2,H//2),interpolation=i)
         z=d['z'].copy(); dn=d['dn'].astype(np.float32); dp=d['dp'].astype(np.float32)
         if 'a' in d.files: g=d['a'][::2,::2].astype(np.float32)/255; z[g<.2]=1e9; g=1/np.maximum(g,.2)[...,None]; dn*=g; dp*=g # 縁の画素の動きは、おおっている割合だけ小さく記録されているので、もどす
@@ -405,7 +405,7 @@ class Key:
         s.im=np.ascontiguousarray(s.im,np.float32); s.op=np.ones(z.shape,np.uint8) if s.im.shape[2]==3 else (s.im[...,3].reshape(H//2,2,W//2,2).min((1,3))>.99).astype(np.uint8); s.op=np.ones_like(s.op) if sheet else s.op; s.z=z.astype(np.float32); s.no=no; s.dn=np.ascontiguousarray(dn,np.float32); s.dp=np.ascontiguousarray(dp,np.float32); s.I=None
     def rim(s): # 動きのちがう面のさかい目では、うしろの面に手前の色がにじんでいる。その帯は、少し外側の色で塗り直す(rims)。塗り直せない所は、もう1枚を使う(背景のない切り抜きの画には使わない)
         s.rp=None
-        if s.em.mean()>.002: return
+        if s.em.mean()>.002 and not s.cut: return
         S=np.zeros(s.z.shape,np.uint8); _rim(s.z,s.dn,s.dp,s.em,float(s.f),S)
         if not S.any(): return
         el=lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n)); q=el(11); Rm=cv2.dilate(S,el(9))>0; zz=s.z.ravel()[s.I]; far=Rm&(zz>cv2.erode(s.z,q)*1.004); near=Rm&~far&(cv2.dilate(s.z,q)>zz*1.004); bad=(cv2.dilate(S,el(7))>0)&~far&~near; D0=4.6; h,w=S.shape
