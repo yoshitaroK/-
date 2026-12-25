@@ -1,8 +1,8 @@
-"""肌の上の手の場面(reach, held)の静止画を順番に描く。できた分は飛ばす"""
+"""肌の上の手の場面(reach, held)の静止画を順番に描く。できた分は飛ばす。hi をつけると、大写しの4枚(4K、メモリ11GB)だけを描く。つけないと、残り(6GB)"""
 import os,sys,subprocess,time; D=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,D); import embrace as h
 HB=h.hd.B; O=HB+'kf/'; T=[161.9,162.6,162.95,163.3,163.9,164.45,164.85,165.2,165.7,166.25,166.65,167.05,167.45,167.95,168.4,168.85,169.4,170.1,170.8,171.5,172.2,172.85,173.5,173.65,173.8,173.95,174.1,174.4,174.7,175.05,175.6,176.5,178.5,181.]; HI={175.6,176.5,178.5,181.}
 if __name__=='__main__':
-    order=[i for i,t in enumerate(T) if not os.path.exists(f'{O}embr_A_{t:g}.npz')]; FI=[164.85,162.95,163.3,166.25,165.7]; order.sort(key=lambda i:(FI.index(T[i]) if T[i] in FI else 9,T[i] not in HI,T[i])) # 動きの大きいところを先に描いて確かめる; print('残り',len(order),flush=True)
+    hi=sys.argv[1:]==['hi']; order=[i for i,t in enumerate(T) if (t in HI)==hi and not os.path.exists(f'{O}embr_A_{t:g}.npz')]; FI=[164.85,162.95,163.3,166.25,165.7]; order.sort(key=lambda i:(FI.index(T[i]) if T[i] in FI else 9,T[i] not in HI,T[i])) # 動きの大きいところを先に描いて確かめる; print('残り',len(order),flush=True)
     if order:
         M=h.Maker(3,HB+'k/es3.npz'); print('準備ずみ',flush=True)
         for i in order:
