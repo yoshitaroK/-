@@ -59,7 +59,7 @@ class Fur: # 141〜153秒: 母の毛をにぎる子の手
         b=np.sin(2*np.pi*t/3.4); g=np.sin(2*np.pi*t/1.7+.6); d=np.zeros_like(P); k=np.clip((3.2-P[...,2])/6.,0,1); d[...,2]=.055*b*k+.02*g; d[...,1]=.045*g+.02*np.sin(P[...,0]*.5+t*2.1)*k; d[...,0]=.03*np.sin(2*np.pi*t/3.4+1.)+.02*np.sin(P[...,1]*.6+t*2.6)*k; return d.astype(np.float32)
     def bg(s,M,f,t):
         u=(t-141)/12; o=s.P(96+9*u+.6*np.sin(t*1.8),30-4*u+.5*np.sin(t*1.85+1),46,w=W//8,h=H//8,blur=11.); l=o.mean(-1,keepdims=True); o=(l+(o-l)*1.05)*np.array([.115,.150,.075],np.float32); o=o/(1+o*.5); x,y,r_,b,p,h_=s.d; X=x-260*u+26*np.sin(t*1.8+.2)+6*np.sin(t*.7+p[:,0]); Y=y+150*u+20*np.sin(t*1.85+1); tw=.55+.45*np.sin(t*(.9+h_)+p[:,1]); C=np.where(h_[:,None]<.55,np.array([[.55,.75,.22]]),np.array([[1.,.86,.42]]))*(b*tw)[:,None]*.42; q=np.zeros((H//4,W//4,3),np.float32); discs(q,(X/4).astype(np.float32),(Y/4).astype(np.float32),(r_/4).astype(np.float32),C.astype(np.float32),np.ones(len(X),np.float32)*.6,np.full(len(X),.15,np.float32),True); q=cv2.GaussianBlur(q,(0,0),1.6); return cv2.resize(o,(W,H),interpolation=cv2.INTER_CUBIC)+np.maximum(cv2.resize(q,(W,H),interpolation=cv2.INTER_CUBIC),0)
-    def __call__(s,t): o=s.S.frame(t,1.009); dust(o,t,120,7,(1.,.90,.55),amp=.18,r=(1.5,10.),v=(12.,-6.)); return finish(o,int(t*24),ev=.75,con=1.12,sat=1.06,vig=.38,bl=.06,hal=.04,thr=1.)
+    def __call__(s,t): o=s.S.frame(t,1+.009*float(ss(141.,142.6,t))); dust(o,t,120,7,(1.,.90,.55),amp=.18,r=(1.5,10.),v=(12.,-6.)); return finish(o,int(t*24),ev=.75,con=1.12,sat=1.06,vig=.38,bl=.06,hal=.04,thr=1.)
 
 if __name__=='__main__':
     P=Pano(4); R=[]

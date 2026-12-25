@@ -210,9 +210,9 @@ def _relight(o,K,R,Q,G,e0,e1): # 片方の画だけで埋めた所の明るさ�
             if abs(g-e0)<.015: continue
             fx=min(max((x+.5)/16-.5,0.),tw-1.001); i=int(fx); u=fx-i
             for c in range(3): r=(K[j,i,c]*(1-u)+K[j,i+1,c]*u)*(1-v)+(K[j+1,i,c]*(1-u)+K[j+1,i+1,c]*u)*v; o[y,x,c]*=(e0+e1*r)/(g+(1-g)*r)
-def relight(o,A,B,m0,m1,R,Q,G,e0,e1):
+def relight(o,A,B,m0,m1,R,Q,G,e0,e1,fine=0): # fine: 1未満の幅(区画)。輪郭のすぐそばの影まで合わせる
     if min(e0,e1)<.01: return
-    n=(-(-H//16),-(-W//16),3); SA,SB=np.zeros(n,np.float32),np.zeros(n,np.float32); _ratio(A,B,*m0[:2],*m1[:2],m0[2],m1[2],Q,R,e0,SA,SB); q=lambda S: cv2.GaussianBlur(S,(0,0),1.6)+.02*cv2.GaussianBlur(S,(0,0),7.); k=np.clip((q(SB)+.02)/(q(SA)+.02),.35,2.8).astype(np.float32); _relight(o,k,R,Q,G,e0,e1)
+    n=(-(-H//16),-(-W//16),3); SA,SB=np.zeros(n,np.float32),np.zeros(n,np.float32); _ratio(A,B,*m0[:2],*m1[:2],m0[2],m1[2],Q,R,e0,SA,SB); q=lambda S: (cv2.GaussianBlur(S,(0,0),fine)+.12*cv2.GaussianBlur(S,(0,0),1.6)+.0024*cv2.GaussianBlur(S,(0,0),7.) if fine else cv2.GaussianBlur(S,(0,0),1.6)+.02*cv2.GaussianBlur(S,(0,0),7.)); k=np.clip((q(SB)+.02)/(q(SA)+.02),.35,2.8).astype(np.float32); _relight(o,k,R,Q,G,e0,e1)
 def _mk(N): # N: 色の数(3 か 4)。数を決めうちにすると速い
     @njit(**FM)
     def _mix(A,B,Ua,Va,Ub,Vb,R,Q,G,out,ho):
@@ -403,10 +403,20 @@ class Key:
         m3=lambda q: cv2.medianBlur(np.ascontiguousarray(q,np.float32),3); z,dn,dp=m3(z),m3(dn),m3(dp); s.nr=soft or 2
         if soft: z,dn,dp=settle(z,dn,dp)
         s.im=np.ascontiguousarray(s.im,np.float32); s.op=np.ones(z.shape,np.uint8) if s.im.shape[2]==3 else (s.im[...,3].reshape(H//2,2,W//2,2).min((1,3))>.99).astype(np.uint8); s.op=np.ones_like(s.op) if sheet else s.op; s.z=z.astype(np.float32); s.no=no; s.dn=np.ascontiguousarray(dn,np.float32); s.dp=np.ascontiguousarray(dp,np.float32); s.I=None
-    def rim(s): # 動きのちがう面のさかい目のまわりは、色がまざっている。もう1枚にきれいに写っていれば、そちらを使う(背景のない切り抜きの画には使わない)
+    def rim(s): # 動きのちがう面のさかい目では、うしろの面に手前の色がにじんでいる。その帯は、少し外側の色で塗り直す(rims)。塗り直せない所は、もう1枚を使う(背景のない切り抜きの画には使わない)
+        s.rp=None
         if s.em.mean()>.002: return
         S=np.zeros(s.z.shape,np.uint8); _rim(s.z,s.dn,s.dp,s.em,float(s.f),S)
-        s.cf[cv2.dilate(S,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))>0]*=.003
+        if not S.any(): return
+        el=lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n)); q=el(11); Rm=cv2.dilate(S,el(9))>0; zz=s.z.ravel()[s.I]; far=Rm&(zz>cv2.erode(s.z,q)*1.004); near=Rm&~far&(cv2.dilate(s.z,q)>zz*1.004); bad=(cv2.dilate(S,el(7))>0)&~far&~near; D0=4.6; h,w=S.shape
+        if near.any() and far.any():
+            ds,lb=cv2.distanceTransformWithLabels((~near).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); iy,ix=np.nonzero(near); L=np.zeros(lb.max()+1,np.int64); L[lb[iy,ix]]=np.arange(len(iy)); fy,fx=np.nonzero(far&(ds<D0)); n=L[lb[fy,fx]]; vy=(fy-iy[n]).astype(np.float32); vx=(fx-ix[n]).astype(np.float32); d=np.maximum(np.hypot(vy,vx),.5); k=(D0-np.minimum(d,D0))*1.5/d; qy=fy+vy*k; qx=fx+vx*k; a=np.clip(np.rint(qy).astype(int),0,h-1); b=np.clip(np.rint(qx).astype(int),0,w-1); ok=(ds[a,b]>D0*.8)&(qy>1)&(qx>1)&(qy<h-2)&(qx<w-2); bad[fy[~ok],fx[~ok]]=True; fy,fx,qy,qx=fy[ok],fx[ok],qy[ok],qx[ok]; s.cf[fy,fx]=1.
+            ny,nx=np.nonzero(near&(cv2.dilate(S,el(7))>0)); ry,rx=np.r_[fy,ny],np.r_[fx,nx]; rg=lambda D: np.sqrt(sum((cv2.dilate(c,q)-cv2.erode(c,q))**2 for c in cv2.split(D)))[ry,rx]*s.f/s.z[ry,rx]
+            I=np.concatenate([(2*fy+a)*W+2*fx+b for a in (0,1) for b in (0,1)]); Y=np.concatenate([2*qy+a for a in (0,1) for b in (0,1)]); X=np.concatenate([2*qx+b for a in (0,1) for b in (0,1)]); j=Y.astype(int); i=X.astype(int); v=(Y-j)[:,None].astype(np.float32); u=(X-i)[:,None].astype(np.float32); m=s.im; c=(m[j,i]*(1-u)+m[j,i+1]*u)*(1-v)+(m[j+1,i]*(1-u)+m[j+1,i+1]*u)*v; s.rp=(I,m.reshape(-1,m.shape[2])[I].copy(),c,rg(s.dn),rg(s.dp),ry*w+rx,s.cf[ry,rx].copy())
+        s.cf[bad]*=.003
+    def rims(s,g,nx): # g: 静止画の時刻からの動きの割合。手前の面が離れたぶんだけ、塗り直した色にする。遠く離れたら、もう1枚を使う
+        if s.rp is None: return
+        I,a,b,n,p,h,c=s.rp; d=(n if nx else p)*g; k=np.tile(np.clip((d[:len(I)//4]-1.)/4.,0,1),4)[:,None].astype(np.float32); s.im.reshape(-1,s.im.shape[2])[I]=a+(b-a)*k; s.cf.ravel()[h]=c*(1.-.997*ss(10.,30.,d))
     def ready(s): # 奥行きを直しおえてから、1回だけ
         if s.I is None: s.I=np.empty(s.z.shape,np.int32); _near(s.z,s.nr,s.I); w=s.z.shape[1]; s.cf=np.where((s.I!=np.arange(s.I.size,dtype=np.int32).reshape(s.I.shape))&~s.no,.04,1.).astype(np.float32); _split(s.z,s.dn,s.dp,s.em,float(s.f),s.I,s.cf); s.rim(); s.P=np.ascontiguousarray(world(s),np.float32); s.fr=np.pad(((s.op==0)&(s.em==0)).astype(np.uint8),PD,mode='edge'); s.still=max(float(np.abs(s.dn).max()),float(np.abs(s.dp).max()))<1e-7
         return s
@@ -451,9 +461,10 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
             if e is None: e=E0
             else: z0=L(K.P,tk); e=np.ascontiguousarray(e-z0,np.float32); ed=np.ascontiguousarray(L(K.P,t+hd)-z0,np.float32)
             _move(K.P,D,v0,v1,e,np.array([0.,0.,0.] if still else [k0,h10,h11]),M,float(f),sh,zo,K.I,K.em,*s.g); _raster(*s.g,K.fr,*m,*m2,5.5); _move(K.P,D,v0,v1,ed,np.array([0.,0.,0.] if still else [kd,g10,g11]),Md,float(fd),shd,zo,K.I,K.em,*s.gd); q=np.s_[PD:-PD,PD:-PD]; np.subtract(s.gd[0][q],s.g[0][q],out=vl[...,0]); np.subtract(s.gd[1][q],s.g[1][q],out=vl[...,1]); vl*=2; vl[K.em>0]=0
+        A.rims(h01,True); B.rims(1-h01,False)
         ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
         if ho.sum(): fill(s.o,ho)
-        if not still and s.rl: relight(s.o,A.im,B.im,m0,m1,R,Q,G,(1-u)**2*(1+2*u),h01)
+        if not still and s.rl: relight(s.o,A.im,B.im,m0,m1,R,Q,G,(1-u)**2*(1+2*u),h01,s.rl if s.rl is not True else 0)
         if not still: _seam1(*m0[:2],*m1[:2],R,s.E,ho)
         if nc==4: _fringe(s.o,A.im,B.im,m0[2],*s.m2[0],m1[2],*s.m2[1],R,(1-u)**2*(1+2*u),h01,*s.vl,s.vo,s.do)
         if not still: of=np.r_[0,np.cumsum(ho)]; of[-1] and _seam2(s.o,s.E,ho,of,np.empty((of[-1],nc),np.float32)) # すけた縁を重ねてからなじませる(先にやると輪郭の内側に細い線が出る)
