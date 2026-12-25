@@ -23,6 +23,30 @@ def _rim(z,dn,dp,em,f,S): # 動きのちがう面のさかい目
             for c in range(3): e=max(e,abs(dn[y,x+1,c]-dn[y,x-1,c]),abs(dn[y+1,x,c]-dn[y-1,x,c]),abs(dp[y,x+1,c]-dp[y,x-1,c]),abs(dp[y+1,x,c]-dp[y-1,x,c]))
             if e*f>2.4*z[y,x]: S[y,x]=1
 @njit(**FM)
+def _hair(zr,z,r,rs,L,J): # ほつれた髪: 奥行きの記録には、手前の点がまばらに残っている(zr: 記録のまま、z: ならしたあと)。その点のまわりは、いちばん近い体(手前の面)といっしょに動かす。J: 体の画素の番号
+    h,w=z.shape
+    for y in prange(h):
+        for x in range(w):
+            L[y,x]=0; q=zr[y,x]
+            if q<z[y,x]*.75:
+                m=1
+                for j in range(max(0,y-2),min(h,y+3)):
+                    for i in range(max(0,x-2),min(w,x+3)):
+                        if z[j,i]<q*1.3: m=0
+                L[y,x]=m
+    for y in prange(h):
+        for x in range(w):
+            J[y,x]=-1; a=z[y,x]; n=0; v=0.
+            for j in range(max(0,y-r),min(h,y+r+1)):
+                for i in range(max(0,x-r),min(w,x+r+1)):
+                    if L[j,i] and (j-y)**2+(i-x)**2<=r*r and zr[j,i]<a*.75: n+=1; v+=1./zr[j,i]
+            if n==0: continue
+            v=n/v; b=rs*rs+1.
+            for j in range(max(0,y-rs),min(h,y+rs+1)):
+                for i in range(max(0,x-rs),min(w,x+rs+1)):
+                    e=(j-y)**2+(i-x)**2
+                    if e<b and abs(z[j,i]/v-1.)<.12: b=e; J[y,x]=j*w+i
+@njit(**FM)
 def _side(z,dn,dp,em,I,R,r,out): # さかい目のまわりの画素が、手前の面(1)か、うしろの面(2)か。まわりでいちばん手前の画素と、いちばん奥の画素の、どちらの動きに近いか
     h,w=z.shape
     for y in prange(h):
@@ -175,10 +199,10 @@ def _share(Ua,Va,Da,Ca,Oa,Ub,Vb,Db,Cb,Ob,e0,e1,R,Q,G,VA,VB,VO,DO): # 前後の2�
             if fb: ub-=SH*2 if lb else SH; Ub[y,x]=ub
             pa=pb=0; ja=min(max(int(Va[y,x]*.5+.25),0),ch-1); ia=min(max(int(ua*.5+.25),0),cw-1); jb=min(max(int(Vb[y,x]*.5+.25),0),ch-1); ib=min(max(int(ub*.5+.25),0),cw-1)
             if da<1e29: # もとの画の端では、もう1枚へなめらかに移る
-                wa=e0*Ca[ja,ia]; pa=Oa[ja,ia]; b=min(ua,2.*cw-ua,Va[y,x],2.*ch-Va[y,x])
+                wa=e0*min(Ca[ja,ia],1.); pa=Oa[ja,ia]; b=min(ua,2.*cw-ua,Va[y,x],2.*ch-Va[y,x])
                 if b<48. and ua>-1e7: wa*=max(b/48.,.003)
             if db<1e29:
-                wb=e1*Cb[jb,ib]; pb=Ob[jb,ib]; b=min(ub,2.*cw-ub,Vb[y,x],2.*ch-Vb[y,x])
+                wb=e1*min(Cb[jb,ib],1.); pb=Ob[jb,ib]; b=min(ub,2.*cw-ub,Vb[y,x],2.*ch-Vb[y,x])
                 if b<48. and ub>-1e7: wb*=max(b/48.,.003)
             if -2e8<ua<-1e7: wa=e0; pa=0
             if -2e8<ub<-1e7: wb=e1; pb=0
@@ -196,11 +220,11 @@ def _share(Ua,Va,Da,Ca,Oa,Ub,Vb,Db,Cb,Ob,e0,e1,R,Q,G,VA,VB,VO,DO): # 前後の2�
                 elif not fa:
                     if da>db*1.02: # 手前を信じる。ただし、速く動く縁の自信のない画素(rims)は信じない(とげが出る)
                         if pa and not pb: wb*=.05
-                        elif Cb[jb,ib]>.012 or Ca[ja,ia]<.012: wa*=.03
+                        elif Cb[jb,ib]<1.2 and (Cb[jb,ib]>.012 or Ca[ja,ia]<.012): wa*=.03 # ほつれた髪(1.5)は、時間でなめらかに移る
                         q=0.
                     elif db>da*1.02:
                         if pb and not pa: wa*=.05
-                        elif Ca[ja,ia]>.012 or Cb[jb,ib]<.012: wb*=.03
+                        elif Ca[ja,ia]<1.2 and (Ca[ja,ia]>.012 or Cb[jb,ib]<.012): wb*=.03
                         q=0.
                     elif pa and not pb: wb*=.05
                     elif pb and not pa: wa*=.05
@@ -401,7 +425,7 @@ def settle(z,dn,dp): # ピントの外れた輪郭では、奥行きが画素ご
     for _ in range(6): q=cv2.medianBlur(q,5)
     bad=np.abs(z/q-1)>.012; D=np.dstack([dn,dp]).astype(np.float32); M=np.dstack([cv2.medianBlur(cv2.medianBlur(np.ascontiguousarray(D[...,c]),5),5) for c in range(6)]); D[bad]=M[bad]; return np.where(bad,q,z).astype(np.float32),np.ascontiguousarray(D[...,:3]),np.ascontiguousarray(D[...,3:])
 class Key:
-    def __init__(s,path,back=330.,margin=48,sheet=0,soft=0,cut=0): # cut: 切り抜きの画の rim。0 使わない 1 縁の動きだけ直す(手の場面では輪郭がかえって乱れた) soft: ピントの外れた輪郭のにじみの幅(半分の画の画素)。にじみごと手前の面と動かす
+    def __init__(s,path,back=330.,margin=48,sheet=0,soft=0,cut=0,hair=0): # hair: 地面を背にした、ほつれた髪を、体といっしょに動かす(ほつれのまわりの幅、半分の画の画素) cut: 切り抜きの画の rim。0 使わない 1 縁の動きだけ直す(手の場面では輪郭がかえって乱れた) soft: ピントの外れた輪郭のにじみの幅(半分の画の画素)。にじみごと手前の面と動かす
         # back: 何もない所の奥行き(cm) sheet: 毛並みのように細かいものを、なめらかな1枚の布として動かす(ならす幅、半分の画の画素)
         s.cut=cut; d=np.load(path); c=d['cam']; im=d['rgb'].astype(np.float32); q=W/c[17]; s.M=c[:16].reshape(4,4); s.f=c[16]*q; s.sx,s.sy=c[19]*q,c[20]*q; s.im=im if im.shape[1]==W else np.maximum(cv2.resize(im,(W,H),interpolation=cv2.INTER_CUBIC),0)
         R=lambda a,i=cv2.INTER_NEAREST: a if a.shape[1]==W//2 else cv2.resize(a,(W//2,H//2),interpolation=i)
@@ -417,7 +441,10 @@ class Key:
             for q in (sheet,sheet*4,sheet*16): # 細かい所から順に、まだ埋まっていない所を広いならしで埋める
                 n=max(1,int(q//6)); sz=(W//2//n,H//2//n); f=lambda a: cv2.GaussianBlur(cv2.resize(a,sz,interpolation=cv2.INTER_AREA) if n>1 else a,(0,0),q/n); g=lambda a: cv2.resize(a,(W//2,H//2),interpolation=cv2.INTER_LINEAR) if n>1 else a; w=g(f(k0)); v=np.dstack([g(f(X[...,c]*k0)) for c in range(7)])/np.maximum(w,1e-4)[...,None]; t=np.clip(w/.25,0,1)*(1-Wt); Y+=v*t[...,None]; Wt+=t
             Y+=(1-Wt)[...,None]*((X*k0[...,None]).sum((0,1))/max(k0.sum(),1)); ws=cv2.GaussianBlur(sk.astype(np.float32),(0,0),1.)[...,None]*(sk>0)[...,None]; Xm=np.dstack([cv2.medianBlur(X[...,c].copy(),3) for c in range(7)]); Y=Y*(1-ws)+Xm*ws; s.sk=sk; z=Y[...,0]; dn=Y[...,1:4].copy(); dp=Y[...,4:7].copy(); no=np.zeros_like(no); s.em[:]=0
-        m3=lambda q: cv2.medianBlur(np.ascontiguousarray(q,np.float32),3); z,dn,dp=m3(z),m3(dn),m3(dp); s.nr=soft or 2
+        m3=lambda q: cv2.medianBlur(np.ascontiguousarray(q,np.float32),3); zr=np.ascontiguousarray(z,np.float32); z,dn,dp=m3(z),m3(dn),m3(dp); s.nr=soft or 2; s.hm=s.zb=None
+        if hair:
+            J=np.empty(z.shape,np.int64); _hair(zr,z,hair,40,np.empty(z.shape,np.uint8),J); m=(J>=0)&(s.em==0)
+            if m.any(): s.zb=z.copy(); j=J[m]; z[m]=z.ravel()[j]; dn[m]=dn.reshape(-1,3)[j]; dp[m]=dp.reshape(-1,3)[j]; s.hm=m # zb: 霧の計算には、うしろの地面の奥行きを使う
         if soft: z,dn,dp=settle(z,dn,dp)
         s.im=np.ascontiguousarray(s.im,np.float32); s.op=np.ones(z.shape,np.uint8) if s.im.shape[2]==3 else (s.im[...,3].reshape(H//2,2,W//2,2).min((1,3))>.99).astype(np.uint8); s.op=np.ones_like(s.op) if sheet else s.op; s.z=z.astype(np.float32); s.no=no; s.dn=np.ascontiguousarray(dn,np.float32); s.dp=np.ascontiguousarray(dp,np.float32); s.I=None
     def rim(s): # 動きのちがう面のさかい目では、うしろの面に手前の色がにじんでいる。その帯は、少し外側の色で塗り直す(rims)。塗り直せない所は、もう1枚を使う(背景のない切り抜きの画には使わない)
@@ -439,7 +466,7 @@ class Key:
         if s.rp is None: return 0.
         I,a,b,n,p,h,c=s.rp; d=(n if nx else p)*g; k=np.tile(np.clip((d[:len(I)//4]-1.)/4.,0,1),4)[:,None].astype(np.float32); s.im.reshape(-1,s.im.shape[2])[I]=a+(b-a)*k; s.cf.ravel()[h]=c*(1.-.997*ss(10.,30.,d)); return float(np.percentile(d,90))
     def ready(s): # 奥行きを直しおえてから、1回だけ
-        if s.I is None: s.I=np.empty(s.z.shape,np.int32); _near(s.z,s.nr,s.I); w=s.z.shape[1]; s.cf=np.where((s.I!=np.arange(s.I.size,dtype=np.int32).reshape(s.I.shape))&~s.no,.04,1.).astype(np.float32); _split(s.z,s.dn,s.dp,s.em,float(s.f),s.I,s.cf); s.rim(); s.P=np.ascontiguousarray(world(s),np.float32); s.fr=np.pad(((s.op==0)&(s.em==0)).astype(np.uint8),PD,mode='edge'); s.still=max(float(np.abs(s.dn).max()),float(np.abs(s.dp).max()))<1e-7
+        if s.I is None: s.I=np.empty(s.z.shape,np.int32); _near(s.z,s.nr,s.I); w=s.z.shape[1]; s.cf=np.where((s.I!=np.arange(s.I.size,dtype=np.int32).reshape(s.I.shape))&~s.no,.04,1.).astype(np.float32); _split(s.z,s.dn,s.dp,s.em,float(s.f),s.I,s.cf); s.rim(); s.cf[s.hm if s.hm is not None else np.zeros(s.z.shape,bool)]=1.5; s.P=np.ascontiguousarray(world(s),np.float32); s.fr=np.pad(((s.op==0)&(s.em==0)).astype(np.uint8),PD,mode='edge'); s.still=max(float(np.abs(s.dn).max()),float(np.abs(s.dp).max()))<1e-7
         return s
 def world(K): h,w=H//2,W//2; u=(np.arange(w,dtype=np.float32)+.5)*2-W/2+K.sx; v=(np.arange(h,dtype=np.float32)+.5)*2-H/2-K.sy; P=np.stack([(u[None]/K.f)*K.z,-(v[:,None]/K.f)*K.z,-K.z],-1); Mi=np.linalg.inv(K.M).astype(np.float32); return P@Mi[:3,:3].T+Mi[:3,3]
 def herm(a,b,m0,m1,h,u): return a+(b-a)*(u*u*(3-2*u))+h*(m0*(u-2*u*u+u**3)+m1*(u**3-u*u))

@@ -33,7 +33,7 @@ LN={ # 列の仕上げ: 時刻, 空, 引数, 仕上げ
  'line4':([197.9,200.,202.1,204.1],'rocky_ridge',dict(gain=.50,sun=(62.,9.),glow=.0,skyrot=0.,fog=(500.,40.,-20.,.70,(1.1,.60,.34),(.04,.05,.085)),rays=0.),dict(ev=.90,con=1.50,sat=1.40,vig=.32)),
  'line5':([203.9,204.8,205.7,206.6,207.5,208.5,209.7,211.2,213.2],'kloppenheim_06',dict(gain=.40,skytint=(1.33,.89,.59),glow=3.,fog=(230.,9.5,2.,.95,(1.28,.60,.22),(.02,.022,.03),(.27,1.85,9.,3.5,85.)),rays=1.2,sun=(0,5.2)),dict(ev=.12,con=1.54,sat=1.37,vig=.34))}
 class Line_:
-    def __init__(s,n): T,sk,a,s.g=LN[n]; s.n=n; s.S=(Lake if n=='line3' else Out)(n,T,sk,**a)
+    def __init__(s,n): T,sk,a,s.g=LN[n]; s.n=n; s.S=Lake(n,T,sk,**a) if n=='line3' else Out(n,T,sk,hair=6,**a)
     def __call__(s,t):
         o=s.S.frame(min(t,s.S.t[-1])); 
         if s.n in ('line1','line2'): dust(o,t,140,31 if s.n=='line1' else 32,(1.,.70,.36),amp=.35,r=(1.2,9.),v=(16.,-6.))
