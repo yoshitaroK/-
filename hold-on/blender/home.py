@@ -27,7 +27,7 @@ def shape(t):
 class MakeH(Maker):
     def __init__(s,lv,st):
         H,A,VA,PG,ax=hb(); s.H,s.A=H,A; S=s.b=Dense(H,lv,H.V[:,1]>-2.9); S.wrinkles(1.1,1.,3); S.fine(.010,5.,.9); S.nails(.40,free=.015,wl=.92,ln=.80); cb=paint(S,**TONE['baby']); S=s.a=Dense(A,lv,A.V[:,1]>float(os.environ.get('CUTY',-1. if lv>2 else -6))); S.wrinkles(1.,.8,5); S.fine(.007,5.,1.,1.); S.nails(1.,FN,free=.05); ca=paint(S,**TONE['adult']); np.savez(st,b_F=s.b.F.astype(np.int32),b_V0=s.b.V,a_F=s.a.F.astype(np.int32),a_V0=s.a.V,**{'b_'+k:v for k,v in cb.items()},**{'a_'+k:v for k,v in ca.items()})
-h.shape=shape; T=[221.6,225.,228.4,228.85,229.25,229.6,229.95,230.35,230.9,232.,234.,236.,238.2]
+h.shape=shape; T=[221.6,225.,228.4,228.85,229.05,229.25,229.42,229.6,229.95,230.35,230.9,232.,234.,236.,238.2]
 if __name__=='__main__':
     import time; t0=time.time(); lv=int(sys.argv[1]); d=sys.argv[2]; M=MakeH(lv,d+f'/hst{lv}.npz'); print('準備 %.1f秒'%(time.time()-t0),flush=True)
     for a in sys.argv[3:]: t0=time.time(); q=[float(x) if x!='-' else None for x in a.split(',')]; M.make(f'{d}/H{q[0]:g}.npz',*q); print(a,'%.1f秒'%(time.time()-t0),flush=True)

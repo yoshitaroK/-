@@ -1,8 +1,8 @@
 """最後の手の場面(home)の静止画を順番に描く。できた分は飛ばす"""
 import os,sys,subprocess,time; D=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,D); import home as h
-HB=h.HB; O=HB+'kf/'; T=h.T; LO={228.85,229.25,229.6,229.95,230.35}
+HB=h.HB; O=HB+'kf/'; T=h.T; LO={228.85,229.05,229.25,229.42,229.6,229.95,230.35}
 if __name__=='__main__':
-    order=[i for i,t in enumerate(T) if not os.path.exists(f'{O}hand_H_{t:g}.npz')]; print('残り',len(order),flush=True)
+    order=sorted([i for i,t in enumerate(T) if not os.path.exists(f'{O}hand_H_{t:g}.npz')],key=lambda i:T[i]!=230.9); print('残り',len(order),flush=True)
     if order:
         M=h.MakeH(3,HB+'k/hst3.npz'); print('準備ずみ',flush=True)
         for i in order:

@@ -39,7 +39,7 @@ class Line_:
         if s.n in ('line1','line2'): dust(o,t,140,31 if s.n=='line1' else 32,(1.,.70,.36),amp=.35,r=(1.2,9.),v=(16.,-6.))
         return finish(o,int(t*24),bl=.07,hal=.04,thr=1.2,**s.g)
 class Home: # 222〜239秒: いまの、新しい手
-    def __init__(s): s.S=Seq('hand_H',[221.6,225.,228.4,228.85,229.25,229.6,229.95,230.35,230.9,232.,234.,236.,238.2],bg=s.bg); r=np.random.default_rng(6); n=30; s.d=(r.normal(1650,950,n),r.normal(560,400,n),r.uniform(80,250,n),r.uniform(.02,.17,n),r.uniform(0,6.28,n))
+    def __init__(s): s.S=Seq('hand_H',[221.6,225.,228.4,228.85,229.05,229.25,229.42,229.6,229.95,230.35,230.9,232.,234.,236.,238.2],bg=s.bg); r=np.random.default_rng(6); n=30; s.d=(r.normal(1650,950,n),r.normal(560,400,n),r.uniform(80,250,n),r.uniform(.02,.17,n),r.uniform(0,6.28,n))
     def bg(s,M,f,t): # 朝の窓。やわらかい金色
         yy,xx=np.mgrid[0:H//4,0:W//4].astype(np.float32); x,y=xx/(W/4),yy/(H/4); k=float(ss(221,232,t)); l=np.exp(-(((x-.10)/.52)**2+((y-.02)/.62)**2)); g=np.exp(-(((x-.62)/.60)**2+((y-.30)/.80)**2)); o=(np.array([.016,.0085,.0055])+l[...,None]*np.array([1.,.455,.150])*(.17+.10*k)+g[...,None]*np.array([1.,.42,.13])*.050).astype(np.float32); X,Y,R,A,p=s.d; tw=1+.12*np.sin(t*.6+p); discs(o,((X-30*(t-222)*.5+18*np.sin(t*.13+p))/4).astype(np.float32),((Y+10*np.cos(t*.11+p))/4).astype(np.float32),(R/4).astype(np.float32),(np.array([[1.,.50,.17]])*(A*tw*(.55+.45*k)*1.15)[:,None]).astype(np.float32),np.ones(len(X),np.float32),np.full(len(X),.3,np.float32),True); return cv2.resize(cv2.GaussianBlur(o,(0,0),3.),(W,H),interpolation=cv2.INTER_CUBIC)
     def __call__(s,t):
