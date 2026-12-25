@@ -307,21 +307,21 @@ def _mk(N): # N: 色の数(3 か 4)。数を決めうちにすると速い
     return _mix
 _mix3,_mix4=_mk(3),_mk(4)
 @njit(**FM)
-def _fringe(o,A,B,Da,Ua2,Va2,Da2,Db,Ub2,Vb2,Db2,R,e0,e1,VA,VB,VO,DO): # すけた縁(産毛・髪・輪郭)を、うしろの面の上に重ねる
+def _fringe(o,A,B,Da,Ua2,Va2,Da2,Db,Ub2,Vb2,Db2,R,e0,e1,VA,VB,VO,DO,NK): # すけた縁(産毛・髪・輪郭)を、うしろの面の上に重ねる
     h,w=R.shape; hh,ww=A.shape[:2]; f=np.float32; h_=f(.5); f2,f3,f4,f5=f(2),f(3),f(4),f(5); l_,u_=f(.98),f(1.02); s_=1/(e0+e1); e0=f(e0*s_); e1=f(e1*s_); ch,cw=VA.shape[:2]
     for y in prange(h):
         F=np.empty(4,np.float32)
         for x in range(w):
             da=Da2[y,x]; db=Db2[y,x]; d1=Da[y,x]; d2=Db[y,x]; dd=d1 if R[y,x]>.5 else d2; ka=da<1e29 and da<d1*1.004 and (da<dd*1.012 or dd>9e5) and e0>f(.004); kb=db<1e29 and db<d2*1.004 and (db<dd*1.012 or dd>9e5) and e1>f(.004)
             if not (ka or kb): continue
-            F[0]=F[1]=F[2]=F[3]=0
+            F[0]=F[1]=F[2]=F[3]=0; full=NK.shape[0]>1 and ((ka and not kb and NK[y,x]&2) or (kb and not ka and NK[y,x]&1)) # もう1枚に写っていない所(人のかげ・画の外)では、写っているほうだけで縁を作る(地平線のぼけが、段になって欠けた)
             for k in range(2):
                 if k==0:
                     if not ka: continue
-                    I=A; wt=e0; px=Ua2[y,x]; py=Va2[y,x]
+                    I=A; wt=f(1) if full else e0; px=Ua2[y,x]; py=Va2[y,x]
                 else:
                     if not kb: continue
-                    I=B; wt=e1; px=Ub2[y,x]; py=Vb2[y,x]
+                    I=B; wt=f(1) if full else e1; px=Ub2[y,x]; py=Vb2[y,x]
                 px=min(max(px,f(1)),f(ww-2.001)); py=min(max(py,f(1)),f(hh-2.001)); i=int(px); j=int(py); u=px-f(i); v=py-f(j); u2=u*u; u3=u2*u; v2=v*v; v3=v2*v; a0=h_*(f2*u2-u-u3); a1=h_*(f2-f5*u2+f3*u3); a2=h_*(u+f4*u2-f3*u3); a3=h_*(u3-u2); b0=h_*(f2*v2-v-v3); b1=h_*(f2-f5*v2+f3*v3); b2=h_*(v+f4*v2-f3*v3); b3=h_*(v3-v2)
                 for c in range(4):
                     p0=I[j,i,c]; p1=I[j,i+1,c]; p2=I[j+1,i,c]; p3=I[j+1,i+1,c]
@@ -587,9 +587,10 @@ def slope(p,a,n,hp,hn): # 前後の点から、その点での速さ
     return ((n-a)/hn*hp+(a-p)/hp*hn)/(hp+hn)
 def calm(v,p,n,hp,hn,k): # 止まっているものが急に動き出すとき、動く前に逆へ振れないように、速さを、前後の遅いほうの k 倍までにする
     N=lambda a: np.sqrt((a*a).sum(-1)); return v*np.minimum(1.,k*np.minimum(N(p)/hp,N(n)/hn)/np.maximum(N(v),1e-9))[...,None]
-E0=np.zeros((1,1,3),np.float32)
+E0=np.zeros((1,1,3),np.float32); NK0=np.zeros((1,1),np.uint8)
+def unseen(m,f,b): U,V,D=m; return ((f|(D>1e29)|((U>-1e7)&((U<2)|(U>W-2)|(V<2)|(V>H-2)))).astype(np.uint8)*b).astype(np.uint8) # この静止画には写っていない所(人のかげ・画の外)に、目じるし b
 class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景。live(P,t) → その瞬間のゆれ
-    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,lim=0,mir=False,gr=False,**k): s.mir=bool(mir); s.gr=gr or 'GRALL' in os.environ; s.lim=lim; s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
+    def __init__(s,name,times,bg=None,live=None,rl=True,dof=None,far=0,lim=0,mir=False,gr=False,nk=False,**k): s.nk=nk; s.mir=bool(mir); s.gr=gr or 'GRALL' in os.environ; s.lim=lim; s.far=far or 1e9; k={**k,'far':far} if far else k; s.rl=rl; s.dof=dof; s.live=live; s.name=name; s.t=[t for t in times if os.path.exists(f'{KF}{name}_{t:g}.npz')] if 'KF' not in os.environ else sorted(float(os.path.basename(p)[len(name)+1:-4]) for p in glob.glob(f'{KF}{name}_*.npz')); s.k=k; s.c={}; s.v={}; s.bg=bg; s.o=None; s.cs=None
     def key(s,i):
         if i not in s.c:
             for j in list(s.c):
@@ -627,12 +628,12 @@ class Seq: # 静止画の列。frame(t) で間のコマ。bg(M,f,t) → 背景�
             else: z0=L(K.P,tk); e=np.ascontiguousarray(e-z0,np.float32); ed=np.ascontiguousarray(L(K.P,t+hd)-z0,np.float32)
             _move(K.P,D,v0,v1,e,np.array([0.,0.,0.] if still else [k0,h10,h11]),M,float(f),sh,zo,K.I,K.em,*s.g); _raster(*s.g,K.fr,*m,*m2,5.5,s.mir); _move(K.P,D,v0,v1,ed,np.array([0.,0.,0.] if still else [kd,g10,g11]),Md,float(fd),shd,zo,K.I,K.em,*s.gd); q=np.s_[PD:-PD,PD:-PD]; np.subtract(s.gd[0][q],s.g[0][q],out=vl[...,0]); np.subtract(s.gd[1][q],s.g[1][q],out=vl[...,1]); vl*=2; vl[K.em>0]=0
         dA=A.rims(h01,True); dB=B.rims(1-h01,False) # いちばん近い静止画からの、手前の面の動き(画素)
-        ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; gr=(s.mir or s.gr) and not still and not os.environ.get('NOGR'); fa,fb=(m0[0]>SH*.5,m1[0]>SH*.5) if gr else (None,None); hd_=((fa|(m0[2]>1e29))&(fb|(m1[2]>1e29))&(fa|fb)).astype(np.uint8) if gr else None; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,s.far,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
+        ho=np.empty(H,np.int64); m0,m1=s.m; R,Q,G=s.w; gr=(s.mir or s.gr) and not still and not os.environ.get('NOGR'); fa,fb=(m0[0]>SH*.5,m1[0]>SH*.5) if gr or s.nk else (None,None); NK=unseen(m0,fa,1)|unseen(m1,fb,2) if s.nk and not still and nc==4 and 'NOGR' not in os.environ else NK0; hd_=((fa|(m0[2]>1e29))&(fb|(m1[2]>1e29))&(fa|fb)).astype(np.uint8) if gr else None; _share(*m0,A.cf,A.op,*m1,B.cf,B.op,(1-u)**2*(1+2*u)+1e-4,h01+1e-4,s.far,R,Q,G,*s.vl,s.vo,s.do); q=lambda I: cv2.GaussianBlur(I,(0,0),2.5); G=q(G)/np.maximum(q(Q),1e-4); (_mix3 if nc==3 else _mix4)(A.im,B.im,*m0[:2],*m1[:2],R,Q,G,s.o,ho)
         if ho.sum(): fill(s.o,ho)
         if not still and s.rl: relight(s.o,A.im,B.im,m0,m1,R,Q,G,(1-u)**2*(1+2*u),h01,*((s.rl,1-float(ss(8.,24.,min(dA,dB)))) if s.rl is not True else ()))
         if gr: ground(s.o,hd_,np.where(R>=.5,m0[2],m1[2])) # 前後どちらでも隠れている地面
         if not still: _seam1(*m0[:2],*m1[:2],R,s.E,ho)
-        if nc==4: _fringe(s.o,A.im,B.im,m0[2],*s.m2[0],m1[2],*s.m2[1],R,(1-u)**2*(1+2*u),h01,*s.vl,s.vo,s.do)
+        if nc==4: _fringe(s.o,A.im,B.im,m0[2],*s.m2[0],m1[2],*s.m2[1],R,(1-u)**2*(1+2*u),h01,*s.vl,s.vo,s.do,NK)
         if not still: of=np.r_[0,np.cumsum(ho)]; of[-1] and _seam2(s.o,s.E,ho,of,np.empty((of[-1],nc),np.float32)) # すけた縁を重ねてからなじませる(先にやると輪郭の内側に細い線が出る)
         if s.dof and not still: s.feather()
         TV=np.zeros((-(-H//32),-(-W//32),2),np.float32); _tiles(s.vo,TV); s.fast=float(np.hypot(TV[...,0],TV[...,1]).max())

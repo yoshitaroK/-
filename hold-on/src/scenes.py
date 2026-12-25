@@ -27,13 +27,13 @@ class Embrace: # 162〜180秒
     def __init__(s): s.S=Seq('embr_A',[161.9,162.6,162.95,163.3,163.9,164.45,164.85,165.2,165.7,166.25,166.65,167.05,167.45,167.95,168.4,168.85,169.4,170.1,170.8,171.5,172.2,172.85,173.5,173.65,173.8,173.95,174.1,174.25,174.4,174.7,175.05,175.6,176.5,178.5,181.],back=60.,rl=.7,lim=3.,roll=1)
     def __call__(s,t): w=float(ss(172.8,177.5,t)); o=s.S.frame(t,1.+.001*np.sin(t*.5),.0006*np.sin(t*.8),.0007*np.sin(t*.65+1)); dust(o,t,60,14,(1.,.70,.40),amp=.05+.06*w,r=(1.5,8.)); yy,xx=np.mgrid[0:H//8,0:W//8].astype(np.float32); d=(((xx/(W/8)-.52-.10*w)/.42)**2+((yy/(H/8)-.47+.05*w)/.58)**2)**1.2; o*=cv2.resize((.12+.88*np.exp(-d)).astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR)[...,None]; return finish(o,int(t*24),ev=.44+.28*w,con=1.15,sat=1.02,vig=.36,gr=.016,tint=(1.,.985+.0*w,.96+.02*w),bl=.05+.03*w,hal=.03,thr=1.2)
 LN={ # 列の仕上げ: 時刻, 空, 引数, 仕上げ
- 'line1':([179.9,180.7,181.5,182.4,183.4,184.6,186.1],'rocky_ridge',dict(gain=.36,skytint=(1.22,.86,.58),sun=(0,5.2),glow=1.15,fog=(120.,6.,0.,.70,(1.0,.55,.26),(.02,.022,.03)),rays=.55),dict(ev=-.25,con=1.42,sat=1.42,vig=.38)),
+ 'line1':([179.9,180.7,181.5,182.4,183.4,184.6,186.1],'rocky_ridge',dict(gain=.36,skytint=(1.22,.86,.58),sun=(0,5.2),glow=1.15,fog=(120.,6.,0.,.70,(1.0,.55,.26),(.02,.022,.03)),rays=.55,far=4.),dict(ev=-.25,con=1.42,sat=1.42,vig=.38)),
  'line2':([185.9,186.6,187.35,188.1,188.85,189.6,190.35,191.1,192.1],'industrial_sunset_02',dict(gain=.30,skytint=(1.20,.90,.73),sun=(0,4.),glow=.7,fog=(500.,7.,0.,.70,(1.0,.50,.24),(.02,.022,.03)),rays=.16,far=7.),dict(ev=.05,con=1.48,sat=1.35,vig=.38)),
  'line3':([191.9,194.,196.1,198.1],'belfast_sunset',dict(gain=.24,skytint=(1.18,.91,.80),sun=(-7.,4.),glow=.6,fog=(700.,6.,0.,.45,(.9,.55,.36)),rays=.10),dict(ev=.05,con=1.46,sat=1.40,vig=.34)),
  'line4':([197.9,199.45,201.,202.55,204.1],'kloppenheim_06',dict(gain=.42,skytint=(1.33,.89,.59),glow=3.,skyrot=-50.,sun=(50.,6.),fog=(360.,13.,4.,.91,(1.30,.61,.23),(.155,.10,.064),(.22,1.45,8.,2.4,70.)),rays=.9),dict(ev=.28,con=1.60,sat=1.40,vig=.34)),
  'line5':([203.9,204.8,205.7,206.6,207.5,208.5,209.7,211.2,213.2],'kloppenheim_06',dict(gain=.40,skytint=(1.33,.89,.59),glow=3.,fog=(230.,9.5,2.,.95,(1.28,.60,.22),(.02,.022,.03),(.27,1.85,9.,3.5,85.)),rays=1.2,sun=(0,5.2)),dict(ev=.12,con=1.54,sat=1.37,vig=.34))}
 class Line_:
-    def __init__(s,n): T,sk,a,s.g=LN[n]; s.n=n; s.S=Lake(n,T,sk,**a) if n=='line3' else Out(n,T,sk,hair=6,mir=n in ('line4','line5'),**a) # mir: 人が動いて出てくる砂を、まわりの砂の模様で埋める
+    def __init__(s,n): T,sk,a,s.g=LN[n]; s.n=n; s.S=Lake(n,T,sk,**a) if n=='line3' else Out(n,T,sk,hair=6,mir=n in ('line4','line5'),nk=n in ('line1','line2'),**a) # mir: 人が動いて出てくる砂を、まわりの砂の模様で埋める
     def __call__(s,t):
         o=s.S.frame(min(t,s.S.t[-1])); 
         if s.n in ('line1','line2'): dust(o,t,140,31 if s.n=='line1' else 32,(1.,.70,.36),amp=.35,r=(1.2,9.),v=(16.,-6.))
