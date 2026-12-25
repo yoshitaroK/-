@@ -57,6 +57,7 @@ def scene(sc,npz,t,w,h,spp):
         def f(nt,n,b,L_): b.inputs['Base Color'].default_value=(.035,.03,.032,1); b.inputs['Roughness'].default_value=.045; b.inputs['IOR'].default_value=1.6; b.inputs['Specular IOR Level'].default_value=1.; c=n.new('ShaderNodeTexCoord'); m=n.new('ShaderNodeMapping'); m.inputs['Scale'].default_value=(.5,1.6,1); L_(c.outputs['Object'],m.inputs[0]); z=n.new('ShaderNodeTexNoise'); z.inputs['Scale'].default_value=1.4; z.inputs['Detail'].default_value=5; L_(m.outputs[0],z.inputs['Vector']); bp=n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.12; bp.inputs['Distance'].default_value=.02; L_(z.outputs[0],bp.inputs['Height']); L_(bp.outputs[0],b.inputs['Normal'])
         mesh('w',[[-3000,-200,0],[3000,-200,0],[3000,9000,0],[-3000,9000,0]],[[0,1,2,3]],mat('water',f)); u=(t-192)/6; camera(V3((-14+3.2*u,-21+2.*u,1.05+.25*u)),V3((-13.2+3.6*u,0,.86)),42,5.6,21-2.*u,up=(0,0,1))
     if sc in ('line4','line5'): # 砂丘の稜線をどこまでも続く列
+        XF[0]=True
         sky({'line4':'rocky_ridge','line5':'kloppenheim_06'}[sc],{'line4':.42,'line5':.35}[sc],{'line4':-62.,'line5':0.}[sc]); el={'line4':9.,'line5':6.}[sc]; az=np.radians({'line4':-62.,'line5':0.}[sc]); sun((-np.sin(az),-np.cos(az),-np.tan(np.radians(el))),{'line4':13.,'line5':14.}[sc],(1,.62,.36),.7); P=people(g,'abc'); [setattr(P[n],'location',(0,-9000,-500)) for n in P]
         Q=[inst(P['abc'[int(n)]],x,y,z,rz) for x,y,z,rz,n in g['inst']]; R_=float(os.environ.get('RIM','26')) # 前の列にも、朝日の縁取りを
         if os.environ.get('HAIR','1')=='1': # カメラに近い列には、髪を1本ずつ

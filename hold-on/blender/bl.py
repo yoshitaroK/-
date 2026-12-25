@@ -30,9 +30,11 @@ def camera(l,t,lens=85,fstop=None,focus=None,roll=0.,sensor=36.,up=(0,0,1)):
     if fstop: c.dof.use_dof=True; c.dof.aperture_fstop=fstop; c.dof.focus_distance=focus if focus else (Vector(t)-Vector(l)).length; c.dof.aperture_blades=0
     return o
 def attr(n,s,t='GEOMETRY'): q=n.new('ShaderNodeAttribute'); q.attribute_name=s; q.attribute_type=t; return q
+XF=[False] # 向きを変えて並べる場面では、動きも一緒に回す
+def turned(nt,v): x=nt.nodes.new('ShaderNodeVectorTransform'); x.vector_type='VECTOR'; x.convert_from='OBJECT'; x.convert_to='WORLD'; nt.links.new(v,x.inputs[0]); return x.outputs[0]
 def mat(name,f=None):
     m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; f and f(nt,nt.nodes,nt.nodes['Principled BSDF'],lambda a,b: nt.links.new(a,b))
-    for a in ('dn','dp'): o=nt.nodes.new('ShaderNodeOutputAOV'); o.aov_name=a; nt.links.new(attr(nt.nodes,a).outputs['Vector'],o.inputs['Color'])
+    for a in ('dn','dp'): o=nt.nodes.new('ShaderNodeOutputAOV'); o.aov_name=a; v=attr(nt.nodes,a).outputs['Vector']; v=turned(nt,v) if XF[0] else v; nt.links.new(v,o.inputs['Color'])
     return m
 def keypass(): # 奥行きと、前後の静止画への動き(dn, dp)も書き出す
     s=bpy.context.scene; v=s.view_layers[0]; v.use_pass_z=True; [setattr(v.aovs.add(),'name',a) for a in ('dn','dp')]; i=s.render.image_settings; i.media_type='MULTI_LAYER_IMAGE'; i.file_format='OPEN_EXR_MULTILAYER'; i.color_depth='32'; i.exr_codec='ZIP'
