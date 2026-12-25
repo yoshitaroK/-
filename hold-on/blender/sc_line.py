@@ -57,15 +57,15 @@ def scene(sc,npz,t,w,h,spp):
         def f(nt,n,b,L_): b.inputs['Base Color'].default_value=(.035,.03,.032,1); b.inputs['Roughness'].default_value=.045; b.inputs['IOR'].default_value=1.6; b.inputs['Specular IOR Level'].default_value=1.; c=n.new('ShaderNodeTexCoord'); m=n.new('ShaderNodeMapping'); m.inputs['Scale'].default_value=(.5,1.6,1); L_(c.outputs['Object'],m.inputs[0]); z=n.new('ShaderNodeTexNoise'); z.inputs['Scale'].default_value=1.4; z.inputs['Detail'].default_value=5; L_(m.outputs[0],z.inputs['Vector']); bp=n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.12; bp.inputs['Distance'].default_value=.02; L_(z.outputs[0],bp.inputs['Height']); L_(bp.outputs[0],b.inputs['Normal'])
         mesh('w',[[-3000,-200,0],[3000,-200,0],[3000,9000,0],[-3000,9000,0]],[[0,1,2,3]],mat('water',f)); u=(t-192)/6; camera(V3((-14+3.2*u,-21+2.*u,1.05+.25*u)),V3((-13.2+3.6*u,0,.86)),42,5.6,21-2.*u,up=(0,0,1))
     if sc in ('line4','line5'): # 砂丘の稜線をどこまでも続く列
-        XF[0]=True
-        sky({'line4':'rocky_ridge','line5':'kloppenheim_06'}[sc],{'line4':.42,'line5':.35}[sc],{'line4':-62.,'line5':0.}[sc]); el={'line4':9.,'line5':6.}[sc]; az=np.radians({'line4':-62.,'line5':0.}[sc]); sun((-np.sin(az),-np.cos(az),-np.tan(np.radians(el))),{'line4':13.,'line5':14.}[sc],(1,.62,.36),.7); P=people(g,'abc'); [setattr(P[n],'location',(0,-9000,-500)) for n in P]
+        XF[0]=True; A4=float(os.environ.get('AZ','50')) # line4 の太陽の方位(+Y から +X へ)
+        sky({'line4':'rocky_ridge','line5':'kloppenheim_06'}[sc],{'line4':.42,'line5':.35}[sc],A4 if sc=='line4' else 0.); el={'line4':8.,'line5':6.}[sc]; az=np.radians(A4 if sc=='line4' else 0.); sun((-np.sin(az),-np.cos(az),-np.tan(np.radians(el))),{'line4':13.,'line5':14.}[sc],(1,.62,.36),.7); P=people(g,'abc'); [setattr(P[n],'location',(0,-9000,-500)) for n in P]
         Q=[inst(P['abc'[int(n)]],x,y,z,rz) for x,y,z,rz,n in g['inst']]; R_=float(os.environ.get('RIM','26')) # 前の列にも、朝日の縁取りを
         if os.environ.get('HAIR','1')=='1': # カメラに近い列には、髪を1本ずつ
             c=g['cam']; e=np.array([np.interp(t,c[:,0],c[:,k]) for k in (1,2,3)]); hh={n:hairs(g,n,float(os.environ.get('DEN','16000')),rad=.0006) for n in 'abc'}; Q+=[inst(hh['abc'[int(n)]],x,y,z,rz) for x,y,z,rz,n in g['inst'] if abs(y-e[1])<60 and abs(x-e[0])<60]; [setattr(o,'location',(0,-9000,-500)) for o in hh.values()]
-        if R_ and sc=='line4': a_=np.radians(-48.); only([sun((-np.sin(a_),-np.cos(a_),-np.tan(np.radians(15.))),R_,(1,.66,.38),2.)],Q)
+        if R_ and sc=='line4': a_=np.radians(A4+8); only([sun((-np.sin(a_),-np.cos(a_),-np.tan(np.radians(14.))),R_,(1,.66,.38),2.)],Q)
         if R_ and sc=='line5': only(rim(R_,9,30,(1,.60,.30)),Q)
         mesh('g',g['g_V'],g['g_F'],pbr('dune','aerial_sand',.11,(.86,.62,.44),.05,(.6,1))); 
-        if sc=='line5': mesh('g2',g['h_V'],g['h_F'],clay((.40,.27,.18),.9))
+        mesh('g2',g['h_V'],g['h_F'],clay((.40,.27,.18),.9))
         c=g['cam']; tt=c[:,0]; q=[float(np.interp(t,tt,c[:,k])) for k in range(1,8)]; camera(V3(q[:3]),V3(q[3:6]),q[6],None,up=(0,0,1))
     return s
 if __name__=='__main__':

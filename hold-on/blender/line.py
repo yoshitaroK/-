@@ -35,12 +35,13 @@ def main(sc,out,t,tp=None,tn=None):
         for n,k,sd in (('a',FULL,5),('b',OLD+[OLD[0],OLD[4]],3),('c',SEG['mix'],9)):
             V,F,C,x,M=seg(n,k,sd,t,wind=(.06,.10)); V=V-np.array([x.min(),0,0]); o.update({f'{n}_T':C[:,4],f'{n}_V0':seg(n,k,sd,0.,wind=(.06,.10))[0].astype(np.float32),f'{n}_V':V.astype(np.float32),f'{n}_F':F,f'{n}_C':C[:,:4],**{f'{n}_{a}':(seg(n,k,sd,q,wind=(.06,.10))[0]-np.array([x.min(),0,0])-V).astype(np.float16) if q is not None else np.zeros_like(V,np.float16) for a,q in (('dp',tp),('dn',tn))}}); o[n+'_L']=x.max()-x.min()+.70
         ins=[]; r=np.random.default_rng(2)
-        for i,(x0,x1) in ({'line4':[(0,(-95,130))],'line5':[(0,(-60,90)),(1,(-90,120)),(2,(-130,160)),(3,(-190,220)),(4,(-270,300)),(5,(-390,420)),(6,(-560,590)),(7,(-820,850)),(8,(-1100,1100))]}[sc]): # 稜線ごとに、列を曲がりにそって並べる
+        for i,(x0,x1) in ({'line4':[(0,(-60,430))],'line5':[(0,(-60,90)),(1,(-90,120)),(2,(-130,160)),(3,(-190,220)),(4,(-270,300)),(5,(-390,420)),(6,(-560,590)),(7,(-820,850)),(8,(-1100,1100))]}[sc]): # 稜線ごとに、列を曲がりにそって並べる
             X=np.linspace(x0,x1,6000); Y=cy(i,X); s=np.r_[0,np.cumsum(np.hypot(np.diff(X),np.diff(Y)))]; ps=[0.]; ns=[]
             while ps[-1]<s[-1]-16: n=int(r.integers(3)) if i or ns else 0; ns.append(n); ps.append(ps[-1]+float(o['abc'[n]+'_L']))
             e=np.interp(ps,s,X); ye=np.interp(e,X,Y); ze=dune(e,ye,False); [ins.append((e[k],ye[k],min(ze[k],ze[k+1])-.10,np.arctan2(ye[k+1]-ye[k],e[k+1]-e[k]),n)) for k,n in enumerate(ns)]
         o['inst']=np.array(ins); print('列',len(ins),'組')
-        if sc=='line4': V,F=ground(1500,420,dune,10,20,1.6); T=np.linspace(197.5,204.5,8); u=(T-198)/6; cx=-34+52*u; o['cam']=np.c_[T,cx-6,cy(0,cx)-13-7*u,dune(cx,cy(0,cx),False)+11+5*u,cx+9,cy(0,cx+9)-1.5,dune(cx+9,cy(0,cx+9),False)-1.6,np.full(8,30.)]
+        if sc=='line4': # 稜線にそって、ゆっくり進みながら昇る
+            V,F=ground(1500,420,dune,60,20,1.6); V2,F2=ground(900,4600,lambda x,y: dune(x,y)-np.where((np.abs(x-60)<200)&(np.abs(y-20)<200),2.,0),60,20,1.6); o.update(h_V=V2,h_F=F2); T=np.linspace(197.5,204.5,8); u=(T-198)/6; q=[float(v) for v in os.environ.get('C4','-30,6,8,1.5,6.2,3.4,34,1.5,-.4,32,2.2').split(',')]; c0,z0=float(cy(0,np.array([q[0]+3.]))[0]),float(dune(np.array([q[0]+3.]),cy(0,np.array([q[0]+3.])),False)[0]); a=q[0]+q[6]+3.; c1=float(cy(0,np.array([a]))[0]); z1=float(dune(np.array([a]),np.array([c1]),False)[0]); cx=q[0]+q[1]*u; o['cam']=np.c_[T,cx,c0-q[2]-q[3]*u,z0+q[4]+q[5]*u,cx+q[6],c1+q[7]+0*u,z1+q[8]+q[10]*u,np.full(8,q[9])]
         else: V,F=ground(1400,420,dune,10,110,1.5); V2,F2=ground(900,4600,lambda x,y: dune(x,y)-np.where((np.abs(x-10)<200)&(np.abs(y-110)<200),2.,0),10,1500,1.6); o.update(h_V=V2,h_F=F2); T=np.linspace(203.5,213.5,11); u=np.clip((T-204)/9,0,1); e=u*u*(3-2*u); cx=6+0*u; y0=cy(0,np.array([6.]))[0]; z0=dune(np.array([6.]),np.array([y0]),False)[0]; o['cam']=np.c_[T,cx-1.5*e,y0-6.6-8.4*e,z0+1.45+3.7*e,cx+1.5*e,y0+24+0*e,z0+2.2+.5*e,np.full(11,32.)-2*e]
         o.update(g_V=V,g_F=F)
     np.savez(out,**o)

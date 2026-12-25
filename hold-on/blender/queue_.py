@@ -6,7 +6,7 @@ $H/pause があれば新しい仕事を始めない。$H/yield を作ると、�
 import os,sys,subprocess,time,glob,resource; D=os.path.dirname(os.path.abspath(__file__)); HB=os.environ.get('HB','/tmp/claude-0/s/475846330181/scratchpad/h')+'/'
 SP={'hand':['run_hand.py'],'handx':['run_hand.py','extra'],'embrace':['run_embrace.py'],'embraceH':['run_embrace.py','hi'],'home':['run_home.py','lo'],'homeH':['run_home.py','hi']}
 PF={'embrace':'embr_A','home':'hand_H','hand':'hand_[AB]','handx':'hand_[AB]'}; EH=['175.6','176.5','178.5','181']; HL=['228.85','229.05','229.25','229.42','229.6','229.95','230.35']
-ALL=dict(hand=32,handx=35,embrace=31,embraceH=4,home=7,homeH=8,names=4,rest=5,fire=3,fur=5,climb=13,stand=12,sav=12,canopy=4,line1=7,line2=9,line3=4,line4=4,line5=9,mud=2,ash=2,print=13,wmud=36,wash=96) # 場面ごとの枚数
+ALL=dict(hand=32,handx=35,embrace=31,embraceH=4,home=7,homeH=8,names=4,rest=5,fire=3,fur=5,climb=13,stand=12,sav=12,canopy=4,line1=7,line2=9,line3=4,line4=5,line5=9,mud=2,ash=2,print=13,wmud=36,wash=96) # 場面ごとの枚数
 MEM=dict(hand=10.9,handx=6.4,embrace=6.4,embraceH=10.9,home=6.4,homeH=10.9,line4=7.4,line5=7.4,rest=8.4) # 使うメモリ(GB)
 DEF,CM,CAP=6.2,4.4,14.8; CMX={'22':6.6}; VM=4.; CRF=os.environ.setdefault('CRF','34')
 def count(g):
