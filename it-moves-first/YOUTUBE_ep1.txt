@@ -37,7 +37,13 @@ Reply with one letter. The most popular choice becomes Episode 2.
 ■ 投稿するときの設定
 ・字幕：IT_MOVES_FIRST_ep1_en.srt（英語）と IT_MOVES_FIRST_ep1_ja.srt（日本語）を追加
 ・子ども向けか：「いいえ、子ども向けではありません」
-・サムネイル：IT_MOVES_FIRST_ep1_thumbnail.jpg
+・サムネイル：IT_MOVES_FIRST_ep1_thumbnail.jpg（横長版だけ）
+
+■ 縦長版（ショート）で投稿するとき
+・縦長で3分以内なので、投稿すると自動でショートになる
+・おすすめは英語字幕入りの IT_MOVES_FIRST_ep1_vertical_captions.mp4（音を出さずに見る人にも伝わる）。こちらを使うときは、英語の .srt は追加しない（文字が二重になる）。日本語の .srt は追加してよい
+・サムネイルは画像ではなく、スマホで投稿するときに動画の中から1コマ選ぶ。0:13 ごろ（影の目が開いて、両腕を広げるところ）がおすすめ
+・タイトル、概要欄、固定コメントは横長版と同じでよい
 
 ■ 台本（時間 / 英語 / 日本語）
 0:01 EVAN   Your shadow follows you.                      影は、あなたについてくる。
