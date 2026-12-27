@@ -67,9 +67,9 @@ def frame(n,W):
         if t>10.42: 
             o=float(ss(10.95,10.85,t)); return grade(eyes(np.zeros((H,W,3),np.float32),(EYC[0][0]*q,EYC[0][1]*q),(EYC[1][0]*q,EYC[1][1]*q),.8*o,1.15*q,wd=.80,glow=1.25),q,n,W,H) if o>.02 else np.zeros((H,W,3),np.float32)
         kn=max([math.exp(-(t-a)*14) if t>=a else 0 for a in (9.20,9.50,9.80)]); hit_=max([math.exp(-(t-a)*10) if t>=a else 0 for a in (2.0,3.5,5.0,6.5)]); d=sk(6*kn+4*hit_); return grade(move(choice(int(t*24)/24 if (kn>.05 or hit_>.05) else int(t*12)/12,W),1.+.012*hit_+.02*kn,d[0],d[1]),q,n,W,H,vig=.42)
-    if k=='N9':
+    if k=='N9': # 街灯が暗くなるのは1回だけ(点滅を1秒3回までにする)
         if t>1.02: return np.zeros((H,W,3),np.float32)
-        s=shot('N9',W); L=.30+.70*(flick(t,7)>.35) if t<.80 else 1.; p=proj('N9',(1.9,3.2,4.62),W); b=(s.R*(.35+.65*L)+s.K*KSN9*L)*(1-.6*s.ink[...,None]); b=b*s.al[...,None]+s.sky*(1-s.al[...,None])+glow(s,p,260,(1.2,.76,.34),L*(1.+3.*float(ss(.72,.84,t)))); 
+        s=shot('N9',W); L=1.-.70*(.16<=t<.32); p=proj('N9',(1.9,3.2,4.62),W); b=(s.R*(.35+.65*L)+s.K*KSN9*L)*(1-.6*s.ink[...,None]); b=b*s.al[...,None]+s.sky*(1-s.al[...,None])+glow(s,p,260,(1.2,.76,.34),L*(1.+3.*float(ss(.72,.84,t)))); 
         if t<.85: b=dust(b,t*6,9,(.9,.7,.4),5,q,(40,-30),(2,5),(.25,.70,.25,.75))
         else: # 電球が割れる
             v=(t-.85)/.17; r=np.random.default_rng(2); m=np.zeros((H,W),np.uint8); [cv2.line(m,tuple(int(z) for z in p+d*(40+700*v*w)*q),tuple(int(z) for z in p+d*(90+1050*v*w)*q),255,max(1,int(3*q)),cv2.LINE_AA) for d,w in [((math.cos(a),math.sin(a)*.8+.25),r.uniform(.3,1)) for a in r.uniform(0,6.28,34)] for d in [np.array(d)]]; b=b*(1-v)*.8+(m/255.*(1-v*.5))[...,None].astype(np.float32)*np.array((2.4,1.7,1.),np.float32)

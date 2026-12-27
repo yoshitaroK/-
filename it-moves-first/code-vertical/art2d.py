@@ -116,7 +116,7 @@ def choice(t,W): # 10秒。縦に3つ並べる(下の約400は、アプリの文
     b=float(ss(6.6,6.85,t))
     if b>0: tx(c,'COMMENT  A,  B  OR  C',540,1476,81,'bc7',pt((255,250,240),b),9); tx(c,'YOUR CHOICE BECOMES EPISODE 2',540,1544,47,'bc6',pt((206,192,226),b),9)
     q=s.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType).astype(np.float32)/255; a_=q[...,3:]; im=im*(1-a_)+lin_(q[...,:3])*a_*1.05; return cv2.resize(im.astype(np.float32),(W,W*16//9),interpolation=cv2.INTER_AREA) if W!=1080 else im.astype(np.float32)
-TR=[]
+TR=[] # 窓の光は長くぼかして帯にする(速い点滅を避けるため)
 def train(im,t,q): # 目の前を横切る電車
     H,W=im.shape[:2]
     if not TR:
@@ -124,7 +124,7 @@ def train(im,t,q): # 目の前を横切る電車
         for k in range(4):
             x0=k*1300; c.drawRect(skia.Rect.MakeLTRB(x0-14,20,x0+14,690),pt((6,3,8)))
             for i in range(5): x=x0+90+i*238; dr=i==2; c.drawRoundRect(skia.Rect.MakeLTRB(x,130,x+(120 if dr else 176),660 if dr else 390),14,14,pt((70,34,44) if dr else (255,214,140))); dr and c.drawRoundRect(skia.Rect.MakeLTRB(x+18,150,x+102,390),10,10,pt((255,214,140)))
-        a=lin_(arr(s)); al=np.zeros((700,L),np.float32); al[20:690]=1; TR.append(cv2.blur(a,(61,1))*1.5)
+        a=lin_(arr(s)); al=np.zeros((700,L),np.float32); al[20:690]=1; TR.append((cv2.blur(cv2.blur(a,(650,1)),(220,1))*.86+cv2.blur(a,(61,1))*.14)*1.45)
     x=(t*9600-300)*q; w=int(5200*q*2.2); h=int(700*q*2.2); T=cv2.resize(TR[0],(w,h)); X=int(W-x); y=int(H*.02); a=max(0,X); b=min(W,X+w); out=im.copy()
     if b>a: y1=min(H,y+h); out[y:y1,a:b]=T[:y1-y,a-X:b-X]; out[y1:,a:b]*=.05
     return out

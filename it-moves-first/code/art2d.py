@@ -121,7 +121,7 @@ def train(im,t,q): # 目の前を横切る電車
         for k in range(4):
             x0=k*1300; c.drawRect(skia.Rect.MakeLTRB(x0-14,20,x0+14,690),pt((6,3,8)))
             for i in range(5): x=x0+90+i*238; dr=i==2; c.drawRoundRect(skia.Rect.MakeLTRB(x,130,x+(120 if dr else 176),660 if dr else 390),14,14,pt((70,34,44) if dr else (255,214,140))); dr and c.drawRoundRect(skia.Rect.MakeLTRB(x+18,150,x+102,390),10,10,pt((255,214,140)))
-        a=lin_(arr(s)); al=np.zeros((700,L),np.float32); al[20:690]=1; TR.append(cv2.blur(a,(61,1))*1.5)
+        a=lin_(arr(s)); al=np.zeros((700,L),np.float32); al[20:690]=1; TR.append((cv2.blur(cv2.blur(a,(650,1)),(220,1))*.86+cv2.blur(a,(61,1))*.14)*1.45)
     x=(t*8200-300)*q; w=int(5200*q*1.35); h=int(700*q*1.35); T=cv2.resize(TR[0],(w,h)); X=int(W-x); y=int(H*.03); a=max(0,X); b=min(W,X+w); out=im.copy()
     if b>a: y1=min(H,y+h); out[y:y1,a:b]=T[:y1-y,a-X:b-X]; out[y1:,a:b]*=.05
     return out
