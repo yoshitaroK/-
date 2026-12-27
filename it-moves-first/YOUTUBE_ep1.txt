@@ -35,6 +35,7 @@ Reply with one letter. The most popular choice becomes Episode 2.
 固定コメント：「彼は階段にいる。エヴァンはどうする？　1文字で返信を。いちばん多かった選択が第2話になる」
 
 ■ 投稿するときの設定
+・横長で出すときの動画：IT_MOVES_FIRST_ep1_fixed.mp4（最初に渡した IT_MOVES_FIRST_ep1.mp4 は使わない）
 ・字幕：IT_MOVES_FIRST_ep1_en.srt（英語）と IT_MOVES_FIRST_ep1_ja.srt（日本語）を追加
 ・子ども向けか：「いいえ、子ども向けではありません」
 ・サムネイル：IT_MOVES_FIRST_ep1_thumbnail.jpg（横長版だけ）
