@@ -9,7 +9,7 @@ def cnt(p): return int(subprocess.run(f"pgrep -fc '{p}'",shell=True,capture_outp
 R=[]
 while Q or R:
     R=[r for r in R if r[1].poll() is None or print(r[0],'終了',r[1].returncode,time.strftime('%T'),flush=True)]
-    dyn=cnt('[p]ython dyn.py'); film=cnt('[f]ilm[FG].py 1920'); lim=5 if dyn>=3 else 5 if dyn==2 else 5
+    dyn=cnt('[p]ython dyn.py'); film=cnt('[f]ilm.py 1920'); lim=5 if dyn>=3 else 5 if dyn==2 else 5
     if film<lim:
         for q in Q:
             if ok(q[3]): Q.remove(q); R.append((q[0],subprocess.Popen(['nice','-n','14',PY,S+'w/bl/film.py','1920',S+f'w/seg/{q[0]}.mkv',str(q[1]),str(q[2])],stdout=open(S+f'log/seg_{q[0]}.log','w'),stderr=subprocess.STDOUT,env=dict(os.environ,TH='1'),cwd=S+'w/bl'))); print(q[0],'開始',time.strftime('%T'),flush=True); break

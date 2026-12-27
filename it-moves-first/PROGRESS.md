@@ -13,6 +13,10 @@ YouTube 用の英語アニメ・ホラーシリーズ（全10話の予定）。�
 - 1話の最後の3択：**A: KILL THE LIGHT（明かりを消す）/ B: OPEN THE DOOR（ドアを開ける）/ C: TRUST THE SHADOW（影を信じる）**。画面に「YOUR CHOICE BECOMES EPISODE 2」と出しているので、**2話はコメントでいちばん多かった選択から始める**。
 - 声：Evan は Kokoro の合成音声、影の声は同じ仕組みの声を低くして重ねたもの。
 
+## 状況
+- 1話：完成（2026-12-27）。動画はチャットで渡した。大きいのでこのリポジトリには入れていない。YouTube への投稿は本人が行う。
+- 2話：未着手。コメントで選ばれた選択（A・B・C）を聞いてから台本を書く。
+
 ## 1話の構成（65.5秒、1920x1080、24fps）
 | 秒 | 場面 | 内容 |
 |---|---|---|
@@ -31,8 +35,14 @@ YouTube 用の英語アニメ・ホラーシリーズ（全10話の予定）。�
 1. 人の体の材料：ブランチ `claude/serene-mccarthy-6nnlxh` の `hold-on/blender/`（people, body, walk, hand, noise, bl, chain と、Human Base Meshes CC0）。`rig*_male.npz`、`body*_male.npz` を作っておく。
 2. Python：bpy 5.3.1、numpy、scipy、opencv、numba、skia-python。音声は kokoro-onnx、soundfile、mido、fluidsynth（FluidR3）。
 3. 各ファイルの先頭にある作業場所（`/tmp/claude-0/s/.../scratchpad`）を、新しい場所に書きかえる。
-4. `tts.py`・`tts2.py`（声）→ `plate.py 1600 8 場面`（背景、1枚30〜85秒）→ `dyn.py 場面 1600 2 出力先 0/3`（人物と影、毎秒12コマ、4コアで約20分）→ `sil.py`（3択の人物）→ `music.py`（音）→ `film.py 1920 出力 始め 終わり`（仕上げ）→ `final.sh`（つなぐ）。
+4. `tts.py`・`tts2.py`（声）→ `plate.py 1600 8 場面`（背景、1枚30〜85秒）→ `dyn.py 場面 1600 2 出力先 0/3`（人物と影、毎秒12コマ、4コアで約20分）→ `sil.py`（3択の人物）→ `music.py`（音）→ `film.py 1920 出力 始め 終わり`（仕上げ）→ `final.sh`（つなぐ）→ `ja.sh`（日本語字幕つきの確認用）→ `qa.py`（検査）。`sched.py` は、素材がそろった場面から順に仕上げを並べて走らせる。
 5. 確認だけなら `film.py 640 絵.png 0 0 秒,秒,秒 3` で、好きな時刻の絵を並べて見られる。
+
+## 気をつけること
+- 音楽は途切れさせない（`gap.py` で確かめる）。1話では全体に薄い低音を流して、穴をなくした。
+- 影の声は加工しすぎると聞き取れない。`asr.py` で、音声認識が聞き取れるかを確かめる。
+- 暗い場面のぼかしは、範囲が狭いと四角い境目が見える（`comp.py` の `wide`）。
+- 同じ場面の書き出しを2つ同時に走らせない（ファイルが壊れる）。
 
 ## 素材と権利
 - 体の形：Human Base Meshes（CC0）。効果音：BigSoundBank（0095, 0120, 0374, 0514, 0606, 0647, 1103, 2039, 2118, 2143, 2195 など）。声：Kokoro（Apache-2.0）。楽器の音：FluidR3（MIT）。文字：Anton、Barlow Condensed、League Gothic（OFL）。

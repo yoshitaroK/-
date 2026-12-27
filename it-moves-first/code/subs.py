@@ -10,6 +10,6 @@ for lang,k in (('en',2),('ja',3)):
 print(open(S+'out/IT_MOVES_FIRST_ep1_ja.srt').read()[-420:])
 
 # 確認用の動画に焼きこむ版(題名と画面の文字の訳も入れ、3択の間は上に出す)
-B=sorted([(a,b_,t if a<CH else '{\\an8}'+t) for a,b_,_,t in L if a<CH+7]+[(TI+1.2,N6-.1,'『それは、先に動く』　第1話'),(CH+7.05,CH+10.3,'{\\an8}影「選べ」　コメントで A・B・C を。あなたの選択が第2話になる')]); print([x for x in B if x[0]>54])
+B=sorted([(a,b_,t if a<CH else '{\\an8\\pos(192,3)}'+t) for a,b_,_,t in L if a<CH+7]+[(TI+1.2,N6-.1,'『それは、先に動く』　第1話'),(CH+7.05,CH+10.3,'{\\an8\\pos(192,3)}影「選べ」　コメントで A・B・C を。あなたの選択が第2話になる')]); print([x for x in B if x[0]>54])
 with open(S+'w/ja_burn.srt','w',encoding='utf-8') as o:
     for i,l in enumerate(B,1): o.write(f'{i}\n{f(l[0])} --> {f(l[1])}\n{l[2]}\n\n')
