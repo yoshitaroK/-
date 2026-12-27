@@ -10,6 +10,9 @@ for lang,k in (('en',2),('ja',3)):
 print(open(S+'out/IT_MOVES_FIRST_ep1_ja.srt').read()[-420:])
 
 # 確認用の動画に焼きこむ版(題名と画面の文字の訳も入れ、3択の間は上に出す)
-B=sorted([(a,b_,t if a<CH else '{\\an8\\pos(192,3)}'+t) for a,b_,_,t in L if a<CH+7]+[(TI+1.2,N6-.1,'『それは、先に動く』　第1話'),(CH+7.05,CH+10.3,'{\\an8\\pos(192,3)}影「選べ」　コメントで A・B・C を。あなたの選択が第2話になる')]); print([x for x in B if x[0]>54])
-with open(S+'w/ja_burn.srt','w',encoding='utf-8') as o:
-    for i,l in enumerate(B,1): o.write(f'{i}\n{f(l[0])} --> {f(l[1])}\n{l[2]}\n\n')
+g=lambda t: '%d:%02d:%05.2f'%(t//3600,t%3600//60,t%60)
+B=sorted([(a,b_,'T' if a>CH else 'B',t) for a,b_,_,t in L if a<CH+7]+[(TI+1.2,N6-.1,'B','『それは、先に動く』　第1話'),(CH+7.05,CH+10.3,'T','影「選べ」　コメントで A・B・C を。あなたの選択が第2話になる')])
+st='Style: %s,Zen Kaku Gothic New,42,&H00F4FAFF,&H00F4FAFF,&H00180A14,&H00000000,1,0,0,0,100,100,0,0,1,4.5,0,%d,20,20,%d,1'
+with open(S+'w/ja_burn.ass','w',encoding='utf-8') as o:
+    o.write('[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n'+st%('B',2,32)+'\n'+st%('T',8,4)+'\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n')
+    for a,b_,k,t in B: o.write(f'Dialogue: 0,{g(a)},{g(b_)},{k},,0,0,0,,{t}\n')
